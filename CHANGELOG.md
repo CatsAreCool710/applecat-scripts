@@ -15,6 +15,7 @@ Every script has a version of its own, in its first lines.
 - common 1.0.0: `/common` lists the channels that you share with someone.
 - waiting 1.0.0: `/waiting` lists private messages and mentions that you haven't answered.
 - replace 1.0.0: `/replace brb = be right back` sends a longer text for a word that you type.
+- slashguard 1.0.0: asks before a command without its slash goes to everyone.
 - The first 36 scripts, all 1.0.0.
 
 ### Changed
