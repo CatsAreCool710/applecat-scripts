@@ -1,0 +1,41 @@
+// A fruit machine with pretend coins, with /slots
+// @version 1.0.0
+// @author Jeremiah Ticket
+// @license GPL-3.0-or-later
+//
+// Three of a kind win: sevens 100, stars 50, bells 30, lemons 20, cherries 15. Two cherries win 5.
+
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
+const reels = ["cherry", "cherry", "lemon", "lemon", "bell", "bell", "star", "seven"];
+const three = { seven: 100, star: 50, bell: 30, lemon: 20, cherry: 15 };
+
+applecat.command("slots", {
+  usage: "[coins or reset]",
+  about: "Pulls the lever for 5 pretend coins, says how many you have, or starts again with 100",
+  complete: () => ["coins", "reset"],
+  run(text, where) {
+    const nick = where.network.nick;
+    const word = text.toLowerCase();
+    const coins = store.get("coins", 100);
+    if (word === "coins") {
+      where.tell(`${nick} has ${count(coins, "coin")}.`);
+      return;
+    }
+
+    if (word === "reset") {
+      store.set("coins", 100);
+      where.print("You have 100 coins again");
+      return;
+    }
+
+    if (coins < 5) {
+      return "You are out of coins. /slots reset gives you 100";
+    }
+
+    const got = [pick(reels), pick(reels), pick(reels)];
+    const win = got.every(g => g === got[0]) ? three[got[0]] : got.filter(g => g === "cherry").length === 2 ? 5 : 0;
+    store.set("coins", coins - 5 + win);
+    where.tell(`${got.join(", ")}: ${nick} ${win > 0 ? `wins ${count(win, "coin")}` : "loses 5 coins"}, and has ${coins - 5 + win}.`);
+  },
+});

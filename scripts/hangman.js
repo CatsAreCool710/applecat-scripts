@@ -1,0 +1,83 @@
+// Hangman for a whole channel, with /hangman
+// @version 1.0.0
+// @author Jeremiah Ticket
+// @license GPL-3.0-or-later
+
+const pick = list => list[Math.floor(Math.random() * list.length)];
+// Games and lists are kept for each channel of each network.
+const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
+const words = ("keyboard network butterfly channel message bouncer rainbow penguin guitar volcano library pyramid whistle lantern "
+  + "octopus blanket compass dolphin giraffe harbor jasmine kettle lighthouse marble noodle orchard pancake quartz river saddle "
+  + "teapot umbrella violin walnut zebra biscuit cactus dragon feather meadow").split(" ");
+const games = new Map();
+const shown = game => [...game.word].map(letter => game.tried.has(letter) ? letter : "_").join(" ");
+
+applecat.command("hangman", {
+  usage: "[stop]",
+  about: "Starts a game of hangman here for everyone else to guess, or stops it",
+  run(text, where) {
+    if (where.kind !== "channel") {
+      return "Hangman is played in a channel";
+    }
+
+    const place = placeOf(where);
+    const game = games.get(place);
+    if (text.toLowerCase() === "stop") {
+      if (!game) {
+        return "There is no game here";
+      }
+
+      games.delete(place);
+      where.say(`Hangman stopped. The word was ${game.word}.`);
+      return;
+    }
+
+    if (game) {
+      return "There is a game here already. /hangman stop ends it";
+    }
+
+    const started = { word: pick(words), tried: new Set(), wrong: 0 };
+    games.set(place, started);
+    where.say(`Hangman! Say one letter, or the whole word: ${shown(started)}, ${started.word.length} letters. The sixth wrong guess loses.`);
+  },
+});
+
+const guess = (where, nick, said) => {
+  const place = placeOf(where);
+  const game = games.get(place);
+  if (!game) {
+    return;
+  }
+
+  if (said === game.word) {
+    games.delete(place);
+    where.say(`${nick} guessed it: ${game.word}!`);
+  } else if (!/^[a-z]$/.test(said)) {
+    // Just talking.
+  } else if (game.tried.has(said)) {
+    where.say(`${said} was tried already: ${shown(game)}`);
+  } else {
+    game.tried.add(said);
+    if (!game.word.includes(said)) {
+      game.wrong++;
+      if (game.wrong < 6) {
+        where.say(`No ${said}: ${shown(game)}, ${6 - game.wrong} wrong ${game.wrong === 5 ? "guess" : "guesses"} left.`);
+      } else {
+        games.delete(place);
+        where.say(`No ${said}, and that's six wrong. The word was ${game.word}.`);
+      }
+    } else if (shown(game).includes("_")) {
+      where.say(`Yes, ${said}: ${shown(game)}`);
+    } else {
+      games.delete(place);
+      where.say(`${nick} finished it: ${game.word}!`);
+    }
+  }
+};
+
+applecat.on("message", ({ where, sender, text, isOwn, isHistory }) => {
+  if (!isOwn && !isHistory && where?.kind === "channel" && games.has(placeOf(where))) {
+    // After what they said is in the list.
+    applecat.after(0, () => guess(where, sender.name, applecat.plain(text).trim().toLowerCase()));
+  }
+});

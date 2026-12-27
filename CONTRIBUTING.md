@@ -1,0 +1,13 @@
+# Working on the scripts
+
+You need the .NET 11 SDK. After cloning, run `tools/setup-dev.sh` once (on Windows, in Git Bash). It turns on the hooks, switches to `dev` and gets AppleCat's core, which is a submodule.
+
+- **A script** is one file in `scripts`, with its name in small letters. Its first line says what it does and how to start it. `@version`, `@author` and `@license` follow. How scripts are written is in [AppleCat's guide](applecat.core/docs/scripting.md).
+- **Say nothing to others unless asked.** What looks something up shows it to the user, and says it here with `-s`.
+- **When a command couldn't be done**, return a text that says why.
+- **What it can be told** goes into settings, and keys into settings with `secret: true`.
+- **What is sent to a site** is in the comments at the top.
+- **`dev`** is where work happens. **`main`** is stable and only takes merges from `dev`, when `tools/check.sh` passes.
+- **Commits** are [Conventional Commits](https://www.conventionalcommits.org), with a first line of 72 characters at most, such as `feat(dice): add up what was rolled`.
+- **What people would notice** gets a line in `CHANGELOG.md` and a new `@version`.
+- **The license** is the GNU General Public License, version 3 or later. `tools/headers.sh --add` writes its notice into new C# and shell files.

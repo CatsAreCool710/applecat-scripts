@@ -1,0 +1,285 @@
+// Scripts for AppleCat
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Reflection;
+using AppleCat.Core;
+using AppleCat.Core.Extensions;
+using AppleCat.Core.Tests;
+
+namespace AppleCat.Scripts.Tests;
+
+public sealed class ScriptTests : IDisposable
+{
+    private static readonly string Scripts = typeof(ScriptTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(m => m.Key == "Scripts").Value!;
+
+    private readonly string _folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
+
+    public static TheoryData<string> All => [.. Directory.EnumerateFiles(Scripts, "*.js").Select(f => Path.GetFileNameWithoutExtension(f))];
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    private TestApp App(NetworkConfig? config = null, ScriptedServer? server = null) => new(config, folder: Path.Combine(_folder, "data")) { Server = server };
+
+    /// <summary>Packs a script as it is given out, installs it and loads it. <paramref name="first"/> runs before it, to stand in for a site.</summary>
+    private Extension Install(TestApp t, string name, string first = "")
+    {
+        var from = Path.Combine(_folder, "from", name + ".js");
+        Directory.CreateDirectory(Path.GetDirectoryName(from)!);
+        File.WriteAllText(from, File.ReadAllText(Path.Combine(Scripts, name + ".js")) + "\n" + first);
+        var file = Path.Combine(_folder, name + ExtensionPackage.Ending);
+        ExtensionPackage.OfScript(from).Save(file);
+        Assert.Null(t.App.Extensions.Install(ExtensionPackage.Open(file), loads: true));
+        return t.App.Extensions.Find(name)!;
+    }
+
+    /// <summary>What was said last, without the mark for what interrupts the rest.</summary>
+    private static string Last(TestApp t) => t.Listener.Said[^1].TrimStart('!', ' ');
+
+    /// <summary>Waits as AppleCat does, whose clock also runs the timers of scripts.</summary>
+    private static Task Until(TestApp t, Func<bool> isSo, string what) => t.Until(() =>
+    {
+        t.App.Tick();
+        return isSo();
+    }, what);
+
+    private static Task<bool> Type(TestApp t, string text, Conversation? where = null) => Commands.TypedAsync(t.App, where ?? t.Network.Server, text);
+
+    [Theory, MemberData(nameof(All))]
+    public void Every_script_says_what_it_is_and_loads(string name) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        var info = t.App.Extensions.InfoOf(Install(t, name).Name, isPlugin: false);
+        Assert.True(info is { Version.Length: > 0, About.Length: > 10, License: "GPL-3.0-or-later" });
+        Assert.Contains("Jeremiah Ticket", info.Author, StringComparison.Ordinal);
+        Assert.Matches("^[a-z0-9]+$", name);
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData("8ball", "/8ball Will it work?", @"^Will it work\? 8-ball says: .+\.$")]
+    [InlineData("8ball", "/8ball", "^Usage", false)]
+    [InlineData("banhammer", "/banhammer alice", "^me gets out the ban hammer for alice! ")]
+    [InlineData("brag", "/brag", @"^I am in 0 channels while connected to 0 networks\. I have no power whatsoever\.$")]
+    [InlineData("calc", "/calc 2 + 3 * 4", @"^2 \+ 3 \* 4 = 14$")]
+    [InlineData("calc", "/calc -(1.5 - 4) / 2 % 2", "= 1.25$")]
+    [InlineData("calc", "/calc 0.1 + 0.2", "= 0.3$")]
+    [InlineData("calc", "/calc 010 - 1 - 2", "= 7$")]
+    [InlineData("calc", "/calc 1 / 0", "^Usage", false)]
+    [InlineData("calc", "/calc 2 3", "^Usage", false)]
+    [InlineData("calc", "/calc (2", "^Usage", false)]
+    [InlineData("calc", "/calc alert(1)", "^Usage", false)]
+    [InlineData("choose", "/choose pizza, curry, or noodles", "^I choose: (pizza|curry|noodles)$")]
+    [InlineData("choose", "/choose oregano or orange", "^I choose: (oregano|orange)$")]
+    [InlineData("choose", "/choose pizza", "^Usage", false)]
+    [InlineData("coin", "/coin", "^me flips a coin: (heads|tails)$")]
+    [InlineData("dice", "/roll 2d6", @"^me rolls 2d6: [1-6] \+ [1-6] = \d+$")]
+    [InlineData("dice", "/roll", "^me rolls 1d6: [1-6]$")]
+    [InlineData("dice", "/roll 21d6", "^Usage", false)]
+    [InlineData("emotes", "/shrug no idea", @"^no idea ¯\\_\(ツ\)_/¯$")]
+    [InlineData("emotes", "/tableflip", @"^\(╯°□°\)╯︵ ┻━┻$")]
+    [InlineData("fortune", "/fortune", "^me's fortune cookie says: .+")]
+    [InlineData("hangman", "/hangman", "^Hangman is played in a channel$", false)]
+    [InlineData("hug", "/hug alice", "^me hugs alice$")]
+    [InlineData("karma", "/karma alice", "^alice has 0 points of karma.$")]
+    [InlineData("lart", "/lart $&", @"^me .*\$&.*")]
+    [InlineData("mock", "/mock Hello, World", "^hElLo, WoRlD$")]
+    [InlineData("quote", "/quotes", "^There are no quotes here yet", false)]
+    [InlineData("rainbow", "/rainbow a b", "^a b$")]
+    [InlineData("remind", "/remind pizza", "^Usage", false)]
+    [InlineData("remind", "/remind 2h pizza", "^You will be reminded in 2 hours: pizza$")]
+    [InlineData("reverse", "/reverse abc 👍", "^👍 cba$")]
+    [InlineData("rot13", "/rot13 Hello, Zoe", "^Uryyb, Mbr$")]
+    [InlineData("roulette", "/roulette", "^(Click|BANG)")]
+    [InlineData("rps", "/rps r", "^me plays rock, AppleCat plays (rock: it's a draw|paper: AppleCat wins|scissors: me wins).$")]
+    [InlineData("rps", "/rps", "^Usage", false)]
+    [InlineData("seen", "/seen alice", "^alice hasn't been seen")]
+    [InlineData("seen", "/seen me", "^That's you$", false)]
+    [InlineData("slap", "/slap alice", "^me slaps alice around a bit with an? ")]
+    [InlineData("slots", "/slots", @"^\w+, \w+, \w+: me (loses 5 coins|wins \d+ coins), and has \d+\.$")]
+    [InlineData("smallcaps", "/smallcaps Cat 2", "^ᴄᴀᴛ 2$")]
+    [InlineData("later", "/later", "^No messages are waiting$", false)]
+    [InlineData("translate", "/tr bonjour", "^Choose a LibreTranslate server first", false)]
+    [InlineData("trout", "/trout alice", "^me slaps alice around a bit with a large trout$")]
+    [InlineData("upsidedown", "/upsidedown Cat?", "^¿ʇɐↃ$")]
+    [InlineData("wide", "/wide Hi 5", "^Ｈｉ\u3000５$")]
+    public void Commands_answer(string name, string typed, string expected, bool isDone = true) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        Install(t, name);
+        Assert.Equal(isDone, await Type(t, typed));
+        Assert.Matches(expected, Last(t));
+        if (isDone)
+        {
+            Assert.Matches(expected, t.Network.Server.Lines[^1].PlainText);
+        }
+    });
+
+    [Fact]
+    public void Quotes_are_kept_found_and_deleted() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        var it = Install(t, "quote");
+        await Type(t, "/quotes add <alice> it works on my machine");
+        await Type(t, "/quotes add <bob> ship it");
+        Assert.Equal("Kept as quote 2", Last(t));
+        t.App.Extensions.Unload(it);
+        Install(t, "quote");
+        await Type(t, "/quotes 1");
+        Assert.Equal("Quote 1 of 2: <alice> it works on my machine", Last(t));
+        await Type(t, "/quotes find SHIP");
+        Assert.Equal("2: <bob> ship it", Last(t));
+        Assert.False(await Type(t, "/quotes 3"));
+        await Type(t, "/quotes delete 1");
+        await Type(t, "/quotes");
+        Assert.Equal("Quote 1 of 1: <bob> ship it", Last(t));
+    });
+
+    [Fact]
+    public void A_reminder_outlives_the_script() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        var it = Install(t, "remind", """applecat.command("hurry", () => store.set("waiting", waiting.map(w => ({ ...w, at: 1000 }))));""");
+        await Type(t, "/remind 1 take the pizza out");
+        await Type(t, "/hurry");
+        t.App.Extensions.Unload(it);
+        Install(t, "remind");
+        await Until(t, () => t.Listener.Said.Contains("Reminder: take the pizza out"), "the reminder");
+        Assert.Contains(t.Alerts, a => a.Text == "Reminder: take the pizza out");
+        Assert.False(await Type(t, "/remind"));
+    });
+
+    [Fact]
+    public void Sites_are_asked_and_their_answers_shown() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        var site = Path.Combine(_folder, "site.json");
+        var asked = Path.Combine(_folder, "asked.txt");
+        var pretend = $$"""
+            fetch = async (address, options) => {
+              await files.write({{Json(asked)}}, `${address} ${JSON.stringify(options)}`);
+              const { status, answer } = JSON.parse(await files.read({{Json(site)}}));
+              return { ok: status === 200, status, text: async () => answer, json: async () => JSON.parse(answer) };
+            };
+            """;
+        static string Json(object value) => System.Text.Json.JsonSerializer.Serialize(value);
+        async Task<string> Ask(string typed, string answer, int status = 200)
+        {
+            File.WriteAllText(site, Json(new { status, answer }));
+            await Type(t, typed);
+            return Last(t);
+        }
+
+        Install(t, "define", pretend);
+        Assert.Equal("cat, noun: A small animal", await Ask("/define cat", """[{"meanings":[{"partOfSpeech":"noun","definitions":[{"definition":"A small animal"}]}]}]"""));
+        Assert.Equal("No meaning found for qwx", await Ask("/define qwx", "{}", 404));
+        Assert.Equal("The meaning couldn't be fetched: the site answered 500", await Ask("/define cat", "", 500));
+
+        Install(t, "weather", pretend);
+        Assert.Equal("Paris: ☀️ +20°C", await Ask("/weather Paris", "Paris: ☀️ +20°C\n"));
+        Assert.Contains("something else", await Ask("/weather Paris", new string('x', 500)), StringComparison.Ordinal);
+
+        var picture = Path.Combine(_folder, "cat.png");
+        File.WriteAllText(picture, "cat");
+        Install(t, "imgpaste", pretend);
+        Assert.Equal("https://p.test/1.png", await Ask($"/imgme {picture}", """{"upload":{"file":"https://p.test/1.png"}}"""));
+        Assert.Contains("wants an API key", await Ask($"/imgme {picture}", "<html>", 401), StringComparison.Ordinal);
+        Assert.Contains("Too big", await Ask($"/imgme {picture}", """{"error":"Too big"}""", 413), StringComparison.Ordinal);
+
+        Install(t, "translate", pretend);
+        await Type(t, "/set translate.server https://t.test/translate/");
+        Assert.Equal("From fr: hello", await Ask("/tr bonjour", """{"translatedText":"hello","detectedLanguage":{"language":"fr","confidence":90}}"""));
+        Assert.StartsWith("https://t.test/translate {", File.ReadAllText(asked), StringComparison.Ordinal);
+    });
+
+    [Fact]
+    public void Channels_are_played_in_and_watched() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        foreach (var name in new[] { "hangman", "poll", "karma", "greet", "seen", "later", "brag", "translate", "whoisfilter" })
+        {
+            Install(t, name, name != "translate" ? "" : """
+                fetch = async () => ({ ok: true, status: 200, json: async () => ({ translatedText: "Hello, how are you?", detectedLanguage: { language: "ru", confidence: 99 } }) });
+                """);
+        }
+
+        await Type(t, "/set translate.server https://t.test");
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice bob", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 3, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+
+        await Type(t, "/brag", cats);
+        Assert.EndsWith("I am in 1 channel while connected to 1 network. I have 1 op, 0 halfops and 0 voices, with power over 2 unique users.", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
+
+        await Type(t, "/hangman", cats);
+        Assert.Contains("Hangman! Say one letter", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
+        foreach (var letter in "abcdefghijklmnopqrstuvwxyz")
+        {
+            await server.Send($":alice!a@h PRIVMSG #cats :{letter}");
+            var expecting = server.Expect("PRIVMSG");
+            await Until(t, () => expecting.IsCompleted, $"an answer to {letter}");
+            var answer = await expecting;
+            Assert.Matches($":(Yes, {letter}: |No {letter}: .+ left|No {letter}, and that's six wrong|alice finished it)", answer);
+            if (!answer.Contains(": ", StringComparison.Ordinal) || answer.Contains("finished", StringComparison.Ordinal))
+            {
+                break;
+            }
+        }
+
+        await Type(t, "/poll Pizza or curry? | pizza | curry", cats);
+        Assert.EndsWith("Poll: Pizza or curry? Say !vote and a number: 1 pizza, 2 curry.", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
+        await server.Send(":alice!a@h PRIVMSG #cats :!vote 1", ":bob!b@h PRIVMSG #cats :!vote 2", ":alice!a@h PRIVMSG #cats :!vote 2", ":bob!b@h PRIVMSG #cats :!vote 9",
+            ":alice!a@h PRIVMSG #cats :bob++", ":bob!b@h PRIVMSG #cats :bob++");
+        await Until(t, () => cats.Lines.Count(l => l.PlainText == "bob++") == 2, "the votes");
+        await Type(t, "/poll end", cats);
+        Assert.EndsWith("Poll closed. Pizza or curry? pizza: 0 votes, curry: 2 votes", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
+        await Type(t, "/karma bob", cats);
+        Assert.EndsWith("bob has 1 point of karma.", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
+
+        await Type(t, "/seen alice", cats);
+        Assert.Equal("alice was last seen just now, saying in #cats: bob++", Last(t));
+
+        await Type(t, "/greet #cats Welcome, {nick}!", cats);
+        await Type(t, "/later carol the build is fixed", cats);
+        await server.Send(":carol!c@h JOIN #cats");
+        var notices = new[] { await server.Expect("NOTICE"), await server.Expect("NOTICE") };
+        Assert.Contains("NOTICE carol :Welcome, carol!", notices);
+        Assert.Contains("NOTICE carol :A message left for you just now: the build is fixed", notices);
+
+        await server.Send(":alice!a@h PRIVMSG #cats :hello there everyone", ":alice!a@h PRIVMSG #cats :Привет, как дела?");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.StartsWith("alice, from ru: Hello", StringComparison.Ordinal)), "the translation");
+        Assert.Single(cats.Lines, l => l.PlainText.Contains("from ru", StringComparison.Ordinal));
+
+        await Type(t, "/set whoisfilter.server on");
+        await Type(t, "/set whoisfilter.keep country");
+        await Type(t, "/whois alice", cats);
+        await server.Expect("WHOIS");
+        await server.Send(":s 311 me alice a h * :Alice", ":s 312 me alice irc.secret.test :A server", ":s 344 me alice AQ :is from country Antarctica",
+            ":s 379 me alice :is using modes +ix", ":s 317 me alice 5 1700000000 :idle", ":s 318 me alice :End");
+        await Until(t, () => t.Network.Conversations.Any(c => c.Lines.Any(l => l.PlainText.Contains("Antarctica", StringComparison.Ordinal))), "the answer");
+        Assert.DoesNotContain(t.Network.Conversations.SelectMany(c => c.Lines), l => l.PlainText.Contains("modes +ix", StringComparison.Ordinal) || l.PlainText.Contains("irc.secret", StringComparison.Ordinal));
+    });
+}
