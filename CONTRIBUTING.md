@@ -8,7 +8,7 @@ You need the .NET 11 SDK. After cloning, run `tools/setup-dev.sh` once (on Windo
 - **What it can be told** goes into settings, and keys into settings with `secret: true`.
 - **What is sent to a site** is in the comments at the top.
 - **`dev`** is where work happens. **`main`** is stable and only takes merges from `dev`, when `tools/check.sh` passes.
-- **Commits** are [Conventional Commits](https://www.conventionalcommits.org), with a first line of 72 characters at most, such as `feat(dice): add up what was rolled`.
+- **Commits:** the first line is a plain sentence of 72 characters at most that says what changes for someone, such as `Add up what was rolled`. After an empty line, say why and how it was tried.
 - **What people would notice** gets a line in `CHANGELOG.md` and a new `@version`, with `// @change 1.1.0 What is new` for people who use it.
 - **The license** is the GNU General Public License, version 3 or later. `tools/headers.sh --add` writes its notice into new C# and shell files.
 
