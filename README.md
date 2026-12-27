@@ -68,6 +68,10 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 
 Everything else stays on your computer, apart from what you say with it.
 
+## Adding yours
+
+[CONTRIBUTING.md](CONTRIBUTING.md) tells how to send a script, with one in each pull request. To begin one of your own, use the [script template](https://github.com/CatsAreCool710/applecat-script-template): it has an example that works and makes packages by itself.
+
 ## Building
 
 ```sh

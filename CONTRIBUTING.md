@@ -1,15 +1,73 @@
-# Working on the scripts
+# Adding a script
+
+Thank you for sharing one. Scripts that are taken in show up under **Get more** in AppleCat and on [the website](https://dev.terrible.fail/applecat/), for everyone to install.
+
+You don't have to send a script here to share it. The [script template](https://github.com/CatsAreCool710/applecat-script-template) makes a package that you can put wherever you like.
+
+## One script per pull request
+
+A pull request adds, changes or removes **one** script. A script runs on other people's computers, so every change is read in full, and small ones can be.
+
+1. Fork this repository, and make a branch from `dev`.
+2. Put your script in `scripts`, as `scripts/myscript.js`. Its name has only small letters and digits. Pictures, sounds and other files go in a folder beside it, `scripts/myscript`.
+3. Try it in AppleCat: `/script folder` opens the folder for scripts. Put yours there, and type `/script load myscript`.
+4. Add a line to the list in `README.md`, under the heading that fits, and one to `CHANGELOG.md`.
+5. Run the checks, if you can. The pull request runs them too.
+6. Open the pull request against `dev`. The form asks for what is needed.
+
+## The first lines
+
+```js
+// Flip a coin with /coin
+// @version 1.0.0
+// @author Ann Example
+// @license GPL-3.0-or-later
+// @group Games
+```
+
+- The first line says what it does and how to start it. It is what people see in the list.
+- `@version` begins at 1.0.0 and goes up with every change.
+- `@author` is your name or nick. Whoever changes someone else's script keeps the name that is there and adds theirs, with a comma between.
+- `@license` is a free license by its [SPDX name](https://spdx.org/licenses/): GPL-3.0-or-later, or one that goes with it, such as MIT, BSD-3-Clause, Apache-2.0 or MPL-2.0.
+- `@group` is one of `Useful`, `For channels`, `Games`, `Words and faces` and `For fun`.
+- `@website` is optional. `@systems windows` is for one that only works on some systems, and `@needs 0.1.0` for the oldest AppleCat it works with.
+- `// @change 1.1.0 What is new` says what is new in a version, the newest first. People see it before they update.
+
+How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md).
+
+## What a good script does
+
+- It says nothing to others unless the user asks. What looks something up shows it to the user, and says it here with `-s`.
+- When a command couldn't be done, it returns a text that says why.
+- What it can be told is in settings, and passwords and keys are settings with `secret: true`.
+- It leaves the user's own messages (`isOwn`), old ones (`isHistory`) and those of other bots alone. Two scripts that answer each other never stop.
+- What it shows can be read by itself, without colors, pictures or its place on the screen.
+
+## What isn't taken in
+
+- Nothing that hides what it does, or gets more code to run.
+- Nothing that sends what people read or type to a site that they didn't choose or weren't told about. Say in the first lines, and in the README's list, what is sent and where.
+- Nothing that bothers a channel by itself: answers that nobody asked for, floods, colors on everything.
+- No copy of another script with small changes. Make that one better instead.
+- Only code that you wrote or may pass on. Other people's code keeps their name and license.
+- Text in English, with no other IRC client named in it.
+
+## Changing someone else's script
+
+Ask whoever wrote it first, in an issue, unless it is broken and you fix that.
+
+## Removing a script
+
+Delete the file and its lines in the README and the tests, and say why in the pull request and the changelog. Whoever has it keeps it until they remove it.
+
+# Working on this repository
 
 You need the .NET 11 SDK. After cloning, run `tools/setup-dev.sh` once (on Windows, in Git Bash). It turns on the hooks, switches to `dev` and gets AppleCat's core, which is a submodule.
 
-- **A script** is one file in `scripts`, with its name in small letters. Its first line says what it does and how to start it. `@version`, `@author` and `@license` follow. How scripts are written is in [AppleCat's guide](applecat.core/docs/scripting.md).
-- **Say nothing to others unless asked.** What looks something up shows it to the user, and says it here with `-s`.
-- **When a command couldn't be done**, return a text that says why.
-- **What it can be told** goes into settings, and keys into settings with `secret: true`.
-- **What is sent to a site** is in the comments at the top.
+- **`tools/check.sh`** runs every check and test, and `tools/pack.sh` makes the packages. Every script is packed, installed and loaded by the tests. One of its own in `tests` for what yours does is welcome.
 - **`dev`** is where work happens. **`main`** is stable and only takes merges from `dev`, when `tools/check.sh` passes.
 - **Commits:** the first line is a plain sentence of 72 characters at most that says what changes for someone, such as `Add up what was rolled`. After an empty line, say why and how it was tried.
-- **What people would notice** gets a line in `CHANGELOG.md` and a new `@version`, with `// @change 1.1.0 What is new` for people who use it.
-- **The license** is the GNU General Public License, version 3 or later. `tools/headers.sh --add` writes its notice into new C# and shell files.
+- **What people would notice** gets a line in `CHANGELOG.md` and a new `@version`.
+- **The license** of the repository is the GNU General Public License, version 3 or later. `tools/headers.sh --add` writes its notice into new C# and shell files.
 
 To keep builds from taking the whole processor, `git config applecat.jobs 4` lets the scripts use four at a time.

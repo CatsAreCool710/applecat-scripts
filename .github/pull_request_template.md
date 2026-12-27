@@ -1,0 +1,16 @@
+<!-- One script per pull request, against dev. CONTRIBUTING.md has the details. -->
+
+**Which script, and is it new, changed or removed?**
+
+**What does it do, or what changes?**
+
+**What does it send to others or to a website, and where?** (Write "nothing" if so.)
+
+**How did you try it?** (Your system, the version of AppleCat, and a screen reader if you use one.)
+
+- [ ] This changes one script only.
+- [ ] Its first lines have `@version`, `@author`, `@license` and `@group`, and the version went up.
+- [ ] The list in `README.md` and `CHANGELOG.md` have a line about it.
+- [ ] I wrote it, or may pass it on, and its license is a free one.
+- [ ] It says nothing to others unless the user asks.
+- [ ] I ran `tools/check.sh`, or am leaving that to the pull request.

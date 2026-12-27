@@ -47,6 +47,11 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo
           docker.io/rhysd/actionlint:1.7.12 -color
       - run: tools/commit-lint.sh HEAD
+      - name: One script per pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: tools/one-script.sh "$BASE"
       - run: tools/headers.sh
       - name: gitleaks
         run: >

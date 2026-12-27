@@ -30,6 +30,12 @@ public sealed class ScriptTests : IDisposable
 
     private readonly string _folder = Directory.CreateTempSubdirectory("applecat-test-").FullName;
 
+    /// <summary>Free licenses that go with AppleCat's.</summary>
+    private static readonly string[] Free = ["GPL-3.0-or-later", "GPL-3.0-only", "GPL-2.0-or-later", "LGPL-3.0-or-later", "LGPL-2.1-or-later", "AGPL-3.0-or-later", "MIT", "ISC", "0BSD", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "MPL-2.0", "Unlicense", "CC0-1.0"];
+
+    /// <summary>The headings that the website sorts scripts under.</summary>
+    private static readonly string[] Groups = ["Useful", "For channels", "Games", "Words and faces", "For fun"];
+
     public static TheoryData<string> All => [.. Directory.EnumerateFiles(Scripts, "*.js").Select(f => Path.GetFileNameWithoutExtension(f))];
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -66,9 +72,10 @@ public sealed class ScriptTests : IDisposable
         await using var t = App();
         t.App.Current = t.Network.Server;
         var info = t.App.Extensions.InfoOf(Install(t, name).Name, isPlugin: false);
-        Assert.True(info is { Version.Length: > 0, About.Length: > 10, License: "GPL-3.0-or-later" });
+        Assert.True(info is { Version.Length: > 0, About.Length: > 10, Author.Length: > 0 });
+        Assert.Contains(info.License, Free);
+        Assert.Contains(File.ReadLines(Path.Combine(Scripts, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Groups);
         Assert.True(info.Version == "1.0.0" || info.Changes.FirstOrDefault()?.Version == info.Version, "What is new in it has to be said");
-        Assert.Contains("Jeremiah Ticket", info.Author, StringComparison.Ordinal);
         Assert.Matches("^[a-z0-9]+$", name);
         Assert.Empty(t.Failures);
     });
