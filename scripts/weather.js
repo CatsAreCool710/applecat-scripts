@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Useful
 //
 // The place is sent to wttr.in, which answers.
 

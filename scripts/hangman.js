@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Games
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 // Games and lists are kept for each channel of each network.
@@ -54,9 +55,7 @@ const guess = (where, nick, said) => {
     where.say(`${nick} guessed it: ${game.word}!`);
   } else if (!/^[a-z]$/.test(said)) {
     // Just talking.
-  } else if (game.tried.has(said)) {
-    where.say(`${said} was tried already: ${shown(game)}`);
-  } else {
+  } else if (!game.tried.has(said)) {
     game.tried.add(said);
     if (!game.word.includes(said)) {
       game.wrong++;

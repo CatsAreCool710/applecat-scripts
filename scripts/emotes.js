@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Words and faces
 
 const faces = {
   shrug: "¯\\_(ツ)_/¯",

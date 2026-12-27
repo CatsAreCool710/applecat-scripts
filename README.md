@@ -1,6 +1,6 @@
 # Scripts for AppleCat
 
-Scripts for [AppleCat](../applecat.windows), an IRC client. Each comes as one file that ends in `.applecat`. Press Enter on it in File Explorer: AppleCat shows what it does, who made it and its license, and asks before installing it. `/script install FILE` does the same without asking.
+Scripts for [AppleCat](https://github.com/CatsAreCool710/applecat.windows), an IRC client. Each comes as one file that ends in `.applecat`. Press Enter on it in File Explorer: AppleCat shows what it does, who made it and its license, and asks before installing it. `/script install FILE` does the same without asking.
 
 What a script can be told is on a page of its own in AppleCat's settings. `/help COMMAND` tells how each command is used.
 
@@ -72,6 +72,12 @@ tools/pack.sh
 ```
 
 The packages are then in `artifacts/packages`. `tools/check.sh` runs every check and test. How scripts are written is in [AppleCat's guide](applecat.core/docs/scripting.md).
+
+## How these scripts are made
+
+Much of the code and text of these scripts is written with AI coding tools, mainly Claude, directed by their maintainer, a programmer who uses a screen reader every day and decides what goes in and how they work. Changes are built and tested automatically before they are committed.
+
+Even so, AI can get things wrong in ways that aren't obvious. If something is off, please [report it](https://github.com/CatsAreCool710/applecat-scripts/issues). If software made with AI isn't for you, that's completely fine, and no hard feelings: there are plenty of other good IRC clients.
 
 ## License
 

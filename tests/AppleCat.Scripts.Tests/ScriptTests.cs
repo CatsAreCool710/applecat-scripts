@@ -79,6 +79,8 @@ public sealed class ScriptTests : IDisposable
     [InlineData("calc", "/calc -(1.5 - 4) / 2 % 2", "= 1.25$")]
     [InlineData("calc", "/calc 0.1 + 0.2", "= 0.3$")]
     [InlineData("calc", "/calc 010 - 1 - 2", "= 7$")]
+    [InlineData("calc", "/calc 123456789 * 1234567", "= 152415677625363$")]
+    [InlineData("calc", "/calc 99999999999 * 99999999999", "^That is too large", false)]
     [InlineData("calc", "/calc 1 / 0", "^Usage", false)]
     [InlineData("calc", "/calc 2 3", "^Usage", false)]
     [InlineData("calc", "/calc (2", "^Usage", false)]
@@ -251,16 +253,22 @@ public sealed class ScriptTests : IDisposable
 
         await Type(t, "/poll Pizza or curry? | pizza | curry", cats);
         Assert.EndsWith("Poll: Pizza or curry? Say !vote and a number: 1 pizza, 2 curry.", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
-        await server.Send(":alice!a@h PRIVMSG #cats :!vote 1", ":bob!b@h PRIVMSG #cats :!vote 2", ":alice!a@h PRIVMSG #cats :!vote 2", ":bob!b@h PRIVMSG #cats :!vote 9",
-            ":alice!a@h PRIVMSG #cats :bob++", ":bob!b@h PRIVMSG #cats :bob++");
+        await server.Send(":alice!a@h PRIVMSG #cats :!vote 1", ":bob!b@h PRIVMSG #cats :!vote 2", ":alice!a@h NICK ally", ":ally!a@h PRIVMSG #cats :!vote 2", ":ally!a@h NICK alice", ":bob!b@h PRIVMSG #cats :!vote 9",
+            ":alice!a@h PRIVMSG #cats :nobody++", ":alice!a@h PRIVMSG #cats :bob++", ":bob!b@h PRIVMSG #cats :bob++");
         await Until(t, () => cats.Lines.Count(l => l.PlainText == "bob++") == 2, "the votes");
         await Type(t, "/poll end", cats);
         Assert.EndsWith("Poll closed. Pizza or curry? pizza: 0 votes, curry: 2 votes", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
         await Type(t, "/karma bob", cats);
         Assert.EndsWith("bob has 1 point of karma.", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
 
+        await Type(t, "/karma nobody", cats);
+        Assert.EndsWith("nobody has 0 points of karma.", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
+
         await Type(t, "/seen alice", cats);
-        Assert.Equal("alice was last seen just now, saying in #cats: bob++", Last(t));
+        Assert.Equal("alice was last seen just now, talking in #cats: bob++", Last(t));
+        await Type(t, "/seen -s alice", t.Network.OpenChat("bob"));
+        Assert.EndsWith("PRIVMSG bob :alice was last seen just now, talking", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
+        t.App.Current = cats;
 
         await Type(t, "/greet #cats Welcome, {nick}!", cats);
         await Type(t, "/later carol the build is fixed", cats);

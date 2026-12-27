@@ -2,10 +2,11 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Useful
 //
 // Messages in letters that your language doesn't use are sent to the server, and their translation is
-// shown below them. There is no server until you choose one: whoever runs it can read what is sent.
-// What is encrypted is never sent.
+// shown below them, from channels and private chats alike. There is no server until you choose one:
+// whoever runs it can read what is sent. Encrypted conversations are never sent.
 
 const why = mistake => mistake?.message ?? String(mistake);
 const server = applecat.setting("server", { about: "LibreTranslate server, such as https://translate.example.org" });
@@ -15,6 +16,10 @@ const isOn = applecat.setting("automatic", { about: "Translate messages as they 
 const sameLetters = applecat.setting("same_letters", { about: "Also languages written with the letters of yours, which asks the server much more often", default: false });
 
 const longest = 500;
+
+// One at a time, and not in a hurry: a busy channel must not flood the server.
+const pause = 1.5;
+const most = 10;
 const alphabets = {
   Cyrillic: /[\u0400-\u052f]/g, Greek: /[\u0370-\u03ff\u1f00-\u1fff]/g, Hebrew: /[\u0590-\u05ff]/g, Arabic: /[\u0600-\u06ff\u0750-\u077f]/g,
   Devanagari: /[\u0900-\u097f]/g, Bengali: /[\u0980-\u09ff]/g, Tamil: /[\u0b80-\u0bff]/g, Thai: /[\u0e00-\u0e7f]/g,
@@ -65,6 +70,8 @@ const translate = async text => {
 // A server that is away is told of once, not with every message.
 let hasFailed = false;
 const recent = [];
+const waiting = [];
+let isBusy = false;
 
 const show = async (where, nick, text) => {
   try {
@@ -85,9 +92,21 @@ const show = async (where, nick, text) => {
   }
 };
 
+const next = async () => {
+  const one = waiting.shift();
+  if (!one) {
+    isBusy = false;
+    return;
+  }
+
+  isBusy = true;
+  await show(...one);
+  applecat.after(pause, next);
+};
+
 applecat.on("message", ({ where, sender, text, isOwn, isHistory }) => {
   text = applecat.plain(text).trim();
-  if (!server.value || !isOn.value || isOwn || isHistory || !where || text.length > longest || /^https?:/i.test(text) || !isForeign(text)) {
+  if (!server.value || !isOn.value || isOwn || isHistory || !where || where.isEncrypted || text.length > longest || /^https?:/i.test(text) || !isForeign(text)) {
     return;
   }
 
@@ -95,7 +114,14 @@ applecat.on("message", ({ where, sender, text, isOwn, isHistory }) => {
   if (!recent.includes(once)) {
     recent.push(once);
     recent.splice(0, recent.length - 24);
-    applecat.after(0, () => show(where, sender.name, text));
+
+    // When too many come at once, the oldest are the ones that nobody waits for any more.
+    waiting.push([where, sender.name, text]);
+    waiting.splice(0, waiting.length - most);
+    if (!isBusy) {
+      isBusy = true;
+      applecat.after(0, next);
+    }
   }
 });
 
@@ -105,6 +131,10 @@ applecat.command("tr", {
   async run(text, where) {
     if (!text) {
       return "Usage: /tr TEXT";
+    }
+
+    if (where.isEncrypted) {
+      return "Nothing is sent to a server from an encrypted conversation";
     }
 
     if (!server.value) {

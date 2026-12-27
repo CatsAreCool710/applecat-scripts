@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Words and faces
 
 const change = text => text.replace(/[a-z]/gi, c => {
   const first = c < "a" ? 65 : 97;

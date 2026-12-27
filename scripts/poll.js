@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group For channels
 
 const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
 // Games and lists are kept for each channel of each network.
@@ -50,12 +51,12 @@ applecat.command("poll", {
   },
 });
 
-applecat.on("message", ({ network, where, sender, text, isOwn, isHistory }) => {
+applecat.on("message", ({ where, sender, text, account, isOwn, isHistory }) => {
   const poll = !isHistory && where?.kind === "channel" && polls.get(placeOf(where));
   const vote = Number(/^!vote\s+([1-9])$/i.exec(applecat.plain(text).trim())?.[1]);
 
-  // The last vote of each counts.
+  // The last vote of each counts, whatever their nick is by then.
   if (poll && vote <= poll.choices.length) {
-    poll.votes.set((isOwn ? network.nick : sender.name).toLowerCase(), vote - 1);
+    poll.votes.set((isOwn ? "me" : account ? `account ${account}` : sender.host ? `${sender.user}@${sender.host}` : sender.name).toLowerCase(), vote - 1);
   }
 });

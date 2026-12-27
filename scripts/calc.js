@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Useful
 
 // sum = product [+ product]..., product = value [* value]..., value = a number, (sum) or -value.
 const work = text => {
@@ -55,8 +56,12 @@ applecat.command("calc", {
       return "Usage: /calc [-s] SUM, such as /calc (2 + 3) * 4";
     }
 
-    // Without the last digits, 0.1 + 0.2 is 0.3.
-    const line = `${asked} = ${Number(answer.toPrecision(12))}`;
+    if (Math.abs(answer) > Number.MAX_SAFE_INTEGER) {
+      return "That is too large to work out exactly";
+    }
+
+    // Without the last digits, 0.1 + 0.2 is 0.3. Whole numbers have none too many.
+    const line = `${asked} = ${Number.isInteger(answer) ? answer : Number(answer.toPrecision(12))}`;
     says ? where.tell(line) : where.print(line);
   },
 });

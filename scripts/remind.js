@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Useful
 //
 // Reminders are kept when AppleCat is closed. One whose time has passed comes when it starts again.
 

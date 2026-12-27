@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Words and faces
 
 const colors = ["04", "07", "08", "09", "12", "13"];
 const change = text => {
@@ -12,5 +13,5 @@ const change = text => {
 applecat.command("rainbow", {
   usage: "MESSAGE",
   about: "Says your message with each letter in the next color",
-  run: (text, where) => text ? where.tell(change(text)) : "Usage: /rainbow MESSAGE",
+  run: (text, where) => text ? where.tell(change(applecat.plain(text))) : "Usage: /rainbow MESSAGE",
 });

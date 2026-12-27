@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Games
 //
 // Three of a kind win: sevens 100, stars 50, bells 30, lemons 20, cherries 15. Two cherries win 5.
 

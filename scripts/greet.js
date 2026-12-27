@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group For channels
 
 // Games and lists are kept for each channel of each network.
 const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();

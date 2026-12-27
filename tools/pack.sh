@@ -21,7 +21,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 export MSBUILDDISABLENODEREUSE=1
-quiet="-maxcpucount:4 -p:UseSharedCompilation=false -verbosity:quiet -nologo"
+jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
+quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo"
 
 rm -rf artifacts/packages
 # shellcheck disable=SC2086 # Several options.

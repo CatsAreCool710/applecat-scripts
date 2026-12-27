@@ -2,6 +2,7 @@
 // @version 1.0.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @group Useful
 //
 // It works with sites that run Paste (phpaste.sourceforge.io). Anyone with the link can see the
 // picture. The site is asked to take out where and when it was made.
