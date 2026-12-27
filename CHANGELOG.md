@@ -11,6 +11,7 @@ Every script has a version of its own, in its first lines.
 - common 1.0.0: `/common` lists the channels that you share with someone.
 - replace 1.0.0: `/replace brb = be right back` sends a longer text for a word that you type.
 - The first 36 scripts, all 1.0.0.
+- convert 1.0.0: `/convert 5 miles km` converts distances, weights and temperatures.
 
 ### Changed
 
