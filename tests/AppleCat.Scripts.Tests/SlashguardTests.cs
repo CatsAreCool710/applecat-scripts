@@ -33,27 +33,43 @@ public sealed partial class ScriptTests
             applecat.command("asked", (_, where) => where.print(`asked ${store.get("asked", 0)}`));
             """);
         string? Typed(string text, Conversation? where = null) => t.App.Extensions.OnTyped(where ?? cats, text);
-        foreach (var fine in new[] { "msg me later", "whois that?", "join us in #cats", "nick is here", "ns is down again", "query the database", @"\o/", "the msg alice sent", "/msg alice hi", "identify the bug in this code", "kick him out" })
+        foreach (var fine in new[] { "msg me later", "whois that?", "join us in #cats", "nick is here", "ns is down again", "query the database", @"\o/", "the msg alice sent", "/msg alice hi", "identify the bug in this code", "identify the bug", "identify yourself", "kick him out",
+            "msg alice about that", "msg me your address", "msg alice if you like", "Msg bob, not me", "join #cats if you like", "join #cats please", "query alice first", "whois alice?", "ns identify with your password",
+            "to join, type join #cats", "`msg alice hello`", "topic #cats is about cats", "notice how it works", "oper is down", "kick #cats out of your list" })
         {
             Assert.Equal(fine, Typed(fine));
         }
 
         // A server's window has nobody to hear it.
         Assert.Equal("msg alice hi", Typed("msg alice hi", t.Network.Server));
-        foreach (var slip in new[] { "MSG alice hi", "nickserv identify example", "identify example", "oper me example", "join #dogs", "topic #cats hi", @"\whois alice" })
+        foreach (var slip in new[] { "MSG alice hi", "msg alice hello there", "nickserv identify example", "identify example", "oper alice example", "join #dogs", "topic #cats hi", @"\whois alice" })
         {
             Assert.Null(Typed(slip));
             await Until(t, () => cats.Draft == slip, $"{slip} back in the box");
             Assert.StartsWith("Not sent", Last(t), StringComparison.Ordinal);
 
-            // Enter once more means it, and only once.
+            // Enter once more means it. It is asked about again only with a password.
             Assert.Equal(slip, Typed(slip));
             cats.Draft = "";
+            if (!slip.Contains("example", StringComparison.Ordinal))
+            {
+                Assert.Equal(slip, Typed(slip));
+            }
+
+            // A space in front sends it without a question.
+            Assert.Equal(slip + "!", Typed($" {slip}!"));
         }
 
+        Assert.Null(Typed("identify example"));
+        await Until(t, () => cats.Draft.Length > 0, "the password back in the box");
+        cats.Draft = "";
         Assert.Null(Typed(@"\echo it ran"));
         await Until(t, () => cats.Lines.Any(l => l.PlainText == "it ran"), "the command");
         Assert.True(await Type(t, "/asked", cats));
-        Assert.Equal("asked 8", Last(t));
+        Assert.Equal("asked 10", Last(t));
+
+        Assert.True(await Type(t, "/set slashguard.only_passwords on"));
+        Assert.Equal("join #birds", Typed("join #birds"));
+        Assert.Null(Typed("ns identify another"));
     });
 }

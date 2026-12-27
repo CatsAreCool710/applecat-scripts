@@ -10,7 +10,7 @@
 
 - [ ] This changes one script only.
 - [ ] Its first lines have `@version`, `@author`, `@license` and `@group`, and the version went up.
-- [ ] The list in `README.md` and `CHANGELOG.md` have a line about it.
+- [ ] Its folder has a `README.md` with every command and setting, and a `CHANGELOG.md` with this version. The list in the main `README.md` has it.
 - [ ] I wrote it, or may pass it on, and its license is a free one.
 - [ ] It says nothing to others unless the user asks.
 - [ ] I ran `tools/check.sh`, or am leaving that to the pull request.

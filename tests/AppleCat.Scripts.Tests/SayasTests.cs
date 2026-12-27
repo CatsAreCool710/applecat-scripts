@@ -44,6 +44,9 @@ public sealed partial class ScriptTests
         Assert.Equal("alice: dark! not_xX_d4rk_Xx see plus plus", Assert.Single(Heard(t, In("#cats", "alice", "XX_D4RK_XX! not_xX_d4rk_Xx C++"))));
         Assert.Contains("https://example.org/afk", Assert.Single(Heard(t, In("#cats", "alice", "https://example.org/afk"))), StringComparison.Ordinal);
 
+        Assert.True(await Type(t, "/sayas ann-marie Annie", cats));
+        Assert.StartsWith("Annie: ", Assert.Single(Heard(t, In("#cats", "Ann-Marie", "hi"))), StringComparison.Ordinal);
+
         t.App.Extensions.Unload(it);
         Install(t, "sayas");
         Assert.True(await Type(t, "/sayas", cats));

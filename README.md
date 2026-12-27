@@ -6,66 +6,66 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 
 ## Useful
 
-- **calc**: Work out sums with /calc 2 + 3 * 4.
-- **convert**: Convert distances, weights and temperatures with /convert 5 miles km.
-- **choose**: Let AppleCat choose for you with /choose pizza, curry or noodles.
-- **define**: Look up what an English word means with /define.
-- **weather**: The weather somewhere, in one line, with /weather.
-- **remind**: Get a reminder with /remind 20 take the pizza out.
-- **seen**: Ask when someone was last seen, and doing what, with /seen.
-- **later**: Leave someone a message for when they are back, with /later.
-- **waiting**: See who still waits for an answer from you, with /waiting.
-- **translate**: Translate what you can't read, through a LibreTranslate server that you choose.
-- **thread**: Read a reply with everything it answers, with /thread.
-- **notes**: Keep notes on people with /note, and see them in /whois.
-- **autowhois**: Look someone up when they write to you for the first time.
-- **common**: See which channels you share with someone, with /common.
-- **sayas**: Say names and words your way, with /sayas xX_d4rk_Xx dark.
-- **replace**: Type short words and send long ones, such as brb for be right back, with /replace.
-- **follow**: Hear only the people you choose in a busy channel, with /follow.
-- **imgpaste**: Upload a picture and share its link, with /img and /imgme.
-- **slashguard**: Ask before a command without its slash goes to everyone.
-- **whoisfilter**: Leave out the parts of a WHOIS that you don't want to hear.
-- **textart**: Say text art instead of reading out lines of signs.
+- **[calc](scripts/calc/README.md)**: Work out sums with /calc 2 + 3 * 4.
+- **[convert](scripts/convert/README.md)**: Convert distances, weights and temperatures with /convert 5 miles km.
+- **[choose](scripts/choose/README.md)**: Let AppleCat choose for you with /choose pizza, curry or noodles.
+- **[define](scripts/define/README.md)**: Look up what an English word means with /define.
+- **[weather](scripts/weather/README.md)**: The weather somewhere, in one line, with /weather.
+- **[remind](scripts/remind/README.md)**: Get a reminder with /remind 20 take the pizza out.
+- **[seen](scripts/seen/README.md)**: Ask when someone was last seen, and doing what, with /seen.
+- **[later](scripts/later/README.md)**: Leave someone a message for when they are back, with /later.
+- **[waiting](scripts/waiting/README.md)**: See who still waits for an answer from you, with /waiting.
+- **[translate](scripts/translate/README.md)**: Translate what you can't read, through a LibreTranslate server that you choose.
+- **[thread](scripts/thread/README.md)**: Read a reply with everything it answers, with /thread.
+- **[notes](scripts/notes/README.md)**: Keep notes on people with /note, and see them in /whois.
+- **[autowhois](scripts/autowhois/README.md)**: Look someone up when they write to you for the first time.
+- **[common](scripts/common/README.md)**: See which channels you share with someone, with /common.
+- **[sayas](scripts/sayas/README.md)**: Say names and words your way, with /sayas xX_d4rk_Xx dark.
+- **[replace](scripts/replace/README.md)**: Type short words and send long ones, such as brb for be right back, with /replace.
+- **[follow](scripts/follow/README.md)**: Hear only the people you choose in a busy channel, with /follow.
+- **[imgpaste](scripts/imgpaste/README.md)**: Upload a picture and share its link, with /img and /imgme.
+- **[slashguard](scripts/slashguard/README.md)**: Ask before a command without its slash goes to everyone.
+- **[whoisfilter](scripts/whoisfilter/README.md)**: Leave out the parts of a WHOIS that you don't want to hear.
+- **[textart](scripts/textart/README.md)**: Say text art instead of reading out lines of signs.
 
 ## For channels
 
-- **greet**: Welcome everyone who joins a channel of yours, with /greet.
-- **karma**: Count nick++ and nick-- in your channels, and tell with /karma.
-- **poll**: Hold a vote in a channel with /poll. People vote with !vote.
-- **quote**: Keep the best lines of a channel, and bring them back with /quotes.
-- **hangman**: Hangman for a whole channel, with /hangman.
-- **roulette**: Six chambers and one bullet, with /roulette. Nobody is kicked.
+- **[greet](scripts/greet/README.md)**: Welcome everyone who joins a channel of yours, with /greet.
+- **[karma](scripts/karma/README.md)**: Count nick++ and nick-- in your channels, and tell with /karma.
+- **[poll](scripts/poll/README.md)**: Hold a vote in a channel with /poll. People vote with !vote.
+- **[quote](scripts/quote/README.md)**: Keep the best lines of a channel, and bring them back with /quotes.
+- **[hangman](scripts/hangman/README.md)**: Hangman for a whole channel, with /hangman.
+- **[roulette](scripts/roulette/README.md)**: Six chambers and one bullet, with /roulette. Nobody is kicked.
 
 ## Games
 
-- **8ball**: Ask the magic 8-ball a question with /8ball.
-- **coin**: Flip a coin with /coin.
-- **dice**: Roll dice with /roll 2d6.
-- **fortune**: Open a fortune cookie with /fortune.
-- **rps**: Play rock, paper, scissors against AppleCat with /rps.
-- **slots**: A fruit machine with pretend coins, with /slots.
-- **trivia**: Hold a quiz in a channel with /trivia. The first right answer gets the point.
+- **[8ball](scripts/8ball/README.md)**: Ask the magic 8-ball a question with /8ball.
+- **[coin](scripts/coin/README.md)**: Flip a coin with /coin.
+- **[dice](scripts/dice/README.md)**: Roll dice with /roll 2d6.
+- **[fortune](scripts/fortune/README.md)**: Open a fortune cookie with /fortune.
+- **[rps](scripts/rps/README.md)**: Play rock, paper, scissors against AppleCat with /rps.
+- **[slots](scripts/slots/README.md)**: A fruit machine with pretend coins, with /slots.
+- **[trivia](scripts/trivia/README.md)**: Hold a quiz in a channel with /trivia. The first right answer gets the point.
 
 ## Words and faces
 
-- **emotes**: Faces made of signs: /shrug, /tableflip, /unflip, /lenny and /disapprove.
-- **mock**: sAy ThInGs LiKe ThIs with /mock.
-- **rainbow**: Say something in all colors of the rainbow with /rainbow.
-- **reverse**: Say something backwards with /reverse.
-- **rot13**: Hide a spoiler with /rot13, and read one the same way.
-- **smallcaps**: Say something in ꜱᴍᴀʟʟ ᴄᴀᴘꜱ with /smallcaps.
-- **upsidedown**: Say something upside down with /upsidedown.
-- **wide**: Say something in ｗｉｄｅ letters with /wide.
+- **[emotes](scripts/emotes/README.md)**: Faces made of signs: /shrug, /tableflip, /unflip, /lenny and /disapprove.
+- **[mock](scripts/mock/README.md)**: sAy ThInGs LiKe ThIs with /mock.
+- **[rainbow](scripts/rainbow/README.md)**: Say something in all colors of the rainbow with /rainbow.
+- **[reverse](scripts/reverse/README.md)**: Say something backwards with /reverse.
+- **[rot13](scripts/rot13/README.md)**: Hide a spoiler with /rot13, and read one the same way.
+- **[smallcaps](scripts/smallcaps/README.md)**: Say something in ꜱᴍᴀʟʟ ᴄᴀᴘꜱ with /smallcaps.
+- **[upsidedown](scripts/upsidedown/README.md)**: Say something upside down with /upsidedown.
+- **[wide](scripts/wide/README.md)**: Say something in ｗｉｄｅ letters with /wide.
 
 ## For fun
 
-- **banhammer**: Show someone the ban hammer with /banhammer. Nobody is banned.
-- **brag**: Tell how many channels you are in and what you are there with /brag.
-- **hug**: Hug someone with /hug.
-- **lart**: Readjust someone's attitude with /lart.
-- **slap**: Slap someone around a bit with another fish each time, with /slap.
-- **trout**: Slap someone around a bit with a large trout, with /trout.
+- **[banhammer](scripts/banhammer/README.md)**: Show someone the ban hammer with /banhammer. Nobody is banned.
+- **[brag](scripts/brag/README.md)**: Tell how many channels you are in and what you are there with /brag.
+- **[hug](scripts/hug/README.md)**: Hug someone with /hug.
+- **[lart](scripts/lart/README.md)**: Readjust someone's attitude with /lart.
+- **[slap](scripts/slap/README.md)**: Slap someone around a bit with another fish each time, with /slap.
+- **[trout](scripts/trout/README.md)**: Slap someone around a bit with a large trout, with /trout.
 
 ## What goes to others
 
@@ -97,4 +97,4 @@ Even so, AI can get things wrong in ways that aren't obvious. If something is of
 
 ## License
 
-Copyright (C) 2026 Jeremiah Ticket. Free software under the [GNU General Public License](LICENSE), version 3 or, at your option, any later version. It comes without any warranty.
+Copyright (C) 2026 Jeremiah Ticket and the authors that each script names. Free software under the [GNU General Public License](LICENSE), version 3 or, at your option, any later version. It comes without any warranty.

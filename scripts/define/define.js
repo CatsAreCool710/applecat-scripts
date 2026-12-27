@@ -1,0 +1,38 @@
+// Look up what an English word means with /define
+// @version 1.0.1
+// @change 1.0.1 Takes what was pasted from several lines
+// @author Jeremiah Ticket
+// @license GPL-3.0-or-later
+// @group Useful
+//
+// The word is sent to dictionaryapi.dev, which answers.
+
+const why = mistake => mistake?.message ?? String(mistake);
+
+applecat.command("define", {
+  usage: "[-s] WORD",
+  about: "Looks up an English word and shows you what it means. With -s it says it here",
+  async run(text, where) {
+    const [, says, word] = /^(-s\s+)?([^]*)$/i.exec(text);
+    if (!/^[a-z][a-z' -]{0,40}$/i.test(word)) {
+      return "Usage: /define [-s] WORD";
+    }
+
+    try {
+      const answer = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word.toLowerCase())}`);
+      if (answer.status === 404) {
+        return `No meaning found for ${word}`;
+      }
+
+      if (!answer.ok) {
+        return `The meaning couldn't be fetched: the site answered ${answer.status}`;
+      }
+
+      const { partOfSpeech, definitions } = (await answer.json())[0].meanings[0];
+      const line = `${word}${partOfSpeech ? `, ${partOfSpeech}` : ""}: ${definitions[0].definition}`;
+      says ? where.tell(line) : where.print(line);
+    } catch (mistake) {
+      return `The meaning couldn't be fetched: ${why(mistake)}`;
+    }
+  },
+});

@@ -9,9 +9,12 @@ You don't have to send a script here to share it. The [script template](https://
 A pull request adds, changes or removes **one** script. A script runs on other people's computers, so every change is read in full, and small ones can be.
 
 1. Fork this repository, and make a branch from `dev`.
-2. Put your script in `scripts`, as `scripts/myscript.js`. Its name has only small letters and digits. Pictures, sounds and other files go in a folder beside it, `scripts/myscript`.
+2. Make a folder for it, with these files. Its name has only small letters and digits.
+   - `scripts/myscript/myscript.js`: the script. Pictures, sounds and other files it needs go in a folder beside it, `scripts/myscript/myscript`.
+   - `scripts/myscript/README.md`: what it does, each command and setting, some examples, and what it sends to others or to websites.
+   - `scripts/myscript/CHANGELOG.md`: what is new in each version, the newest first.
 3. Try it in AppleCat: `/script folder` opens the folder for scripts. Put yours there, and type `/script load myscript`.
-4. Add a line to the list in `README.md`, under the heading that fits, and one to `CHANGELOG.md`.
+4. Add a line to the list in the `README.md` of this repository, under the heading that fits, with a link to yours.
 5. Run the checks, if you can. The pull request runs them too.
 6. Open the pull request against `dev`. The form asks for what is needed.
 
@@ -31,7 +34,7 @@ A pull request adds, changes or removes **one** script. A script runs on other p
 - `@license` is a free license by its [SPDX name](https://spdx.org/licenses/): GPL-3.0-or-later, or one that goes with it, such as MIT, BSD-3-Clause, Apache-2.0 or MPL-2.0.
 - `@group` is one of `Useful`, `For channels`, `Games`, `Words and faces` and `For fun`.
 - `@website` is optional. `@systems windows` is for one that only works on some systems, and `@needs 0.1.0` for the oldest AppleCat it works with.
-- `// @change 1.1.0 What is new` says what is new in a version, the newest first. People see it before they update.
+- `// @change 1.1.0 What is new` says what is new in a version, the newest first. People see it before they update, and it is in your `CHANGELOG.md` too.
 
 How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md).
 
@@ -46,7 +49,7 @@ How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool7
 ## What isn't taken in
 
 - Nothing that hides what it does, or gets more code to run.
-- Nothing that sends what people read or type to a site that they didn't choose or weren't told about. Say in the first lines, and in the README's list, what is sent and where.
+- Nothing that sends what people read or type to a site that they didn't choose or weren't told about. Say in the first lines, and in its README, what is sent and where.
 - Nothing that bothers a channel by itself: answers that nobody asked for, floods, colors on everything.
 - No copy of another script with small changes. Make that one better instead.
 - Only code that you wrote or may pass on. Other people's code keeps their name and license.
@@ -58,7 +61,7 @@ Ask whoever wrote it first, in an issue, unless it is broken and you fix that.
 
 ## Removing a script
 
-Delete the file and its lines in the README and the tests, and say why in the pull request and the changelog. Whoever has it keeps it until they remove it.
+Delete its folder, its line in the README and its tests, and say why in the pull request and in `CHANGELOG.md`. Whoever has it keeps it until they remove it.
 
 # Working on this repository
 
@@ -67,7 +70,7 @@ You need the .NET 11 SDK. After cloning, run `tools/setup-dev.sh` once (on Windo
 - **`tools/check.sh`** runs every check and test, and `tools/pack.sh` makes the packages. Every script is packed, installed and loaded by the tests. One of its own in `tests` for what yours does is welcome.
 - **`dev`** is where work happens. **`main`** is stable and only takes merges from `dev`, when `tools/check.sh` passes.
 - **Commits:** the first line is a plain sentence of 72 characters at most that says what changes for someone, such as `Add up what was rolled`. After an empty line, say why and how it was tried.
-- **What people would notice** gets a line in `CHANGELOG.md` and a new `@version`.
+- **What people would notice** gets a new `@version`, a `@change` and a line in the script's own `CHANGELOG.md`. The one at the top is only about the collection.
 - **The license** of the repository is the GNU General Public License, version 3 or later. `tools/headers.sh --add` writes its notice into new C# and shell files.
 
 To keep builds from taking the whole processor, `git config applecat.jobs 4` lets the scripts use four at a time.

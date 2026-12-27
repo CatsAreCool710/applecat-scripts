@@ -33,7 +33,7 @@ if [ "$count" -gt 1 ]; then
 fi
 [ "$count" -eq 1 ] || exit 0
 
-file=scripts/$names.js
+file=scripts/$names/$names.js
 [ -f "$file" ] || exit 0
 version() { sed -n -E 's#^// @version ([^ ]+).*#\1#p' | head -n 1; }
 now=$(version <"$file")

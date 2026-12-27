@@ -27,4 +27,4 @@ quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quie
 rm -rf artifacts/packages
 # shellcheck disable=SC2086 # Several options.
 dotnet build applecat.core/tools/AppleCat.Pack --configuration Release $quiet
-dotnet run --project applecat.core/tools/AppleCat.Pack --configuration Release --no-build -- artifacts/packages scripts/*.js
+dotnet run --project applecat.core/tools/AppleCat.Pack --configuration Release --no-build -- artifacts/packages scripts/*/*.js

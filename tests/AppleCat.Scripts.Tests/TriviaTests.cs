@@ -85,7 +85,7 @@ public sealed partial class ScriptTests
     [Fact]
     public void Every_question_of_the_quiz_has_an_answer()
     {
-        var text = File.ReadAllText(Path.Combine(Scripts, "trivia.js"));
+        var text = File.ReadAllText(PathOf("trivia", "trivia.js"));
         var questions = text.Split("const questions = `")[1].Split('`')[0].Trim().Split('\n');
         Assert.True(questions.Length > 50);
         Assert.All(questions, q => Assert.Matches(@"^[A-Z].+\? = \S.*$", q));

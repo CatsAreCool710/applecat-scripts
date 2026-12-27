@@ -36,7 +36,9 @@ public sealed partial class ScriptTests : IDisposable
     /// <summary>The headings that the website sorts scripts under.</summary>
     private static readonly string[] Groups = ["Useful", "For channels", "Games", "Words and faces", "For fun"];
 
-    public static TheoryData<string> All => [.. Directory.EnumerateFiles(Scripts, "*.js").Select(f => Path.GetFileNameWithoutExtension(f))];
+    public static TheoryData<string> All => [.. Directory.EnumerateDirectories(Scripts).Select(f => Path.GetFileName(f))];
+
+    private static string PathOf(string name, string file) => Path.Combine(Scripts, name, file);
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
@@ -47,7 +49,7 @@ public sealed partial class ScriptTests : IDisposable
     {
         var from = Path.Combine(_folder, "from", name + ".js");
         Directory.CreateDirectory(Path.GetDirectoryName(from)!);
-        File.WriteAllText(from, File.ReadAllText(Path.Combine(Scripts, name + ".js")) + "\n" + first);
+        File.WriteAllText(from, File.ReadAllText(PathOf(name, name + ".js")) + "\n" + first);
         var file = Path.Combine(_folder, name + ExtensionPackage.Ending);
         ExtensionPackage.OfScript(from).Save(file);
         Assert.Null(t.App.Extensions.Install(ExtensionPackage.Open(file), loads: true));
@@ -74,10 +76,20 @@ public sealed partial class ScriptTests : IDisposable
         var info = t.App.Extensions.InfoOf(Install(t, name).Name, isPlugin: false);
         Assert.True(info is { Version.Length: > 0, About.Length: > 10, Author.Length: > 0 });
         Assert.Contains(info.License, Free);
-        Assert.Contains(File.ReadLines(Path.Combine(Scripts, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Groups);
+        Assert.Contains(File.ReadLines(PathOf(name, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Groups);
         Assert.True(info.Version == "1.0.0" || info.Changes.FirstOrDefault()?.Version == info.Version, "What is new in it has to be said");
         Assert.Matches("^[a-z0-9]+$", name);
         Assert.Empty(t.Failures);
+
+        // Its own pages tell what there is.
+        var guide = File.ReadAllText(PathOf(name, "README.md"));
+        Assert.StartsWith($"# {name}\n", guide.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.All(t.App.Extensions.Commands, c => Assert.Contains("/" + c.Command.Name, guide, StringComparison.Ordinal));
+        Assert.All(t.App.Extensions.Find(name)!.OwnSettings, s => Assert.Contains($"`{name}.{s.Name}`", guide, StringComparison.Ordinal));
+        Assert.Contains($"(scripts/{name}/README.md)", File.ReadAllText(Path.Combine(Scripts, "..", "README.md")), StringComparison.Ordinal);
+        var news = File.ReadAllText(PathOf(name, "CHANGELOG.md"));
+        Assert.Equal(info.Version, news.Split('\n').First(l => l.StartsWith("## ", StringComparison.Ordinal))[3..].Trim());
+        Assert.All(info.Changes.SelectMany(c => c.What), what => Assert.Contains(what, news, StringComparison.Ordinal));
     });
 
     [Theory]
@@ -91,6 +103,7 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("calc", "/calc 010 - 1 - 2", "= 7$")]
     [InlineData("calc", "/calc 123456789 * 1234567", "= 152415677625363$")]
     [InlineData("calc", "/calc 99999999999 * 99999999999", "^That is too large", false)]
+    [InlineData("calc", "/calc 9007199254740993 - 1", "^That is too large", false)]
     [InlineData("calc", "/calc 1 / 0", "^Usage", false)]
     [InlineData("calc", "/calc 2 3", "^Usage", false)]
     [InlineData("calc", "/calc (2", "^Usage", false)]
@@ -120,6 +133,7 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("rps", "/rps r", "^me plays rock, AppleCat plays (rock: it's a draw|paper: AppleCat wins|scissors: me wins).$")]
     [InlineData("rps", "/rps", "^Usage", false)]
     [InlineData("seen", "/seen alice", "^alice hasn't been seen")]
+    [InlineData("seen", "/seen -s", "^Usage", false)]
     [InlineData("seen", "/seen me", "^That's you$", false)]
     [InlineData("slap", "/slap alice", "^me slaps alice around a bit with an? ")]
     [InlineData("slots", "/slots", @"^\w+, \w+, \w+: me (loses 5 coins|wins \d+ coins), and has \d+\.$")]
