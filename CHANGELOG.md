@@ -6,6 +6,7 @@ Every script has a version of its own, in its first lines.
 
 ### Added
 
+- follow 1.0.0: `/follow` speaks only the people you choose in a channel, and mentions of you.
 - notes 1.0.0: `/note` keeps a note on someone, `/notes` lists them, and `/whois` shows them.
 - autowhois 1.0.0: looks someone up when they write to you for the first time.
 - common 1.0.0: `/common` lists the channels that you share with someone.

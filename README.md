@@ -18,6 +18,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **autowhois**: Look someone up when they write to you for the first time.
 - **common**: See which channels you share with someone, with /common.
 - **replace**: Type short words and send long ones, such as brb for be right back, with /replace.
+- **follow**: Hear only the people you choose in a busy channel, with /follow.
 - **imgpaste**: Upload a picture and share its link, with /img and /imgme.
 - **whoisfilter**: Leave out the parts of a WHOIS that you don't want to hear.
 
