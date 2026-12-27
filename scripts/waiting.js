@@ -1,0 +1,148 @@
+// See who still waits for an answer from you, with /waiting
+// @version 1.0.0
+// @author Apple
+// @license GPL-3.0-or-later
+// @group Useful
+//
+// It has private messages and mentions of you. In a private chat anything you say is an answer. In a
+// channel it is for whom you reply to or name, or else for whoever wrote to you last. What waits is
+// kept on this computer only, for 30 days, and without its text when AppleCat keeps no history or
+// the conversation is encrypted.
+
+const longest = 30 * 86_400_000;
+const most = 200;
+const ago = since => {
+  const minutes = Math.floor((Date.now() - since) / 60_000);
+  const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"} ago`;
+  return minutes < 1 ? "just now" : minutes < 60 ? count(minutes, "minute") : minutes < 1440 ? count(Math.floor(minutes / 60), "hour") : count(Math.floor(minutes / 1440), "day");
+};
+
+let waiting = store.get("waiting", []);
+// What a bouncer or server sends again from before AppleCat was closed was seen then.
+const since = store.get("alive", Date.now());
+const upTo = new Map();
+const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
+const isIn = (one, where) => one.network === where.network.name && where.network.same(one.where, where.name);
+
+const list = applecat.list("Waiting for an answer", {
+  empty: "Nobody waits for an answer",
+  filter: true,
+  several: true,
+  buttons: {
+    "_Go to it": { closes: true, run([row]) {
+      const network = applecat.network(row.of.network);
+      const where = network?.find(row.of.where);
+      if (where) {
+        where.open();
+      } else if (network && !network.isChannel(row.of.where)) {
+        network.run(`/query ${row.of.where}`);
+      } else {
+        applecat.speak(`${row.of.where} isn't open`);
+      }
+    } },
+    "_Answered": { run(rows) {
+      waiting = waiting.filter(w => !rows.some(r => r.of === w));
+      save();
+    } },
+  },
+});
+const show = () => {
+  list.rows = [...waiting].sort((a, b) => b.at - a.at).map(w => ({
+    key: `${w.network}/${w.where}/${w.nick}`,
+    of: w,
+    text: `${w.nick}${w.isPrivate ? "" : ` in ${w.where}`}, ${ago(w.at)}${w.count > 1 ? `, ${w.count} messages` : ""}${w.text ? `: ${w.text}` : ""}`,
+  }));
+};
+const save = () => {
+  waiting = waiting.filter(w => Date.now() - w.at < longest).slice(-most);
+  store.set("waiting", waiting);
+  if (list.isOpen) {
+    show();
+  }
+};
+const alive = () => store.set("alive", Date.now());
+alive();
+applecat.every(60, alive);
+applecat.on("unload", alive);
+
+const isNew = (where, time, isHistory) => {
+  const place = placeOf(where);
+  const at = time.getTime();
+  if (isHistory && at <= (upTo.get(place) ?? since)) {
+    return false;
+  }
+
+  upTo.set(place, Math.max(at, upTo.get(place) ?? 0));
+  return true;
+};
+
+applecat.on("showing", ({ where, line }) => {
+  const isPrivate = where.kind === "chat";
+  if (!["message", "action"].includes(line.kind) || !(isPrivate || (where.kind === "channel" && line.isMention)) || !isNew(where, line.time, line.isHistory)) {
+    return;
+  }
+
+  const before = waiting.find(w => isIn(w, where) && where.network.same(w.nick, line.sender));
+  waiting = waiting.filter(w => w !== before);
+  const keepsText = !where.isEncrypted && applecat.get("keep_history") === "on";
+  waiting.push({
+    network: where.network.name, where: where.name, nick: line.sender, isPrivate, at: line.time.getTime(), id: line.id,
+    count: (before?.count ?? 0) + 1, text: keepsText ? line.text.slice(0, 200) : "",
+  });
+  save();
+});
+
+applecat.on("message", ({ where, text, isOwn, isHistory, time, replyTo }) => {
+  if (!isOwn || !where || !isNew(where, time, isHistory)) {
+    return;
+  }
+
+  const here = waiting.filter(w => isIn(w, where));
+  if (here.length === 0) {
+    return;
+  }
+
+  const words = applecat.plain(text).split(/[\s,:;.!?@]+/);
+  const meant = here.filter(w => w.isPrivate || (replyTo && w.id === replyTo) || words.some(word => word && where.network.same(word, w.nick)));
+  const answered = meant.length > 0 ? meant : [here.at(-1)];
+  waiting = waiting.filter(w => !answered.includes(w));
+  save();
+});
+
+applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
+  let isChanged = false;
+  for (const one of waiting.filter(w => w.network === network.name && network.same(w.nick, oldNick))) {
+    one.nick = newNick;
+    one.where = one.isPrivate ? newNick : one.where;
+    isChanged = true;
+  }
+
+  if (isChanged) {
+    save();
+  }
+});
+
+applecat.command("waiting", {
+  usage: "[clear]",
+  about: "Lists private messages and mentions that you haven't answered, newest first. With clear, it forgets them all",
+  complete: ["clear"],
+  run(text, where) {
+    if (text.toLowerCase() === "clear") {
+      waiting = [];
+      save();
+      where.print("Nobody waits for an answer now");
+      return;
+    }
+
+    if (text) {
+      return "Usage: /waiting, or /waiting clear";
+    }
+
+    if (waiting.length === 0) {
+      return "Nobody waits for an answer";
+    }
+
+    show();
+    list.show();
+  },
+});

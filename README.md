@@ -13,6 +13,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **remind**: Get a reminder with /remind 20 take the pizza out.
 - **seen**: Ask when someone was last seen, and doing what, with /seen.
 - **later**: Leave someone a message for when they are back, with /later.
+- **waiting**: See who still waits for an answer from you, with /waiting.
 - **translate**: Translate what you can't read, through a LibreTranslate server that you choose.
 - **notes**: Keep notes on people with /note, and see them in /whois.
 - **autowhois**: Look someone up when they write to you for the first time.
