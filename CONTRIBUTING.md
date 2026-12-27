@@ -9,7 +9,7 @@ You need the .NET 11 SDK. After cloning, run `tools/setup-dev.sh` once (on Windo
 - **What is sent to a site** is in the comments at the top.
 - **`dev`** is where work happens. **`main`** is stable and only takes merges from `dev`, when `tools/check.sh` passes.
 - **Commits** are [Conventional Commits](https://www.conventionalcommits.org), with a first line of 72 characters at most, such as `feat(dice): add up what was rolled`.
-- **What people would notice** gets a line in `CHANGELOG.md` and a new `@version`.
+- **What people would notice** gets a line in `CHANGELOG.md` and a new `@version`, with `// @change 1.1.0 What is new` for people who use it.
 - **The license** is the GNU General Public License, version 3 or later. `tools/headers.sh --add` writes its notice into new C# and shell files.
 
 To keep builds from taking the whole processor, `git config applecat.jobs 4` lets the scripts use four at a time.

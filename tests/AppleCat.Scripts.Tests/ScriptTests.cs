@@ -65,6 +65,7 @@ public sealed class ScriptTests : IDisposable
         t.App.Current = t.Network.Server;
         var info = t.App.Extensions.InfoOf(Install(t, name).Name, isPlugin: false);
         Assert.True(info is { Version.Length: > 0, About.Length: > 10, License: "GPL-3.0-or-later" });
+        Assert.True(info.Version == "1.0.0" || info.Changes.FirstOrDefault()?.Version == info.Version, "What is new in it has to be said");
         Assert.Contains("Jeremiah Ticket", info.Author, StringComparison.Ordinal);
         Assert.Matches("^[a-z0-9]+$", name);
         Assert.Empty(t.Failures);
