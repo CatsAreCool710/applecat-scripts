@@ -45,6 +45,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **fortune**: Open a fortune cookie with /fortune.
 - **rps**: Play rock, paper, scissors against AppleCat with /rps.
 - **slots**: A fruit machine with pretend coins, with /slots.
+- **trivia**: Hold a quiz in a channel with /trivia. The first right answer gets the point.
 
 ## Words and faces
 
