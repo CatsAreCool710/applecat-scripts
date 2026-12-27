@@ -12,6 +12,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **weather**: The weather somewhere, in one line, with /weather.
 - **remind**: Get a reminder with /remind 20 take the pizza out.
 - **seen**: Ask when someone was last seen, and doing what, with /seen.
+- **missed**: Hear how much you missed before you read it, with /missed.
 - **later**: Leave someone a message for when they are back, with /later.
 - **translate**: Translate what you can't read, through a LibreTranslate server that you choose.
 - **notes**: Keep notes on people with /note, and see them in /whois.

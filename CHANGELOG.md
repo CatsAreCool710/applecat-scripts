@@ -8,6 +8,7 @@ Every script has a version of its own, in its first lines.
 
 - notes 1.0.0: `/note` keeps a note on someone, `/notes` lists them, and `/whois` shows them.
 - autowhois 1.0.0: looks someone up when they write to you for the first time.
+- missed 1.0.0: `/missed` says how many messages you missed, from whom, and what is in them.
 - common 1.0.0: `/common` lists the channels that you share with someone.
 - replace 1.0.0: `/replace brb = be right back` sends a longer text for a word that you type.
 - The first 36 scripts, all 1.0.0.
