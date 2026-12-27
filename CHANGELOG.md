@@ -17,6 +17,7 @@ Every script has a version of its own, in its first lines.
 - replace 1.0.0: `/replace brb = be right back` sends a longer text for a word that you type.
 - slashguard 1.0.0: asks before a command without its slash goes to everyone.
 - The first 36 scripts, all 1.0.0.
+- convert 1.0.0: `/convert 5 miles km` converts distances, weights and temperatures.
 
 ### Changed
 

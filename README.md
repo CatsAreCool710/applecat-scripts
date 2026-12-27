@@ -7,6 +7,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 ## Useful
 
 - **calc**: Work out sums with /calc 2 + 3 * 4.
+- **convert**: Convert distances, weights and temperatures with /convert 5 miles km.
 - **choose**: Let AppleCat choose for you with /choose pizza, curry or noodles.
 - **define**: Look up what an English word means with /define.
 - **weather**: The weather somewhere, in one line, with /weather.
