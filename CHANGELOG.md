@@ -10,6 +10,7 @@ Every script has a version of its own, in its first lines.
 - autowhois 1.0.0: looks someone up when they write to you for the first time.
 - common 1.0.0: `/common` lists the channels that you share with someone.
 - replace 1.0.0: `/replace brb = be right back` sends a longer text for a word that you type.
+- trivia 1.0.0: `/trivia` holds a quiz in a channel.
 - The first 36 scripts, all 1.0.0.
 
 ### Changed
