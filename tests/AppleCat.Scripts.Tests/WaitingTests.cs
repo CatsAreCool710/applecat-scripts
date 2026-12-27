@@ -1,0 +1,71 @@
+// Scripts for AppleCat
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Core.Extensions;
+using AppleCat.Core.Tests;
+
+namespace AppleCat.Scripts.Tests;
+
+public sealed partial class ScriptTests
+{
+    [Theory]
+    [InlineData("/waiting", "^Nobody waits for an answer$")]
+    [InlineData("/waiting alice", "^Usage")]
+    public void What_waiting_cannot_do_is_told(string typed, string expected) => Commands_answer("waiting", typed, expected, isDone: false);
+
+    [Fact]
+    public void Who_waits_for_an_answer_is_known_until_it_comes() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        async Task<string[]> Waiting()
+        {
+            var before = cats.Lines.Count;
+            return await Type(t, "/waiting", cats) ? [.. cats.Lines.Skip(before + 1).Select(l => l.PlainText)] : [];
+        }
+
+        var it = Install(t, "waiting");
+        t.Network.Handle(In("#cats", "alice", "me: are you there?"));
+        t.Network.Handle(In("#cats", "bob", "nothing for anyone"));
+        t.Network.Handle(In("#cats", "bob", "hey me, look"));
+        t.Network.Handle(In("carol", "carol", "hi"));
+        t.Network.Handle(In("carol", "carol", "are you busy?"));
+        var all = await Waiting();
+        Assert.Equal(3, all.Length);
+        Assert.Contains("carol, just now, 2 messages: are you busy?", all);
+        Assert.Contains("alice in #cats, just now: me: are you there?", all);
+
+        // Whoever is named, or else who wrote last.
+        t.Network.Handle(In("#cats", "me", "alice: yes"));
+        Assert.DoesNotContain(await Waiting(), l => l.StartsWith("alice", StringComparison.Ordinal));
+        t.Network.Handle(In("#cats", "me", "I see it"));
+        Assert.StartsWith("carol", Assert.Single(await Waiting()), StringComparison.Ordinal);
+
+        // It outlives the script. What is sent again from before isn't news, and what came in between is.
+        t.App.Extensions.Unload(it);
+        await Task.Delay(20);
+        Install(t, "waiting");
+        t.Network.Handle(In("dave", "dave", "long ago", time: DateTimeOffset.UtcNow.AddDays(-1), isHistory: true));
+        Assert.Single(await Waiting());
+        t.Network.Handle(In("erin", "erin", "while you were away", time: DateTimeOffset.UtcNow.AddSeconds(1), isHistory: true));
+        Assert.Equal(2, (await Waiting()).Length);
+        t.Network.Handle(In("carol", "me", "not any more"));
+        Assert.StartsWith("erin", Assert.Single(await Waiting()), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/waiting clear", cats));
+        Assert.Empty(await Waiting());
+    });
+}
