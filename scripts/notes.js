@@ -1,5 +1,6 @@
 // Keep notes on people, and see them in /whois
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Its name for keys has an underscore: edit_note
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
@@ -110,7 +111,7 @@ applecat.command("note", {
   },
 });
 applecat.command("notes", { about: "Lists your notes on people", run: () => list.show() });
-applecat.action("edit-note", {
+applecat.action("edit_note", {
   title: "Note…",
   menu: "nick",
   isFor: ({ nick, conversation }) => Boolean(nick && conversation),

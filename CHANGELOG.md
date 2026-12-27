@@ -12,6 +12,10 @@ Every script has a version of its own, in its first lines.
 - replace 1.0.0: `/replace brb = be right back` sends a longer text for a word that you type.
 - The first 36 scripts, all 1.0.0.
 
+### Changed
+
+- common 1.0.1 and notes 1.0.1: names for keys have underscores, `shared_channels` and `edit_note`.
+
 ### Fixed
 
 - seen 1.0.1: `/seen -s` tells only in the same channel what someone did in it, and nothing about private chats.

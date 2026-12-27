@@ -1,5 +1,6 @@
 // See which channels you share with someone, with /common
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Its name for keys has an underscore: shared_channels
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
@@ -28,7 +29,7 @@ applecat.command("common", {
     where.print(tell(where.network, nick));
   },
 });
-applecat.action("shared-channels", {
+applecat.action("shared_channels", {
   title: "Channels you share",
   menu: "nick",
   isFor: ({ nick, conversation }) => Boolean(nick && conversation) && !conversation.network.same(nick, conversation.network.nick),
