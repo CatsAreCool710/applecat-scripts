@@ -19,6 +19,8 @@ using System.Reflection;
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Protocol;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -133,6 +135,92 @@ public sealed class ScriptTests : IDisposable
         }
     });
 
+    private static MessageEvent From(string nick, string text) => new()
+    {
+        Sender = new IrcSource(nick, "u", "example.org"),
+        Conversation = nick,
+        Text = text,
+        Kind = MessageKind.Message,
+    };
+
+    [Fact]
+    public void Notes_are_shown_in_a_whois_and_follow_the_account() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        Install(t, "notes");
+        Install(t, "whoisfilter");
+        Assert.False(await Type(t, "/note alice"));
+        Assert.True(await Type(t, "/note alice Likes cats, met at the zoo"));
+        Assert.True(await Type(t, "/note Alice"));
+        Assert.Equal("alice: Likes cats, met at the zoo", Last(t));
+        t.Network.Handle(new WhoisEvent { User = new UserInfo("alice", "a", "h") });
+        await Until(t, () => t.Network.Conversations.Any(c => c.Lines.Any(l => l.PlainText.Contains("Your note: Likes cats", StringComparison.Ordinal))), "the note");
+
+        // With an account, it is found under another nick, and not for someone else with that nick.
+        var cats = t.Network.Open("#cats", ConversationKind.Channel);
+        cats.SetPeople([new(new("bob", "b", "h", "BobsAccount"), "")]);
+        t.App.Current = cats;
+        Assert.True(await Type(t, "/note bob Owes me tea", cats));
+        cats.SetPeople([new(new("bobby", "b", "h", "bobsaccount"), ""), new(new("bob", "x", "h", "Another"), "")]);
+        Assert.True(await Type(t, "/note bobby", cats));
+        Assert.Equal("bob: Owes me tea", Last(t));
+        Assert.False(await Type(t, "/note bob", cats));
+        Assert.True(await Type(t, "/note bobby -delete", cats));
+        Assert.False(await Type(t, "/note bobby", cats));
+        Assert.True(await Type(t, "/notes"));
+
+        await Type(t, "/set notes.on_message on");
+        t.Listener.Take();
+        t.Network.Handle(From("alice", "hi"));
+        t.Network.Handle(From("alice", "again"));
+        Assert.Single(t.Listener.Take(), s => s.Contains("Your note on alice", StringComparison.Ordinal));
+    });
+
+    [Fact]
+    public void Channels_that_are_shared_are_listed() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        Install(t, "common");
+        foreach (var name in new[] { "#a", "#b", "#c" })
+        {
+            t.Network.Open(name, ConversationKind.Channel).SetPeople([new(new("me"), ""), new(new(name == "#c" ? "bob" : "alice"), "@")]);
+        }
+
+        Assert.True(await Type(t, "/common alice"));
+        Assert.Equal("You share 2 channels with alice: #a, #b", Last(t));
+        t.App.Current = t.Network.OpenChat("bob");
+        Assert.True(await Type(t, "/common", t.App.Current));
+        Assert.EndsWith("You share 1 channel with bob: #c", Last(t), StringComparison.Ordinal);
+        t.App.Current = t.Network.Server;
+        Assert.True(await Type(t, "/common eve"));
+        Assert.Equal("You share no channels with eve", Last(t));
+        Assert.False(await Type(t, "/common"));
+    });
+
+    [Fact]
+    public void Words_are_replaced_in_what_is_said_and_nowhere_else() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        Install(t, "replace");
+        Assert.True(await Type(t, "/replace brb = be right back"));
+        Assert.True(await Type(t, "/replace Omw = on my way"));
+        Assert.False(await Type(t, "/replace two words = no"));
+        Assert.False(await Type(t, "/replace nothing"));
+        t.App.Extensions.OnTyped(t.Network.Server, "x");
+        string? Typed(string text) => t.App.Extensions.OnTyped(t.Network.Server, text);
+        Assert.Equal("Be right back! (on my way) to the brbs", Typed("Brb! (omw) to the brbs"));
+        Assert.Equal("/me is on my way", Typed("/me is omw"));
+        Assert.Equal("/msg brb brb", Typed("/msg brb brb"));
+        Assert.Equal("https://example.org/brb be right back", Typed("https://example.org/brb brb"));
+        Assert.Equal("constructor", Typed("constructor"));
+        Assert.True(await Type(t, "/replace brb"));
+        Assert.Equal("brb", Typed("brb"));
+        Assert.True(await Type(t, "/replace"));
+    });
+
     [Fact]
     public void Quotes_are_kept_found_and_deleted() => OneThread.Run(async () =>
     {
@@ -218,7 +306,7 @@ public sealed class ScriptTests : IDisposable
     {
         using var server = new ScriptedServer();
         await using var t = App(server.Config("#cats"), server);
-        foreach (var name in new[] { "hangman", "poll", "karma", "greet", "seen", "later", "brag", "translate", "whoisfilter" })
+        foreach (var name in new[] { "hangman", "poll", "karma", "greet", "seen", "later", "brag", "translate", "whoisfilter", "autowhois" })
         {
             Install(t, name, name != "translate" ? "" : """
                 fetch = async () => ({ ok: true, status: 200, json: async () => ({ translatedText: "Hello, how are you?", detectedLanguage: { language: "ru", confidence: 99 } }) });
@@ -270,6 +358,10 @@ public sealed class ScriptTests : IDisposable
         await Type(t, "/seen -s alice", t.Network.OpenChat("bob"));
         Assert.EndsWith("PRIVMSG bob :alice was last seen just now", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
         t.App.Current = cats;
+
+        // Someone new is looked up, once, and NickServ never.
+        await server.Send(":NickServ!n@services PRIVMSG me :hi", ":dave!d@h PRIVMSG me :hi", ":dave!d@h PRIVMSG me :are you there?", ":erin!e@h PRIVMSG me :hi");
+        Assert.Equal(["WHOIS dave", "WHOIS erin"], [await server.Expect("WHOIS"), await server.Expect("WHOIS")]);
 
         await Type(t, "/greet #cats Welcome, {nick}!", cats);
         await Type(t, "/later carol the build is fixed", cats);

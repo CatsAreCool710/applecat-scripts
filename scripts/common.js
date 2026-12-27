@@ -1,0 +1,36 @@
+// See which channels you share with someone, with /common
+// @version 1.0.0
+// @author Jeremiah Ticket
+// @license GPL-3.0-or-later
+// @group Useful
+
+const shared = (network, nick) => network.conversations.filter(c => c.kind === "channel" && c.person(nick)).map(c => c.name);
+const tell = (network, nick) => {
+  const channels = shared(network, nick);
+  return channels.length === 0 ? `You share no channels with ${nick}`
+    : `You share ${channels.length} channel${channels.length === 1 ? "" : "s"} with ${nick}: ${channels.join(", ")}`;
+};
+
+applecat.command("common", {
+  usage: "[NICK]",
+  about: "Lists the channels that you share with someone, or with whom you talk in this private chat",
+  complete: (words, where) => words.length === 1 ? where.people.map(p => p.nick) : null,
+  run(text, where) {
+    const nick = text.split(/\s+/)[0] || (where.kind === "chat" ? where.name : "");
+    if (!nick) {
+      return "Usage: /common NICK";
+    }
+
+    if (where.network.same(nick, where.network.nick)) {
+      return "That's you";
+    }
+
+    where.print(tell(where.network, nick));
+  },
+});
+applecat.action("shared-channels", {
+  title: "Channels you share",
+  menu: "nick",
+  isFor: ({ nick, conversation }) => Boolean(nick && conversation) && !conversation.network.same(nick, conversation.network.nick),
+  run: ({ nick, conversation }) => conversation.print(tell(conversation.network, nick), { speak: true }),
+});

@@ -14,6 +14,10 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **seen**: Ask when someone was last seen, and doing what, with /seen.
 - **later**: Leave someone a message for when they are back, with /later.
 - **translate**: Translate what you can't read, through a LibreTranslate server that you choose.
+- **notes**: Keep notes on people with /note, and see them in /whois.
+- **autowhois**: Look someone up when they write to you for the first time.
+- **common**: See which channels you share with someone, with /common.
+- **replace**: Type short words and send long ones, such as brb for be right back, with /replace.
 - **imgpaste**: Upload a picture and share its link, with /img and /imgme.
 - **whoisfilter**: Leave out the parts of a WHOIS that you don't want to hear.
 
