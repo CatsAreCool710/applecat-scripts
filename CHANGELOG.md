@@ -7,6 +7,7 @@ Every script has a version of its own, in its first lines.
 ### Added
 
 - follow 1.0.0: `/follow` speaks only the people you choose in a channel, and mentions of you.
+- thread 1.0.0: `/thread` reads a reply with the messages that it answers.
 - notes 1.0.0: `/note` keeps a note on someone, `/notes` lists them, and `/whois` shows them.
 - sayas 1.0.0: `/sayas xX_d4rk_Xx dark` speaks a name or word in another way.
 - autowhois 1.0.0: looks someone up when they write to you for the first time.
