@@ -24,6 +24,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **follow**: Hear only the people you choose in a busy channel, with /follow.
 - **imgpaste**: Upload a picture and share its link, with /img and /imgme.
 - **whoisfilter**: Leave out the parts of a WHOIS that you don't want to hear.
+- **textart**: Say text art instead of reading out lines of signs.
 
 ## For channels
 
