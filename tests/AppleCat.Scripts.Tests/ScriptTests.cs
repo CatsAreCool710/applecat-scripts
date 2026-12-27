@@ -24,7 +24,7 @@ using AppleCat.Irc.Session;
 
 namespace AppleCat.Scripts.Tests;
 
-public sealed class ScriptTests : IDisposable
+public sealed partial class ScriptTests : IDisposable
 {
     private static readonly string Scripts = typeof(ScriptTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(m => m.Key == "Scripts").Value!;
 
