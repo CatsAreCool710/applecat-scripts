@@ -7,6 +7,7 @@ Every script has a version of its own, in its first lines.
 ### Added
 
 - notes 1.0.0: `/note` keeps a note on someone, `/notes` lists them, and `/whois` shows them.
+- sayas 1.0.0: `/sayas xX_d4rk_Xx dark` speaks a name or word in another way.
 - autowhois 1.0.0: looks someone up when they write to you for the first time.
 - common 1.0.0: `/common` lists the channels that you share with someone.
 - replace 1.0.0: `/replace brb = be right back` sends a longer text for a word that you type.
