@@ -268,7 +268,7 @@ public sealed class ScriptTests : IDisposable
         await Type(t, "/seen alice", cats);
         Assert.Equal("alice was last seen just now, talking in #cats: bob++", Last(t));
         await Type(t, "/seen -s alice", t.Network.OpenChat("bob"));
-        Assert.EndsWith("PRIVMSG bob :alice was last seen just now, talking", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
+        Assert.EndsWith("PRIVMSG bob :alice was last seen just now", await server.Expect("PRIVMSG"), StringComparison.Ordinal);
         t.App.Current = cats;
 
         await Type(t, "/greet #cats Welcome, {nick}!", cats);

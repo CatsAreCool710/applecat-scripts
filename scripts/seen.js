@@ -1,5 +1,6 @@
 // Ask when someone was last seen, and doing what, with /seen
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 With -s, only tells in the same channel what someone did in it, and nothing about private chats
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
@@ -54,18 +55,18 @@ applecat.on("message", e => {
   // What was said in private stays there.
   const said = applecat.plain(e.text).slice(0, 100);
   if (e.where.kind !== "channel") {
-    note(e, e.sender.name, "talking in private");
+    note(e, e.sender.name, "talking in private", { isPrivate: true });
   } else {
     note(e, e.sender.name, `talking in ${e.where.name}`, { channel: e.where.name, said: e.kind === "action" ? `${e.sender.name} ${said}` : said });
   }
 });
-applecat.on("joined", e => note(e, e.user.nick, `joining ${e.channel}`));
-applecat.on("parted", e => note(e, e.user.nick, `leaving ${e.channel}`));
-applecat.on("quit", e => note(e, e.user.nick, "quitting the network"));
-applecat.on("kicked", e => note(e, e.nick, `being kicked from ${e.channel}${e.by ? ` by ${e.by.name}` : ""}`));
+applecat.on("joined", e => note(e, e.user.nick, `joining ${e.channel}`, { channel: e.channel }));
+applecat.on("parted", e => note(e, e.user.nick, `leaving ${e.channel}`, { channel: e.channel }));
+applecat.on("quit", e => note(e, e.user.nick, "quitting the network", { isOpen: true }));
+applecat.on("kicked", e => note(e, e.nick, `being kicked from ${e.channel}${e.by ? ` by ${e.by.name}` : ""}`, { channel: e.channel }));
 applecat.on("nickChanged", e => {
-  note(e, e.oldNick, `changing nick to ${e.newNick}`);
-  note(e, e.newNick, `changing nick from ${e.oldNick}`);
+  note(e, e.oldNick, `changing nick to ${e.newNick}`, { isOpen: true });
+  note(e, e.newNick, `changing nick from ${e.oldNick}`, { isOpen: true });
 });
 
 applecat.command("seen", {
@@ -83,10 +84,11 @@ applecat.command("seen", {
 
     const last = seen[keyOf(where.network, nick)];
 
-    // What was said in one channel isn't repeated in another. Only you see it elsewhere.
+    // Where someone is and what was said there isn't repeated in another place. Only you see it elsewhere.
     const isHere = last?.channel && where.kind === "channel" && where.name.toLowerCase() === last.channel.toLowerCase();
     const said = last?.said && (!says || isHere) ? `: ${last.said}` : "";
-    const line = last ? `${nick} was last seen ${ago(last.at)}, ${says && last.channel && !isHere ? "talking" : last.doing}${said}` : `${nick} hasn't been seen since this script was installed`;
+    const doing = last && (!says || isHere || last.isOpen) ? `, ${last.doing}` : "";
+    const line = last ? `${nick} was last seen ${ago(last.at)}${doing}${said}` : `${nick} hasn't been seen since this script was installed`;
     says ? where.tell(line) : where.print(line);
   },
 });
