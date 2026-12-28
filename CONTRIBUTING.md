@@ -8,7 +8,7 @@ You don't have to send a script here to share it. The [script template](https://
 
 A pull request adds, changes or removes **one** script. A script runs on other people's computers, so every change is read in full, and small ones can be.
 
-1. Fork this repository, and make a branch from `dev`.
+1. Fork this repository, and make a branch from `dev`. To run the checks yourself, run `tools/setup-dev.sh` before you make the branch, because it switches to `dev`.
 2. Make a folder for it, with these files. Its name has only small letters and digits.
    - `scripts/myscript/myscript.js`: the script. Pictures, sounds and other files it needs go in a folder beside it, `scripts/myscript/myscript`.
    - `scripts/myscript/README.md`: what it does, each command and setting, some examples, and what it sends to others or to websites.
@@ -115,7 +115,7 @@ Delete its folder, its line in the README and its tests, and say why in the pull
 
 # Working on this repository
 
-You need the .NET 11 SDK. After cloning, run `tools/setup-dev.sh` once (on Windows, in Git Bash). It turns on the hooks, switches to `dev` and gets AppleCat's core, which is a submodule.
+You need the .NET 11 SDK. After cloning, run `tools/setup-dev.sh` once (on Windows, in Git Bash), before you make a branch. It turns on the hooks, switches to `dev` and gets AppleCat's core, which is a submodule.
 
 - **`tools/check.sh`** runs every check and test, and `tools/pack.sh` makes the packages. Every script is packed, installed and loaded by the tests. One of its own in `tests` for what yours does is welcome.
 - **`dev`** is where work happens. **`main`** is stable and only takes merges from `dev`, when `tools/check.sh` passes.

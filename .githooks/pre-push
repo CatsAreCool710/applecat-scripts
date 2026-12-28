@@ -19,12 +19,25 @@
 #
 # Before each push: main and dev are never rewritten or deleted, main has
 # nothing that dev lacks, and everything in tools/check.sh passes.
+# The checks look at this folder, so it has to be what is pushed.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
 none=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')
+head=$(git rev-parse HEAD)
 pushes=no
+other=
 while read -r _ new remote_ref old; do
-    [ "$new" = "$none" ] || pushes=yes
+    # A tag on a commit that is there already needs no checks, and a deletion neither.
+    if [ "$new" != "$none" ]; then
+        case "$remote_ref" in
+            refs/tags/*) known=$(git branch --remotes --contains "$new" 2>/dev/null) ;;
+            *) known= ;;
+        esac
+        if [ -z "$known" ]; then
+            pushes=yes
+            [ "$(git rev-parse "$new^{commit}")" = "$head" ] || other=$remote_ref
+        fi
+    fi
     case "$remote_ref" in
         refs/heads/main | refs/heads/dev) ;;
         *) continue ;;
@@ -44,6 +57,18 @@ while read -r _ new remote_ref old; do
 done
 
 [ "$pushes" = yes ] || exit 0
+
+if [ -n "$other" ]; then
+    echo "pre-push: $other isn't the commit that you are on, so the checks would look at something else." >&2
+    echo "Switch to it and push again. For a tag, push its branch first." >&2
+    exit 1
+fi
+if [ -n "$(git status --porcelain)" ]; then
+    echo "pre-push: this folder has changes that aren't committed, so the checks would look at something else:" >&2
+    git status --short >&2
+    echo "Commit them, or put them away with: git stash --include-untracked" >&2
+    exit 1
+fi
 
 # Git tells hooks where its files are, which would mislead git commands in the tests.
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
