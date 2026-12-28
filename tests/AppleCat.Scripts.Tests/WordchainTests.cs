@@ -98,13 +98,17 @@ public sealed partial class ScriptTests
         await says("rabbit. Next letter: T");
         await server.Send(":bob!b@h PRIVMSG #cats :TIGER");
         await says("tiger was used already");
-        await server.Send(":bob!b@h PRIVMSG #cats :touche", ":bob!b@h PRIVMSG #cats :txt");
+        await server.Send(":bob!b@h PRIVMSG #cats :touche");
+        await says("touche was used already");
+        await server.Send(":bob!b@h PRIVMSG #cats :txt");
         await says("txt. Next letter: T");
 
         // What isn't a word can be taken away, but not said again.
         Assert.True(await Type(t, "/wordchain undo", cats));
         await says(@"txt doesn't count\. Back to rabbit\. Next letter: T");
-        await server.Send(":bob!b@h PRIVMSG #cats :txt", ":bob!b@h PRIVMSG #cats :toast");
+        await server.Send(":bob!b@h PRIVMSG #cats :txt");
+        await says("txt was used already");
+        await server.Send(":bob!b@h PRIVMSG #cats :toast");
         await says("toast. Next letter: T");
         Assert.True(await Type(t, "/wordchain stop", cats));
         await says(@"The game was stopped\. The chain has 6 words, and the last was toast\. Points: alice 4, me 1, bob 1\.");
@@ -138,7 +142,7 @@ public sealed partial class ScriptTests
         }
 
         Assert.Empty(t.Failures);
-    }, "time > 5 ? 0.6 : 0.01"));
+    }, "time > 5 ? 1.5 : 0.01"));
 
     [Fact]
     public void Quick_words_of_a_chain_are_told_together() => OneThread.Run(() => WithChain(async (t, server, cats, says) =>
@@ -154,7 +158,7 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, "/wordchain stop", cats));
         await says("toast. Next letter: T");
         await says(@"The game was stopped\. The chain has 4 words.*");
-    }, "time > 5 ? 100 : time > 0 ? 0.4 : 0"));
+    }, "time > 5 ? 100 : time > 0 ? 1.5 : 0"));
 
     [Fact]
     public void Wordchain_tells_how_to_play_it() => OneThread.Run(() => WithChain(async (t, server, cats, says) =>
@@ -275,7 +279,7 @@ public sealed partial class ScriptTests
         await says("xqz. Next letter: Z");
         Assert.True(await Type(t, "/wordchain stop", cats));
         await says(@"The game was stopped\. .*");
-    }, "time > 5 ? 100 : 0.01", WordSite));
+    }, "time > 5 ? 100 : time === 3 && state !== 'slow' ? 30 : 0.01", WordSite));
 
     [Theory]
     [InlineData("night", true)]
