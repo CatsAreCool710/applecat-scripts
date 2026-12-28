@@ -43,6 +43,12 @@ public sealed partial class ScriptTests
             const all = read;
             read = async () => { await all(); starts = ["kitten"]; };
             globalThis.fetch = async () => { throw new Error("No site is asked"); };
+            // As if both had come at the same moment, however slow this computer is.
+            applecat.command("both", text => {
+              for (const word of text.split(" ")) {
+                add([...games.values()][0], { word, written: word, nick: "bob", key: "bob" });
+              }
+            });
             """);
         await t.Network.ConnectAsync();
         await server.Accept();
@@ -204,7 +210,7 @@ public sealed partial class ScriptTests
         await says("tiger. Next letter: R");
 
         // What was meant is told, for the first of those that come quickly.
-        await server.Send(":bob!b@h PRIVMSG #cats :rabit", ":bob!b@h PRIVMSG #cats :rxyz");
+        Assert.True(await Type(t, "/both rabit rxyz", cats));
         await says(@"rabit isn't in the dictionary\. Did you mean rabbit or rabid\?");
         Assert.True(await Type(t, "/pass 6", cats));
         await server.Send(":bob!b@h PRIVMSG #cats :rqwzx");
