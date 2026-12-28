@@ -3,6 +3,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 //
 // It works by itself, on what AppleCat speaks. The picture is still in the list. The first line of
 // one is spoken as "text art", and the lines of it that follow from the same person aren't spoken.

@@ -88,6 +88,7 @@ public sealed partial class ScriptTests : IDisposable
         Assert.True(info is { Version.Length: > 0, About.Length: > 10, Author.Length: > 0 });
         Assert.Contains(info.License, Free);
         Assert.Contains(File.ReadLines(PathOf(name, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Groups);
+        Assert.True(info.AppNames.Length > 0, "Say with @apps whether it works in the desktop version, gui, and in the terminal version, cli");
         Assert.True(info.Version == "1.0.0" || info.Changes.FirstOrDefault()?.Version == info.Version, "What is new in it has to be said");
         Assert.Matches("^[a-z0-9]+$", name);
         Assert.Empty(t.Failures);

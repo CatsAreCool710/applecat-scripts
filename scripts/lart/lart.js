@@ -3,6 +3,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group For fun
+// @apps gui cli
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 

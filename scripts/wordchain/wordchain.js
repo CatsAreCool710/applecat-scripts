@@ -6,6 +6,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Games
+// @apps gui cli
 // @file words.txt English words for games, from the lists 3of6game, 3esl and 2of5core of 12dicts by Alan Beale; http://wordlist.aspell.net/12dicts; Public domain
 //
 // Anyone in the channel can add a word, by just saying it. Points and the longest chain are kept for

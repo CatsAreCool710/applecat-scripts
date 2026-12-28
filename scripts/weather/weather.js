@@ -6,6 +6,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 //
 // The place is sent to wttr.in, which answers.
 

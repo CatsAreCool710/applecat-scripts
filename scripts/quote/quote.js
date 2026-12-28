@@ -6,6 +6,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Useful
+// @apps gui cli
 
 // Those of each channel, by the network itself. Until 1.0.2 it was by its name.
 const oldKeyOf = where => `${where.network.name}/${where.name}`.toLowerCase();

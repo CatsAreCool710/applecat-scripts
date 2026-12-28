@@ -8,6 +8,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 
 // What can't be worked out, with what to say about it.
 const wrong = said => Object.assign(new RangeError(said), { said });

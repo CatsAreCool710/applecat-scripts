@@ -3,6 +3,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Words and faces
+// @apps gui cli
 
 const change = text => [...text].map(c => c === " " ? "\u3000" : c >= "!" && c <= "~" ? String.fromCharCode(c.charCodeAt(0) + 0xfee0) : c).join("");
 

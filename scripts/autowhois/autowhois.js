@@ -6,6 +6,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Useful
+// @apps gui cli
 //
 // Someone counts as new when you have no messages with them on this computer. They can't tell that you
 // looked, except where a server tells its operators.

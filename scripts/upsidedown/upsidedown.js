@@ -5,6 +5,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Words and faces
+// @apps gui cli
 
 const from = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ()[]?!.,'_&";
 const to = [..."ɐqɔpǝɟƃɥıɾʞlɯuodbɹsʇnʌʍxʎz∀ξↃ◖ƎℲ⅁HIſ⋊ꞀWᴎOԀΌᴚS⊥∩ɅMX⅄Z)(][¿¡˙',‾⅋"];

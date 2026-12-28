@@ -8,6 +8,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Useful
+// @apps gui cli
 //
 // It has private messages and mentions of you. In a private chat anything you say is an answer. In a
 // channel it is for whom you reply to or name, or else for whoever wrote to you last. What waits is

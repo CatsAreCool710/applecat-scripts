@@ -4,6 +4,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Games
+// @apps gui cli
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const names = ["rock", "paper", "scissors"];

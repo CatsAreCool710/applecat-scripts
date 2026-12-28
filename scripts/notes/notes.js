@@ -9,6 +9,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Useful
+// @apps gui cli
 //
 // Notes are kept on this computer only. When someone is logged in, the note goes with their account
 // too, so you find it under another nick, and not under theirs when it is somebody else.

@@ -5,6 +5,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 //
 // The word is sent to dictionaryapi.dev, which answers.
 

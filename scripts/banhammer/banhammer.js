@@ -3,6 +3,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group For channels
+// @apps gui cli
 
 applecat.command("banhammer", {
   usage: "NICK",

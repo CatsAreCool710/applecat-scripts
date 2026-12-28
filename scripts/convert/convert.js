@@ -7,6 +7,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Useful
+// @apps gui cli
 //
 // It knows distances, weights, temperatures, volumes and speeds. Without a second unit it chooses the
 // usual other one.

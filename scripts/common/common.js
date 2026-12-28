@@ -4,6 +4,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 
 const shared = (network, nick) => network.conversations.filter(c => c.kind === "channel" && c.person(nick)).map(c => c.name);
 const tell = (network, nick) => {

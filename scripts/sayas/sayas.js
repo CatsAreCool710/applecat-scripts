@@ -3,6 +3,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 //
 // It changes what AppleCat speaks by itself, such as new messages. What a screen reader reads in the
 // list, and what others see, stays as it is. Links are left alone.

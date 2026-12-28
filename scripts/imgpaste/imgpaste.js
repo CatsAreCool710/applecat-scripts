@@ -11,6 +11,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Useful
+// @apps gui cli
 //
 // It works with sites that run Paste (phpaste.sourceforge.io). Anyone with the link can see the
 // picture. The site is asked to take out where and when it was made.

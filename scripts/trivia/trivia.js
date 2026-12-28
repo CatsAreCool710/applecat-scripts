@@ -8,6 +8,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Games
+// @apps gui cli
 //
 // Anyone in the channel can answer, by just saying it. Points are kept for each channel of each
 // network, on this computer only. /trivia add puts in questions of your own.

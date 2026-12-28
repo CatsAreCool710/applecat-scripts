@@ -6,6 +6,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Games
+// @apps gui cli
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 // Games and lists are kept for each channel of each network.

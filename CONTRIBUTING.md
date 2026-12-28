@@ -33,7 +33,8 @@ A pull request adds, changes or removes **one** script. A script runs on other p
 - `@author` is your name or nick. Whoever changes someone else's script keeps the name that is there and adds theirs, with a comma between.
 - `@license` is a free license by its [SPDX name](https://spdx.org/licenses/): GPL-3.0-or-later, or one that goes with it, such as MIT, BSD-3-Clause, Apache-2.0 or MPL-2.0.
 - `@group` is one of `Useful`, `For channels`, `Games`, `Words and faces` and `For fun`.
-- `@website` is optional. `@systems windows` is for one that only works on some systems, `@apps gui` for one that makes no sense in a terminal, and `@needs 0.1.0, API 2` for the oldest AppleCat it works with. AppleCat's guide says what came with which number, and most of the points below need 2.
+- `@apps gui cli` says that it works in the desktop version of AppleCat and in the one for terminals. Write only `gui` when it makes no sense in a terminal. People see it before they install it, and are only offered what works where they are.
+- `@website` is optional. `@systems windows` is for one that only works on some systems, and `@needs 0.1.0, API 2` for the oldest AppleCat it works with. AppleCat's guide says what came with which number, and most of the points below need 2.
 - `// @change 1.1.0 What is new` says what is new in a version, the newest first. People see it before they update, and it is in your `CHANGELOG.md` too.
 
 How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md).

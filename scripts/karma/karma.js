@@ -7,6 +7,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group For channels
+// @apps gui cli
 //
 // A line that is only NICK++ or NICK-- counts, for someone who is in the channel. Nobody can give
 // themselves karma.

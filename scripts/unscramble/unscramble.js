@@ -4,6 +4,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Games
+// @apps gui cli
 // @change 1.1.2 Leaves out words that can't be mixed up, because every order of their letters is a word too, instead of never coming to an end
 // @change 1.1.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.1.1 Points count for every nick, also for one such as __proto__

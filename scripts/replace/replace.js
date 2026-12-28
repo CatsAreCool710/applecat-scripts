@@ -4,6 +4,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 //
 // Words are replaced when you press Enter, so what you type and hear in the message box stays as it
 // is. Links and commands are left alone, except for what you say with /me and /say. What it sends is

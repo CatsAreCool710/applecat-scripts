@@ -4,6 +4,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 //
 // It only shows and speaks this to you. The message itself stays as it was sent.
 

@@ -3,6 +3,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group For fun
+// @apps gui cli
 
 applecat.command("hug", {
   usage: "NICK",

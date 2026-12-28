@@ -9,6 +9,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Useful
+// @apps gui cli
 //
 // It notes the last thing that each nick did, on this computer only.
 

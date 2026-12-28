@@ -3,6 +3,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Words and faces
+// @apps gui cli
 
 const change = text => {
   let letters = 0;

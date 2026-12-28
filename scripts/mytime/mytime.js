@@ -4,6 +4,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 
 const says = applecat.setting("says", {
   about: "What /mytime says. $clock is the time, $day the day and date, and $zone how far you are from UTC",

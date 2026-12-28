@@ -3,6 +3,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group For fun
+// @apps gui cli
 //
 // AppleCat's own /slap always takes a large trout. This one goes before it.
 

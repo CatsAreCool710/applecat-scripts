@@ -6,6 +6,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group For fun
+// @apps gui cli
 
 const { count } = applecat.phrases;
 

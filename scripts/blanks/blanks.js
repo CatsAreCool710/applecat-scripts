@@ -4,6 +4,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Games
+// @apps gui cli
 // @file stories.txt Short stories with blanks, written for this script; Apple; GPL-3.0-or-later
 //
 // While you have a game on, short messages of people in that channel are taken as words, and told

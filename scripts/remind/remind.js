@@ -6,6 +6,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Useful
+// @apps gui cli
 //
 // Reminders are kept when AppleCat is closed. One whose time has passed comes when it starts again.
 

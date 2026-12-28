@@ -8,6 +8,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group For channels
+// @apps gui cli
 //
 // So that nobody can make you flood, a channel gets one greeting in 3 seconds at most, and each person
 // one in 10 minutes. Those who come back after a netsplit aren't greeted.

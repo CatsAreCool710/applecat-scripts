@@ -3,6 +3,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group For channels
+// @apps gui cli
 //
 // What it leaves out is on its page in the settings.
 

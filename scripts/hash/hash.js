@@ -3,6 +3,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
+// @apps gui cli
 // @needs 0.1.0, API 8
 
 const kinds = ["md5", "sha1", "sha256", "sha384", "sha512"];

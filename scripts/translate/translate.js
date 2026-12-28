@@ -11,6 +11,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Useful
+// @apps gui cli
 //
 // Messages in letters that your language doesn't use are sent to the server, and their translation is
 // shown below them, from channels and private chats alike. There is no server until you choose one:

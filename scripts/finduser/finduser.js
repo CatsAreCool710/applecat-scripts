@@ -3,6 +3,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group For channels
+// @apps gui cli
 // @needs 0.1.0, API 2
 // @change 1.1.0 /clones lists the nicks here that share a host or an account
 // @change 1.0.2 With -all, counts everyone once, and tells all the channels that you share with someone, also when only one of them knows their host
