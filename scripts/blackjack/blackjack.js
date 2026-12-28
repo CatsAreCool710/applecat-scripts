@@ -340,15 +340,17 @@ applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, 
 
   const nick = isOwn ? network.nick : sender.name;
   const key = network.fold(nick);
+  // What someone says before their turn is no move, also when it is their turn by the time of the answer.
+  const { turn } = game;
   // The answer comes after the message.
   applecat.after(0, () => {
     const channel = games.get(game.place) === game ? channelOf(game) : null;
     if (channel) {
-      play(channel, game, word, key, nick);
+      play(channel, game, word, key, nick, turn?.key === key);
     }
   });
 });
-const play = (where, game, word, key, nick) => {
+const play = (where, game, word, key, nick, isTurn) => {
   const player = game.players.find(p => p.key === key);
   if (word === "in") {
     if (player) {
@@ -365,7 +367,7 @@ const play = (where, game, word, key, nick) => {
     } else {
       game.players = game.players.filter(p => p !== player);
     }
-  } else if (player && player === game.turn) {
+  } else if (isTurn && player && player === game.turn) {
     choose(where, game, word);
   }
 };

@@ -79,8 +79,11 @@ public sealed partial class ScriptTests
         return Last(t).StartsWith(who, StringComparison.Ordinal);
     }, who);
 
-    [Fact]
-    public void A_channel_plays_blackjack() => OneThread.Run(() => WithBlackjack(async (t, server, cats, says) =>
+    /// <summary>Also on a slow computer, where a move said too early must not count once the turn has come.</summary>
+    [Theory]
+    [InlineData("0.01")]
+    [InlineData("0.2")]
+    public void A_channel_plays_blackjack(string answer) => OneThread.Run(() => WithBlackjack(async (t, server, cats, says) =>
     {
         foreach (var wrong in new[] { "stop", "again", "next", "hit", "stay", "what", "time", "time 9", "time 301", "0", "21", "3 time", "help me" })
         {
@@ -105,6 +108,7 @@ public sealed partial class ScriptTests
         await Said(t, server, cats, "bob hit", "carol stay");
         Assert.True(await Type(t, "/blackjack hit", cats));
         await says(@"me gets 4 of clubs and has 17\. Hit or stay\?");
+        await Said(t, server, cats, "alice stay");
         Assert.True(await Type(t, "/blackjack stay", cats));
         await says(@"me stays with 17\. alice, you have 11\. Hit or stay\?");
         Assert.False(await Type(t, "/blackjack hit", cats));
@@ -128,7 +132,7 @@ public sealed partial class ScriptTests
         await Said(t, server, cats, "caro stay");
         await says(@"caro stays with 18\. The dealer has 10 of clubs and 9 of clubs, 19\. me wins with blackjack, for 2 points\. caro loses\. The game is over\. Points: me 2 and alice 1\.");
         Assert.False(await Type(t, "/blackjack stop", cats));
-    }));
+    }, "time > 0 ? 100 : " + answer));
 
     [Fact]
     public void Blackjack_goes_on_without_who_does_not_answer() => OneThread.Run(() => WithBlackjack(async (t, server, cats, says) =>
