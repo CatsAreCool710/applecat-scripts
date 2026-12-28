@@ -1,8 +1,10 @@
 // Find people by any part of their nick, host, account or real name, with /find_user
-// @version 1.0.0
+// @version 1.0.1
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group For channels
+// @needs 0.1.0, API 2
+// @change 1.0.1 Says that it needs a newer AppleCat, in place of not loading in an older one
 
 const { count } = applecat.phrases;
 const addressOf = p => p.host ? `${p.nick}!${p.user ?? "*"}@${p.host}` : p.nick;

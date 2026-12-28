@@ -74,6 +74,7 @@ public sealed partial class ScriptTests : IDisposable
         await using var t = App();
         t.App.Current = t.Network.Server;
         var info = t.App.Extensions.InfoOf(Install(t, name).Name, isPlugin: false);
+        Assert.Empty(t.App.Extensions.Check(name, isPlugin: false));
         Assert.True(info is { Version.Length: > 0, About.Length: > 10, Author.Length: > 0 });
         Assert.Contains(info.License, Free);
         Assert.Contains(File.ReadLines(PathOf(name, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Groups);
