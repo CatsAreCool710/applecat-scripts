@@ -1,0 +1,48 @@
+# unscramble
+
+Play Unscramble in a channel with `/unscramble`. The first to find the word gets the point.
+
+The letters of a word are mixed up, and everyone in the channel can say which word it is. The letters are said one by one, with what kind of word it is and how many letters it has, so nobody has to see them. When half the time is over, the first letter is told.
+
+It says the words, the hints and the points in the channel where you start it, and nothing in any other. Points are kept for each channel of each network, on this computer only.
+
+## Where the words come from
+
+- `/unscramble` alone takes the 165 words that it has, and your own. No site is asked.
+- `/unscramble about space` takes common words about that subject, or any other in English. The subject, and the words of that game, are sent to api.datamuse.com, a free site that knows words. It also tells which other words have the same letters, and those are right too. `/unscramble about anything` chooses a subject for you.
+- `/unscramble from https://example.org` takes the words of that page, and only that page is asked. They can be in any language with small letters.
+
+What people say in the channel is never sent anywhere. Words from the web weren't chosen by anyone, so now and then there can be an odd or rude one.
+
+## Installing
+
+In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script install unscramble`.
+
+## Commands
+
+- `/unscramble [NUMBER] [about SUBJECT, or from ADDRESS]`: Starts a game of 5 mixed-up words here, or as many as you say, up to 50. about takes words about a subject, and from takes those of a web page.
+- `/unscramble stop`: Ends the game.
+- `/unscramble again`: Tells only you the letters once more.
+- `/unscramble scores`: Tells the channel who has the most points there.
+- `/unscramble add WORDS`: Keeps words of your own for the game.
+
+## Examples
+
+- `/unscramble`: the channel sees, for example, "Word 1 of 5, an animal, 6 letters: T I K E N T"
+- `/unscramble 10`: plays with 10 words
+- `/unscramble 10 about cooking`
+- `/unscramble about anything`
+- `/unscramble from https://en.wikipedia.org/wiki/Cat`
+- `/unscramble add lollipop rocket`
+
+## Settings
+
+They are on a page of their own in the settings, and `/set unscramble.seconds` changes one from the message box.
+
+- **Seconds to find a word** (`unscramble.seconds`): 60 unless you change it
+- **Tell the first letter when half the time is over** (`unscramble.hints`): on unless you change it
+- **Where words come from when you don't say, such as about music, or from and the address of a page. Empty for the game's own words** (`unscramble.source`): empty unless you change it
+
+## License
+
+By Apple, under the GPL-3.0-or-later license. What is new is in the [changelog](CHANGELOG.md).

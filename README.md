@@ -50,6 +50,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[rps](scripts/rps/README.md)**: Play rock, paper, scissors against AppleCat with /rps.
 - **[slots](scripts/slots/README.md)**: A fruit machine with pretend coins, with /slots.
 - **[trivia](scripts/trivia/README.md)**: Hold a quiz in a channel with /trivia. The first right answer gets the point.
+- **[unscramble](scripts/unscramble/README.md)**: Play Unscramble in a channel with /unscramble. The first to find the word gets the point.
 
 ## Words and faces
 
@@ -75,6 +76,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 
 - **define** sends the word to dictionaryapi.dev, and **weather** sends the place to wttr.in.
 - **imgpaste** uploads the picture that you choose to the site in its settings.
+- **unscramble** asks a site only for `/unscramble about` a subject, which goes to datamuse.com with the words of that game, and for `/unscramble from` a page, which only asks that page.
 - **translate** sends nothing until you choose a LibreTranslate server. Then it sends messages in letters that your language doesn't use. Whoever runs the server can read them, so choose one you trust. What is encrypted is never sent.
 - **slap** goes before AppleCat's own `/slap`, which always takes a large trout.
 

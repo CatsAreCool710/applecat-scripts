@@ -1,0 +1,328 @@
+// Play Unscramble in a channel with /unscramble. The first to find the word gets the point
+// @version 1.0.0
+// @author Apple
+// @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
+// @group Games
+//
+// Anyone in the channel can answer, by just saying the word. Points are kept for each channel of
+// each network, on this computer only. /unscramble add puts in words of your own.
+//
+// It has words of its own, and asks no site for those. With /unscramble about SUBJECT, the subject
+// and the words of that game are sent to api.datamuse.com, which knows words. With /unscramble from
+// ADDRESS, only that page is asked for. What people say is never sent anywhere.
+
+const seconds = applecat.setting("seconds", { about: "Seconds to find a word", default: 60, least: 10, most: 300 });
+const hints = applecat.setting("hints", { about: "Tell the first letter when half the time is over", default: true });
+const source = applecat.setting("source", { about: "Where words come from when you don't say, such as about music, or from and the address of a page. Empty for the game's own words", default: "" });
+const usual = 5;
+const most = 50;
+// For /unscramble about anything.
+const subjects = "animals, music, food, cooking, weather, travel, sports, the ocean, space, gardening, school, work, birds, farming, medicine, money, clothes, trains, cars, theatre, art, science, history, computers, holidays, nature".split(", ");
+// What they are, and the words. No other word has the same letters as one of these.
+const lists = `
+an animal: kitten rabbit monkey penguin dolphin elephant hamster squirrel octopus kangaroo butterfly crocodile hedgehog donkey beetle turkey koala camel lizard pigeon walrus gorilla dragonfly peacock buffalo panther cheetah goldfish woodpecker puppy chicken jellyfish chimpanzee
+something to eat or drink: banana cheese biscuit pancake sandwich chocolate potato tomato carrot onion garlic mushroom spaghetti pineapple strawberry cucumber cabbage pumpkin muffin honey butter coffee lemonade omelette waffle popcorn cherry apricot dumpling broccoli cinnamon milkshake blueberry gingerbread avocado
+something at home: pillow blanket kettle mirror curtain window cupboard bathroom carpet bucket scissors hammer cushion saucepan wardrobe armchair teapot toothbrush bathtub staircase chimney doormat freezer
+something outside: rainbow mountain volcano thunder island meadow waterfall snowflake sunflower beach valley lightning glacier pebble puddle sunset blossom acorn playground lighthouse footpath mudguard moonlight
+something in music: guitar violin trumpet piano drummer melody saxophone harmonica accordion concert rhythm banjo ukulele whistle chorus clarinet tambourine keyboard lullaby
+a job: doctor plumber pilot astronaut librarian carpenter mechanic fisherman journalist scientist detective musician florist electrician firefighter hairdresser magician
+something with computers: network password software website speaker browser channel message laptop battery microphone programmer username spreadsheet headphones
+`.trim().split("\n").map(line => line.split(": ")).map(([kind, all]) => ({ kind, words: all.split(" ") }));
+
+const { count } = applecat.phrases;
+const placeOf = where => where.key;
+// The same word, however it is written: "Café!" is cafe.
+const simple = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+// Common words are found, and rare ones only by guessing.
+const isCommon = ({ tags = [] }, least) => Number(tags.find(t => t.startsWith("f:"))?.slice(2) ?? 0) >= least;
+const why = mistake => mistake?.message ?? String(mistake);
+const isWord = text => /^\p{L}{3,20}$/u.test(text) && new Set(text).size > 1;
+
+const own = store.get("own", []);
+let points = store.get("points", {});
+// By the network itself, whatever it is called.
+const upgrade = () => {
+  points = applecat.rekey(points, (one, other) => {
+    const both = { ...one };
+    for (const [nick, score] of Object.entries(other)) {
+      both[nick] = { nick: score.nick, points: score.points + (both[nick]?.points ?? 0) };
+    }
+
+    return both;
+  });
+};
+upgrade();
+applecat.on("ready", upgrade);
+const games = new Map();
+
+const shuffled = list => {
+  const all = [...list];
+  for (let i = all.length - 1; i > 0; i--) {
+    const other = Math.floor(Math.random() * (i + 1));
+    [all[i], all[other]] = [all[other], all[i]];
+  }
+
+  return all;
+};
+// Never a right answer itself. Capitals with spaces between them are read one by one.
+const mixed = answers => {
+  const letters = [...answers[0]];
+  let all = shuffled(letters);
+  while (answers.includes(all.join(""))) {
+    all = shuffled(letters);
+  }
+
+  return all.join(" ").toUpperCase();
+};
+
+const ask = async query => {
+  const answer = await fetch(`https://api.datamuse.com/words?${query}`);
+  if (!answer.ok) {
+    throw new Error(`the site answered ${answer.status}`);
+  }
+
+  return answer.json();
+};
+const wordsAbout = async subject => (await ask(`ml=${encodeURIComponent(subject)}&max=300&md=fp`))
+  .filter(w => /^[a-z]{5,12}$/.test(w.word) && w.word !== subject && !w.tags?.includes("prop") && isCommon(w, 2)).map(w => w.word).slice(0, 100);
+// What a page says, without its code and menus. It goes through it once, so that no page can take long.
+const textOf = page => {
+  const [start, ...parts] = page.slice(0, 500_000).split("<", 50_000);
+  const texts = [start];
+  let skipped = "";
+  for (const part of parts) {
+    const [, isEnd, name] = /^(\/?)([a-z!?][a-z0-9]{0,15})/i.exec(part) ?? [];
+    const tag = name?.toLowerCase();
+    if (skipped) {
+      skipped = isEnd && tag === skipped ? "" : skipped;
+    } else if (!isEnd && ["script", "style", "noscript", "nav", "head"].includes(tag)) {
+      skipped = tag;
+    }
+
+    if (!skipped) {
+      texts.push(tag ? part.slice(part.indexOf(">") + 1) : part);
+    }
+  }
+
+  return texts.join(" ").replace(/&[A-Za-z0-9#]{1,12};/g, " ").replace(/https?:\S+/g, " ");
+};
+// Words in small letters only, as the others are mostly names.
+const wordsFrom = async address => {
+  const answer = await fetch(address);
+  if (!answer.ok) {
+    throw new Error(`the site answered ${answer.status}`);
+  }
+
+  return [...new Set(textOf(await answer.text()).match(/(?<![\p{L}\p{N}'_-])\p{Ll}{6,12}(?![\p{L}\p{N}'_-])/gu) ?? [])].filter(isWord);
+};
+// Other words with the same letters, which are right too. The game goes on without them when the site is slow.
+const alike = async word => {
+  try {
+    const slow = new Promise(done => applecat.after(3, () => done([])));
+    return (await Promise.race([ask(`sp=//${encodeURIComponent(word)}&max=20&md=f`), slow])).filter(w => w.word !== word && w.word.length === word.length && isCommon(w, 0.1)).map(w => w.word);
+  } catch {
+    return [];
+  }
+};
+const ranked = scores => Object.values(scores).sort((a, b) => b.points - a.points).slice(0, 5).map(s => `${s.nick} ${s.points}`).join(", ");
+
+// The channel, as long as there is anyone to play with there.
+const channelOf = game => {
+  const network = applecat.network(game.network);
+  const where = network?.isConnected ? network.find(game.channel) : null;
+  return where?.person(network.nick) ? where : null;
+};
+const later = (game, time, run) => {
+  applecat.stop(game.timer ?? 0);
+  game.timer = applecat.after(time, () => {
+    const where = channelOf(game);
+    if (where) {
+      run(where);
+    } else {
+      games.delete(game.place);
+    }
+  });
+};
+const end = (where, game, start) => {
+  applecat.stop(game.timer ?? 0);
+  games.delete(game.place);
+  where.say(`${start} ${Object.keys(game.scores).length > 0 ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
+};
+const lettersOf = ({ kind, word, letters }) => `${kind}, ${count([...word].length, "letter")}: ${letters}`;
+const next = async (where, game) => {
+  if (game.left.length === 0) {
+    end(where, game, "That was the last word.");
+    return;
+  }
+
+  const asked = game.left.shift();
+  const answers = [asked.word];
+  if (game.looksUp) {
+    answers.push(...await alike(asked.word));
+
+    // It can have been stopped in the meantime.
+    if (games.get(game.place) !== game) {
+      return;
+    }
+
+    if (!channelOf(game)) {
+      games.delete(game.place);
+      return;
+    }
+  }
+
+  game.asked = { ...asked, answers, letters: mixed(answers) };
+  game.number++;
+  where.say(`Word ${game.number} of ${game.total}, ${lettersOf(game.asked)}`);
+  const timeUp = there => {
+    const { word } = game.asked;
+    game.asked = null;
+    there.say(`Time's up. The word was: ${word}.`);
+    later(game, 5, again => next(again, game));
+  };
+  const time = seconds.value;
+  if (!hints.value) {
+    later(game, time, timeUp);
+    return;
+  }
+
+  const half = Math.floor(time / 2);
+  later(game, half, there => {
+    there.say(`Hint: it begins with ${[...game.asked.word][0].toUpperCase()}. The letters are ${game.asked.letters}`);
+    later(game, time - half, timeUp);
+  });
+};
+
+applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPublic }) => {
+  const game = !isHistory && isPublic ? games.get(placeOf(where)) : null;
+  const said = game?.asked ? simple(applecat.plain(text)) : "";
+  const word = said ? game.asked.answers.find(a => simple(a) === said) : null;
+  if (!word) {
+    return;
+  }
+
+  // Taken at once, so that only the first one gets the point.
+  const nick = isOwn ? network.nick : sender.name;
+  game.asked = null;
+  const all = points[game.place] ??= {};
+  for (const scores of [game.scores, all]) {
+    const key = network.fold(nick);
+    scores[key] = { nick, points: (scores[key]?.points ?? 0) + 1 };
+  }
+
+  store.set("points", points);
+
+  // After what they said is in the list.
+  later(game, 0, there => {
+    there.say(`${nick} found it: ${word}. That's ${count(game.scores[network.fold(nick)].points, "point")}.`);
+    later(game, 5, again => next(again, game));
+  });
+});
+
+applecat.command("unscramble", {
+  usage: "[NUMBER] [about SUBJECT, or from ADDRESS], or stop, again, scores, or add WORDS",
+  about: "Starts a game of 5 mixed-up words here, or as many as you say. about takes words about a subject, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, and add keeps words of your own",
+  complete: ws => ws.length === 1 ? ["about", "from", "stop", "again", "scores", "add"] : null,
+  async run(text, where) {
+    const [, first, rest] = /^(\S*)\s*([^]*)$/.exec(text.trim());
+    const what = first.toLowerCase();
+    if (what === "add") {
+      const words = [...new Set(rest.trim().toLowerCase().normalize("NFC").split(/[\s,]+/).filter(w => w))];
+      const wrong = words.find(w => !isWord(w));
+      if (words.length === 0 || wrong) {
+        return `${wrong ? `${wrong} can't be used. ` : ""}Usage: /unscramble add kitten puppy. Words have 3 to 20 letters`;
+      }
+
+      const added = words.filter(w => !own.includes(w) && !lists.some(l => l.words.includes(w)));
+      if (added.length === 0) {
+        return words.length === 1 ? `${words[0]} is in the game already` : "Those are all in the game already";
+      }
+
+      own.push(...added);
+      store.set("own", own);
+      where.print(`Added ${added.join(", ")}. There ${own.length === 1 ? "is" : "are"} ${count(own.length, "word")} of your own`);
+      return;
+    }
+
+    if (where.kind !== "channel") {
+      return "Unscramble is played in a channel";
+    }
+
+    const place = placeOf(where);
+    const game = games.get(place);
+    switch (what) {
+      case "stop":
+        if (!game) {
+          return "There is no game here";
+        }
+
+        end(where, game, game.asked ? `The game was stopped. The word was: ${game.asked.word}.` : "The game was stopped.");
+        return;
+      case "again":
+        if (!game?.asked) {
+          return game ? "The next word comes in a moment" : "There is no game here";
+        }
+
+        where.print(`Word ${game.number} of ${game.total}, ${lettersOf(game.asked)}`);
+        return;
+      case "scores":
+        if (!points[place]) {
+          return "Nobody has points here yet";
+        }
+
+        where.say(`Most points in ${where.name}: ${ranked(points[place])}.`);
+        return;
+    }
+
+    if (game) {
+      return "There is a game here already. /unscramble stop ends it";
+    }
+
+    const [, number, given] = /^(\d*)\s*([^]*)$/.exec(text.trim());
+    const total = Number(number || usual);
+    const [, way, which] = /^(?:(about|from)\s+(\S[^]*))?$/i.exec(given || source.value.trim()) ?? [, "wrong"];
+    if (way === "wrong" || total < 1 || total > most) {
+      return given || !source.value.trim() || total < 1 || total > most ? `Usage: /unscramble, /unscramble 10 for 10 words, up to ${most}, /unscramble about space, or /unscramble from https://example.org`
+        : "The setting for where words come from has to begin with about or from";
+    }
+
+    let words = [...lists.flatMap(l => l.words.map(word => ({ word, kind: l.kind }))), ...own.map(word => ({ word, kind: "any word" }))];
+    let kind = "";
+    if (way) {
+      const isAbout = way.toLowerCase() === "about";
+      const subject = !isAbout ? "" : which.toLowerCase() === "anything" ? shuffled(subjects)[0] : which.replace(/\s+/g, " ");
+      const site = isAbout ? null : /^https?:\/\/([^\s\/?#@]+)(?:[\/?#]\S*)?$/i.exec(which);
+      if (isAbout ? !/^[\p{L}\p{N}][\p{L}\p{N} '-]{0,39}$/u.test(subject) : !site) {
+        return isAbout ? "A subject has up to 40 letters, such as /unscramble about space" : "from needs the whole address of a page, such as /unscramble from https://example.org";
+      }
+
+      kind = isAbout ? `about ${subject}` : `from ${site[1]}`;
+      where.print(`Getting words ${kind}`);
+      try {
+        words = (await (isAbout ? wordsAbout(subject.toLowerCase()) : wordsFrom(which))).map(word => ({ word, kind }));
+      } catch (mistake) {
+        return `The words couldn't be fetched: ${why(mistake)}`;
+      }
+
+      if (words.length === 0) {
+        return `No words found ${kind}`;
+      }
+
+      if (games.has(place)) {
+        return "There is a game here already. /unscramble stop ends it";
+      }
+    }
+
+    const left = shuffled(words).slice(0, total);
+    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, number: 0, scores: {}, asked: null, looksUp: kind.startsWith("about") };
+    if (!channelOf(started)) {
+      return "You aren't in this channel now";
+    }
+
+    games.set(place, started);
+    where.say(`Unscramble! ${count(started.total, "word")}${kind ? ` ${kind}` : ""}, ${seconds.value} seconds for each. Put the letters in order and just say the word: the first to find it gets the point.`);
+    later(started, 3, there => next(there, started));
+  },
+});
+applecat.on("unload", () => games.clear());

@@ -6,6 +6,7 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Added
 
+- unscramble, a word game for a channel.
 - corrections, finduser, chanserv and mytime.
 - emotes has two more faces.
 - convert knows volumes and speeds.

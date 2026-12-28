@@ -1,0 +1,216 @@
+// Scripts for AppleCat
+// Copyright (C) 2026 Jeremiah Ticket
+//
+// This program is free software: you can redistribute it and/or modify it under
+// the terms of the GNU General Public License as published by the Free Software
+// Foundation, either version 3 of the License, or (at your option) any later
+// version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT ANY
+// WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE. See the GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using AppleCat.Core;
+using AppleCat.Core.Tests;
+
+namespace AppleCat.Scripts.Tests;
+
+public sealed partial class ScriptTests
+{
+    [Theory]
+    [InlineData("/unscramble", "^Unscramble is played in a channel$")]
+    [InlineData("/unscramble add", "^Usage")]
+    [InlineData("/unscramble add puppy no", "^no can't be used. Usage")]
+    [InlineData("/unscramble add aaaa", "^aaaa can't be used")]
+    [InlineData("/unscramble add r2d2", "^r2d2 can't be used")]
+    [InlineData("/unscramble add kitten, puppy", "^Those are all in the game already$")]
+    [InlineData("/unscramble add Kitten", "^kitten is in the game already$")]
+    public void What_unscramble_cannot_do_is_told(string typed, string expected) => Commands_answer("unscramble", typed, expected, isDone: false);
+
+    [Fact]
+    public void Words_are_unscrambled() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "unscramble", """
+            const real = applecat.after;
+            applecat.after = (time, run) => real(time > 5 ? 2 : 0.01, run);
+            lists.splice(0, lists.length, { kind: "an animal", words: ["ox\u00e9"] });
+            """);
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice bob", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 3, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        async Task<string> Says(string expected)
+        {
+            var next = server.Expect("PRIVMSG");
+            await Until(t, () => next.IsCompleted, expected);
+            Assert.Matches($":{expected}$", await next);
+            return await next;
+        }
+
+        const string Start = @"Unscramble! 1 word, 60 seconds for each\. Put the letters in order and just say the word: the first to find it gets the point\.";
+        const string Letters = "(?!O X É)[OXÉ] [OXÉ] [OXÉ]";
+        foreach (var wrong in new[] { "stop", "again", "scores", "0", "51", "what", "3 4", "about", "about <space>", "from", "from space", "from ftp://example.org", "from https://ann:pass@example.org" })
+        {
+            Assert.False(await Type(t, "/unscramble " + wrong, cats));
+        }
+
+        Assert.True(await Type(t, "/unscramble 1", cats));
+        await Says(Start);
+        var asked = await Says($"Word 1 of 1, an animal, 3 letters: {Letters}");
+        Assert.False(await Type(t, "/unscramble", cats));
+
+        // Only the user hears them again.
+        Assert.True(await Type(t, "/unscramble again", cats));
+        Assert.Equal(asked.Split(" :")[^1], Last(t));
+        await server.Send(":bob!b@h PRIVMSG #cats :an ox?", ":bob!b@h PRIVMSG @#cats :oxe", ":alice!a@h PRIVMSG #cats :OXE!", ":bob!b@h PRIVMSG #cats :ox\u00e9");
+        await Says(@"alice found it: oxé\. That's 1 point\.");
+        await Says(@"That was the last word\. Points: alice 1\.");
+
+        // Nobody finds it this time.
+        Assert.True(await Type(t, "/unscramble 1", cats));
+        await Says(Start);
+        await Says($"Word 1 of 1, an animal, 3 letters: {Letters}");
+        await Says($@"Hint: it begins with O\. The letters are {Letters}");
+        await Says(@"Time's up\. The word was: oxé\.");
+        await Says(@"That was the last word\. Nobody got a point\.");
+        Assert.True(await Type(t, "/unscramble scores", cats));
+        await Says(@"Most points in #cats: alice 1\.");
+
+        // Words of one's own, and no hints.
+        Assert.True(await Type(t, "/unscramble add Lollipop", cats));
+        Assert.Equal("Added lollipop. There is 1 word of your own", Last(t));
+        Assert.False(await Type(t, "/unscramble add lollipop", cats));
+        Assert.True(await Type(t, "/set unscramble.hints off", cats));
+        Assert.True(await Type(t, "/unscramble", cats));
+        await Says(@"Unscramble! 2 words, .*");
+        await Says(@"Word 1 of 2, (an animal, 3|any word, 8) letters: .*");
+        await Says(@"Time's up\. .*");
+        await Says(@"Word 2 of 2, .*");
+        Assert.True(await Type(t, "/unscramble stop", cats));
+        await Says(@"The game was stopped\. The word was: \w+\. Nobody got a point\.");
+        Assert.False(await Type(t, "/unscramble stop", cats));
+        Assert.Empty(t.Failures);
+    });
+
+    /// <summary>Nothing real is asked: the script gets a site of the test's own.</summary>
+    [Fact]
+    public void Words_to_unscramble_come_from_anywhere() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "unscramble", """
+            const real = applecat.after;
+            applecat.after = (time, run) => real(time > 5 ? 2 : 0.01, run);
+            const asked = [];
+            let isDown = false;
+            const page = `<head><title>secret</title></head><script>const garbage = 1;</script><p class="purple">Berlin <b>listen</b> to&nbsp;it, don't-wander https://example.org/orange abc</p>`;
+            globalThis.fetch = async address => {
+              asked.push(address);
+              const found = address.includes("ml=nothing") ? [] : address.includes("ml=") ? [
+                { word: "listen", tags: ["v", "f:28.8"] }, { word: "teslin", tags: ["n", "f:0.01"] }, { word: "outer space", tags: ["f:9"] }, { word: "paris", tags: ["n", "prop", "f:50"] }, { word: "ear", tags: ["f:50"] }, { word: "untagged" },
+              ] : [{ word: "silent", tags: ["f:25"] }, { word: "listen", tags: ["f:28"] }, { word: "teslin", tags: ["f:0.01"] }, { word: "lets in", tags: ["f:3"] }];
+              return { ok: !isDown, status: isDown ? 503 : 200, json: async () => found, text: async () => page };
+            };
+            applecat.command("asked", (_, where) => where.print(asked.splice(0).join(" ") || "none"));
+            applecat.command("down", () => { isDown = true; });
+            """);
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice bob", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 3, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        async Task Says(string expected)
+        {
+            var next = server.Expect("PRIVMSG");
+            await Until(t, () => next.IsCompleted, expected);
+            Assert.Matches($":{expected}$", await next);
+        }
+
+        async Task<string> Asked()
+        {
+            await Type(t, "/asked", cats);
+            return Last(t);
+        }
+
+        // Only common words of one part, and what others say isn't sent. Another word with the same letters is right too.
+        Assert.True(await Type(t, "/unscramble 9 about  Being  Quiet", cats));
+        await Says(@"Unscramble! 1 word about Being Quiet, 60 seconds for each\. .*");
+        await Says("Word 1 of 1, about Being Quiet, 6 letters: (?!L I S T E N|S I L E N T)[LISTEN ]{11}");
+        await server.Send(":bob!b@h PRIVMSG #cats :teslin", ":alice!a@h PRIVMSG #cats :Silent");
+        await Says(@"alice found it: silent\. That's 1 point\.");
+        await Says(@"That was the last word\. .*");
+        Assert.Equal("https://api.datamuse.com/words?ml=being%20quiet&max=300&md=fp https://api.datamuse.com/words?sp=//listen&max=20&md=f", await Asked());
+
+        // A page is the only one that is asked. Names, code and addresses in it are left out.
+        Assert.True(await Type(t, "/set unscramble.source from https://example.org/a?b=1", cats));
+        Assert.True(await Type(t, "/unscramble", cats));
+        await Says(@"Unscramble! 1 word from example\.org, .*");
+        await Says(@"Word 1 of 1, from example\.org, 6 letters: .*");
+        await server.Send(":alice!a@h PRIVMSG #cats :listen");
+        await Says("alice found it: listen.*");
+        await Says("That was the last word.*");
+        Assert.Equal("https://example.org/a?b=1", await Asked());
+
+        Assert.True(await Type(t, "/set unscramble.source music", cats));
+        Assert.False(await Type(t, "/unscramble", cats));
+        Assert.StartsWith("The setting for where words come from", Last(t), StringComparison.Ordinal);
+        Assert.False(await Type(t, "/unscramble about nothing", cats));
+        Assert.Equal("No words found about nothing", Last(t));
+        await Asked();
+        Assert.True(await Type(t, "/set -default unscramble.source", cats));
+        Assert.True(await Type(t, "/unscramble 2", cats));
+        await Says("Unscramble! 2 words, .*");
+        await Says("Word 1 of 2, .*");
+        Assert.True(await Type(t, "/unscramble stop", cats));
+        await Says("The game was stopped.*");
+        Assert.Equal("none", await Asked());
+
+        await Type(t, "/down", cats);
+        Assert.False(await Type(t, "/unscramble about space", cats));
+        Assert.Equal("The words couldn't be fetched: the site answered 503", Last(t));
+        Assert.False(await Type(t, "/unscramble stop", cats));
+        Assert.Empty(t.Failures);
+    });
+
+    /// <summary>A script that thinks for too long keeps the whole program waiting.</summary>
+    [Theory]
+    [InlineData("'<nav '.repeat(200000) + '>kitten'", "")]
+    [InlineData("'<'.repeat(900000)", "")]
+    [InlineData("'&a'.repeat(400000)", "")]
+    [InlineData("'<p>puppies 1 < 2 and '.repeat(50000)", "puppies")]
+    [InlineData("'<!DOCTYPE strange><!-- purple --><script>if (a < banana) {}</script><STYLE>orange</style >melons'", "melons")]
+    public void No_page_keeps_unscramble_busy(string page, string words) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        Install(t, "unscramble", $$"""
+            globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => {{page}} });
+            applecat.command("found", async (_, where) => where.print(`found ${(await wordsFrom("")).join(" ")}.`));
+            """);
+        await Type(t, "/found");
+        await Until(t, () => t.Failures.Count > 0 || t.Network.Server.Lines.Any(l => l.Text.StartsWith("found", StringComparison.Ordinal)), "the words");
+        Assert.Empty(t.Failures);
+        Assert.Equal($"found {words}.", Last(t));
+    });
+
+    [Fact]
+    public void Every_word_to_unscramble_can_be_told_from_the_others()
+    {
+        var lists = File.ReadAllText(PathOf("unscramble", "unscramble.js")).Split("const lists = `")[1].Split('`')[0].Trim().Split('\n');
+        Assert.All(lists, l => Assert.Matches("^(an?|something) [a-z ]+: [a-z]{5,}( [a-z]{5,})+$", l));
+        var words = lists.SelectMany(l => l.Split(": ")[1].Split(' ')).ToList();
+        Assert.True(words.Count > 150);
+        Assert.Equal(words.Count, words.Select(w => string.Concat(w.Order())).Distinct().Count());
+    }
+}
