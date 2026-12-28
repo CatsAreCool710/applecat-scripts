@@ -4,6 +4,10 @@
 autowhois autowhois.again_after
 autowhois autowhois.known
 banhammer /banhammer
+blanks /blanks
+blanks blanks.helps
+blanks blanks.seconds
+blanks blanks.warning
 brag /brag
 calc /calc
 chanserv /cdeop
