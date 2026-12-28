@@ -6,6 +6,8 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Added
 
+- corrections, finduser, chanserv and mytime.
+- emotes has two more faces.
 - convert knows volumes and speeds.
 - translate and imgpaste ask for a key with `/tr signin` and `/img signin`.
 - CONTRIBUTING tells about keys, names of variables, shared phrases and private replies.

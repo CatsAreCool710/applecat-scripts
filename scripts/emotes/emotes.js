@@ -1,5 +1,6 @@
-// Faces made of signs: /shrug, /tableflip, /unflip, /lenny and /disapprove
-// @version 1.0.0
+// Faces made of signs: /shrug, /tableflip, /unflip, /lenny, /disapprove, /facepalm and /rage
+// @version 1.1.0
+// @change 1.1.0 New: /facepalm and /rage
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Words and faces
@@ -10,6 +11,8 @@ const faces = {
   unflip: "┬─┬ ノ( ゜-゜ノ)",
   lenny: "( ͡° ͜ʖ ͡°)",
   disapprove: "ಠ_ಠ",
+  facepalm: "(－‸ლ)",
+  rage: "ლ(ಠ益ಠლ)",
 };
 
 for (const [name, face] of Object.entries(faces)) {

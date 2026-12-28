@@ -1,0 +1,96 @@
+// Hear what someone meant when they correct a message, such as with s/teh/the/ or *the
+// @version 1.0.0
+// @author Jeremiah Ticket
+// @license GPL-3.0-or-later
+// @group Useful
+//
+// It only shows and speaks this to you. The message itself stays as it was sent.
+
+const star = applecat.setting("star", { about: "Also corrections of one word, such as *there", default: true });
+const back = 10;
+
+// How many letters have to be typed, taken out or changed to make one word of the other.
+// Two that changed places count as one.
+const distance = (one, other) => {
+  const rows = [Array.from({ length: other.length + 1 }, (_, i) => i)];
+  for (let i = 1; i <= one.length; i++) {
+    rows[i] = [i];
+    for (let j = 1; j <= other.length; j++) {
+      const isSame = one[i - 1] === other[j - 1];
+      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + (isSame ? 0 : 1));
+      if (i > 1 && j > 1 && one[i - 1] === other[j - 2] && one[i - 2] === other[j - 1]) {
+        rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1);
+      }
+    }
+  }
+
+  return rows[one.length][other.length];
+};
+
+// s/old/new/, or without the last slash. Letters after it: g for every one, i for capitals or not.
+const substitution = text => {
+  const found = /^s\/((?:\\\/|[^/])+)\/((?:\\\/|[^/])*)(?:\/([gi]*))?$/.exec(text);
+  return found && { from: found[1].replaceAll("\\/", "/"), to: found[2].replaceAll("\\/", "/"), flags: found[3] ?? "" };
+};
+
+// What is looked for is only text, never a pattern: a stranger wrote it.
+const substitute = (text, { from, to, flags }) => {
+  const [where, what] = flags.includes("i") ? [text.toLowerCase(), from.toLowerCase()] : [text, from];
+  if (where.length !== text.length) {
+    return text;
+  }
+
+  let made = "";
+  let at = 0;
+  for (let next = where.indexOf(what); next >= 0; next = where.indexOf(what, at)) {
+    made += text.slice(at, next) + to;
+    at = next + what.length;
+    if (!flags.includes("g")) {
+      break;
+    }
+  }
+
+  return made + text.slice(at);
+};
+
+// The word that is nearest to the right one, if one is near enough to be a slip.
+const mend = (text, right) => {
+  const wanted = right.toLowerCase();
+  let best = null;
+  for (const { 0: word, index } of text.matchAll(/[\p{L}\p{N}'’-]+/gu)) {
+    const far = word.length > 40 ? 99 : distance(word.toLowerCase(), wanted);
+    if (far === 0) {
+      return text;
+    }
+
+    if (far <= Math.max(1, Math.floor(wanted.length / 3)) && (!best || far < best.far)) {
+      best = { word, index, far };
+    }
+  }
+
+  return best ? text.slice(0, best.index) + right + text.slice(best.index + best.word.length) : text;
+};
+
+applecat.on("message", ({ network, where, sender, text, isOwn, isHistory, kind }) => {
+  if (!where || isOwn || isHistory || kind !== "message" || !sender || text.length > 300) {
+    return;
+  }
+
+  const said = applecat.plain(text).trim();
+  const swap = substitution(said);
+  const [, before, after] = /^(?:\*([\p{L}\p{N}'’-]{2,40})|([\p{L}\p{N}'’-]{2,40})\*)$/u.exec(said) ?? [];
+  const right = star.value ? before ?? after : null;
+  if (!swap && !right) {
+    return;
+  }
+
+  const earlier = where.lines(200).filter(l => l.kind === "message" && l.sender && network.same(l.sender, sender.name)).slice(-back).reverse();
+  for (const line of earlier) {
+    const old = applecat.plain(line.text).trim();
+    const mended = old === said ? old : swap ? substitute(old, swap) : mend(old, right);
+    if (mended !== old) {
+      where.print(`${sender.name} meant: ${mended.slice(0, 400)}`);
+      return;
+    }
+  }
+});

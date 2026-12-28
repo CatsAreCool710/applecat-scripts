@@ -19,6 +19,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[notes](scripts/notes/README.md)**: Keep notes on people with /note, and see them in /whois.
 - **[autowhois](scripts/autowhois/README.md)**: Look someone up when they write to you for the first time.
 - **[common](scripts/common/README.md)**: See which channels you share with someone, with /common.
+- **[corrections](scripts/corrections/README.md)**: Hear what someone meant when they correct a message, such as with s/teh/the/ or *the.
 - **[sayas](scripts/sayas/README.md)**: Say names and words your way, with /sayas xX_d4rk_Xx dark.
 - **[replace](scripts/replace/README.md)**: Type short words and send long ones, such as brb for be right back, with /replace.
 - **[follow](scripts/follow/README.md)**: Hear only the people you choose in a busy channel, with /follow.
@@ -26,10 +27,13 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[slashguard](scripts/slashguard/README.md)**: Ask before a command without its slash goes to everyone.
 - **[textart](scripts/textart/README.md)**: Say text art instead of reading out lines of signs.
 - **[quote](scripts/quote/README.md)**: Keep the best lines of a channel, and bring them back with /quotes.
+- **[mytime](scripts/mytime/README.md)**: Tell others what time it is where you are, with /mytime.
 
 ## For channels
 
 - **[whoisfilter](scripts/whoisfilter/README.md)**: Leave out the parts of a WHOIS that you don't want to hear.
+- **[finduser](scripts/finduser/README.md)**: Find people by any part of their nick, host, account or real name, with /find_user.
+- **[chanserv](scripts/chanserv/README.md)**: Get and give op and voice through ChanServ with short commands: /cop, /cdeop, /cvoice and /cdevoice.
 - **[greet](scripts/greet/README.md)**: Welcome everyone who joins a channel of yours, with /greet.
 - **[karma](scripts/karma/README.md)**: Count nick++ and nick-- in your channels, and tell with /karma.
 - **[poll](scripts/poll/README.md)**: Hold a vote in a channel with /poll. People vote with !vote.
@@ -49,7 +53,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 
 ## Words and faces
 
-- **[emotes](scripts/emotes/README.md)**: Faces made of signs: /shrug, /tableflip, /unflip, /lenny and /disapprove.
+- **[emotes](scripts/emotes/README.md)**: Faces made of signs: /shrug, /tableflip, /unflip, /lenny, /disapprove, /facepalm and /rage.
 - **[mock](scripts/mock/README.md)**: sAy ThInGs LiKe ThIs with /mock.
 - **[rainbow](scripts/rainbow/README.md)**: Say something in all colors of the rainbow with /rainbow.
 - **[reverse](scripts/reverse/README.md)**: Say something backwards with /reverse.
