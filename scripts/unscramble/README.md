@@ -6,7 +6,9 @@ The letters of a word are mixed up, and everyone in the channel can say which wo
 
 There are 30 seconds for each word, and that is told with the letters. When half the time is over, the first letter is told, and how much time is left. 10 seconds before the end that is told once more. You can change all of these.
 
-It says the words, the hints and the points in the channel where you start it, and nothing in any other. Points are kept for each channel of each network, on this computer only.
+While a game is on, anyone in the channel can say "unscramble help", and the channel is told how to play, at most twice in a minute. A setting turns that off.
+
+It says the words, the hints, the points and that help in the channel where you start it, and nothing in any other. Points are kept for each channel of each network, on this computer only.
 
 ## Where the words come from
 
@@ -26,6 +28,8 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 - `/unscramble stop`: Ends the game.
 - `/unscramble again`: Tells only you the letters once more, and how much time is left.
 - `/unscramble scores`: Tells the channel who has the most points there.
+- `/unscramble help`: Tells only you how to play, in a window with headings.
+- `/unscramble help channel`: Tells everyone in the channel how to play, in one message.
 - `/unscramble add WORDS`: Keeps words of your own for the game.
 
 ## Examples
@@ -45,6 +49,7 @@ They are on a page of their own in the settings, and `/set unscramble.seconds 60
 - **Seconds to find a word** (`unscramble.seconds`): 30 unless you change it, from 10 to 300
 - **Tell how much time is left this many seconds before the end, or 0 not to** (`unscramble.warning`): 10 unless you change it, up to 60
 - **Tell the first letter when half the time is over** (`unscramble.hints`): on unless you change it
+- **Tell the channel how to play when someone there says unscramble help during a game** (`unscramble.helps`): on unless you change it
 - **What is between the letters** (`unscramble.separator`): commas unless you change it. It can also be dashes, dots or spaces
 - **Where words come from when you don't say, such as about music, or from and the address of a page. Empty for the game's own words** (`unscramble.source`): empty unless you change it
 

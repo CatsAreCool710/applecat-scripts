@@ -18,6 +18,7 @@ const hints = applecat.setting("hints", { about: "Tell the first letter when hal
 // What is between the letters. With a comma, a screen reader pauses after each of them.
 const between = { commas: ", ", dashes: " - ", dots: ". ", spaces: " " };
 const separator = applecat.setting("separator", { about: "What is between the letters", default: "commas", choices: Object.keys(between) });
+const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says unscramble help during a game", default: true });
 const source = applecat.setting("source", { about: "Where words come from when you don't say, such as about music, or from and the address of a page. Empty for the game's own words", default: "" });
 const usual = 5;
 const most = 50;
@@ -155,6 +156,37 @@ const end = (where, game, start) => {
 };
 const spelled = letters => letters.join(between[separator.value] ?? between.commas);
 const lettersOf = ({ kind, word, letters }) => `${kind}, ${count([...word].length, "letter")}: ${spelled(letters)}`;
+// For everyone in the channel, in one message.
+const howToPlay = time => `How to play Unscramble: the letters of a word are mixed up. Put them in order, and say just that word here. The first to find it gets a point. There are ${count(time, "second")} for each word${hints.value ? ", and a hint at half time" : ""}.`;
+const helpPage = () => `# How to play Unscramble
+
+The letters of a word are mixed up. Everyone in the channel, you too, can put them in order and say the word as an ordinary message. The first to find it gets a point.
+
+There are ${count(seconds.value, "second")} for each word${hints.value ? ". The first letter is told at half time" : ""}.
+
+## Start a game in a channel
+
+- \`/unscramble\`: ${usual} words
+- \`/unscramble 10\`: 10 words, or any number up to ${most}
+- \`/unscramble time 45\`: 45 seconds for each word
+- \`/unscramble about music\`: words about a subject. The subject and the words are sent to api.datamuse.com
+- \`/unscramble about anything\`: a subject is chosen for you
+- \`/unscramble from https://example.org\`: words of a web page
+
+They go together, in this order: \`/unscramble 10 time 60 about cooking\`
+
+## During a game
+
+- \`/unscramble again\`: tells only you the letters, and how much time is left
+- \`/unscramble stop\`: ends the game
+- \`/unscramble help channel\`: tells the channel how to play${helps.value ? ". So does anyone there who says: unscramble help" : ""}
+
+## At any time
+
+- \`/unscramble scores\`: tells the channel who has the most points
+- \`/unscramble add lollipop rocket\`: keeps words of your own
+- \`/set unscramble.seconds 45\`: changes the time for every game. The page of unscramble in the settings has the rest
+`;
 const next = async (where, game) => {
   if (game.left.length === 0) {
     end(where, game, "That was the last word.");
@@ -212,6 +244,13 @@ const next = async (where, game) => {
 
 applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPublic }) => {
   const game = !isHistory && isPublic ? games.get(placeOf(where)) : null;
+  // Not more than twice in a minute, so that nobody can make you flood the channel. The game's own timer goes on.
+  if (game && helps.value && /^\W*unscramble\s+help\W*$/i.test(applecat.plain(text)) && Date.now() - (game.helped ?? 0) >= 30_000) {
+    game.helped = Date.now();
+    applecat.after(0, () => channelOf(game)?.say(howToPlay(game.seconds)));
+    return;
+  }
+
   const said = game?.asked ? simple(applecat.plain(text)) : "";
   const word = said ? game.asked.answers.find(a => simple(a) === said) : null;
   if (!word) {
@@ -237,12 +276,18 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPubl
 });
 
 applecat.command("unscramble", {
-  usage: "[NUMBER] [time SECONDS] [about SUBJECT, or from ADDRESS], or stop, again, scores, or add WORDS",
-  about: "Starts a game of 5 mixed-up words here, or as many as you say. time is how long there is for each word, about takes words about a subject, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, and add keeps words of your own",
-  complete: ws => ws.length === 1 ? ["time", "about", "from", "stop", "again", "scores", "add"] : null,
+  usage: "[NUMBER] [time SECONDS] [about SUBJECT, or from ADDRESS], or stop, again, scores, help, help channel, or add WORDS",
+  about: "Starts a game of 5 mixed-up words here, or as many as you say. time is how long there is for each word, about takes words about a subject, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, add keeps words of your own, and help tells you how to play, or everyone here with help channel",
+  complete: ws => ws.length === 1 ? ["time", "about", "from", "stop", "again", "scores", "help", "add"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const [, first, rest] = /^(\S*)\s*([^]*)$/.exec(text.trim());
     const what = first.toLowerCase();
+    const whom = rest.trim().toLowerCase();
+    if (what === "help" && !whom) {
+      applecat.page("Unscramble", helpPage());
+      return;
+    }
+
     if (what === "add") {
       const words = [...new Set(rest.trim().toLowerCase().normalize("NFC").split(/[\s,]+/).filter(w => w))];
       const wrong = words.find(w => !isWord(w));
@@ -268,6 +313,13 @@ applecat.command("unscramble", {
     const place = placeOf(where);
     const game = games.get(place);
     switch (what) {
+      case "help":
+        if (!["channel", "chan"].includes(whom)) {
+          return "Usage: /unscramble help, or /unscramble help channel to tell everyone here";
+        }
+
+        where.say(howToPlay(game?.seconds ?? seconds.value));
+        return;
       case "stop":
         if (!game) {
           return "There is no game here";
@@ -304,7 +356,7 @@ applecat.command("unscramble", {
     const total = Number(number || usual);
     const [, way, which] = /^(?:(about|from)\s+(\S[^]*))?$/i.exec(given || source.value.trim()) ?? [, "wrong"];
     if (way === "wrong" || total < 1 || total > most) {
-      return given || !source.value.trim() || total < 1 || total > most ? `Usage: /unscramble, /unscramble 10 for 10 words, up to ${most}, /unscramble time 45, /unscramble about space, or /unscramble from https://example.org`
+      return given || !source.value.trim() || total < 1 || total > most ? `Usage: /unscramble, /unscramble 10 for 10 words, up to ${most}, /unscramble time 45, /unscramble about space, or /unscramble from https://example.org. /unscramble help tells more`
         : "The setting for where words come from has to begin with about or from";
     }
 
@@ -342,7 +394,7 @@ applecat.command("unscramble", {
     }
 
     games.set(place, started);
-    where.say(`Unscramble! ${count(started.total, "word")}${kind ? ` ${kind}` : ""}, ${time} seconds for each. Put the letters in order and just say the word: the first to find it gets the point.`);
+    where.say(`Unscramble! ${count(started.total, "word")}${kind ? ` ${kind}` : ""}, ${time} seconds for each. Put the letters in order and just say the word: the first to find it gets the point.${helps.value ? " For help, say: unscramble help" : ""}`);
     later(started, 3, there => next(there, started));
   },
 });

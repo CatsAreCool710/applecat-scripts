@@ -57,9 +57,9 @@ public sealed partial class ScriptTests
             return await next;
         }
 
-        const string Start = @"Unscramble! 1 word, 30 seconds for each\. Put the letters in order and just say the word: the first to find it gets the point\.";
+        const string Start = @"Unscramble! 1 word, 30 seconds for each\. Put the letters in order and just say the word: the first to find it gets the point\. For help, say: unscramble help";
         const string Letters = "(?!O, X, É)[OXÉ], [OXÉ], [OXÉ]";
-        foreach (var wrong in new[] { "stop", "again", "scores", "0", "51", "what", "3 4", "time", "time 9", "time 301", "3 time 4x", "about", "about <space>", "from", "from space", "from ftp://example.org", "from https://ann:pass@example.org" })
+        foreach (var wrong in new[] { "stop", "again", "scores", "0", "51", "what", "3 4", "time", "time 9", "time 301", "help me", "3 time 4x", "about", "about <space>", "from", "from space", "from ftp://example.org", "from https://ann:pass@example.org" })
         {
             Assert.False(await Type(t, "/unscramble " + wrong, cats));
         }
@@ -154,6 +154,68 @@ public sealed partial class ScriptTests
         await Says("Word 1 of 2, .* You have 10 seconds");
         Assert.True(await Type(t, "/unscramble stop", cats));
         await Says("The game was stopped.*");
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Unscramble_tells_how_to_play_it() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "unscramble", """
+            const real = applecat.after;
+            applecat.after = (time, run) => real(time > 5 ? 100 : 0.01, run);
+            let passed = 0;
+            const now = Date.now;
+            Date.now = () => now() + passed;
+            applecat.command("pass", () => { passed += 31_000; });
+            """);
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice bob", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 3, "the channel");
+        var cats = t.Conversation("#cats");
+        async Task Says(string expected)
+        {
+            var next = server.Expect("PRIVMSG");
+            await Until(t, () => next.IsCompleted, expected);
+            Assert.Matches($"PRIVMSG #cats :{expected}$", await next);
+        }
+
+        // Only the user sees all of it, wherever they are.
+        t.App.Current = t.Network.Server;
+        Assert.True(await Type(t, "/unscramble help", t.Network.Server));
+        var lines = t.Network.Server.Lines.Select(l => l.PlainText).ToList();
+        Assert.Contains("# How to play Unscramble", lines);
+        Assert.Contains(lines, l => l.Contains("/unscramble about music", StringComparison.Ordinal));
+        Assert.False(await Type(t, "/unscramble help channel", t.Network.Server));
+        t.App.Current = cats;
+
+        // Nobody else gets an answer while there is no game.
+        const string Help = @"How to play Unscramble: .* There are 30 seconds for each word, and a hint at half time\.";
+        await server.Send(":bob!b@h PRIVMSG #cats :unscramble help");
+        Assert.True(await Type(t, "/unscramble help channel", cats));
+        await Says(Help);
+
+        // In a game anyone can ask, but not again and again, and not where only some see it.
+        Assert.True(await Type(t, "/unscramble 1 time 45", cats));
+        await Says("Unscramble! .* For help, say: unscramble help");
+        await Says("Word 1 of 1, .*");
+        await server.Send(":bob!b@h PRIVMSG @#cats :unscramble help", ":bob!b@h PRIVMSG #cats :!Unscramble  help?", ":alice!a@h PRIVMSG #cats :unscramble help");
+        await Says(Help.Replace("30", "45", StringComparison.Ordinal));
+        Assert.False(await Type(t, "/unscramble scores", cats));
+        Assert.True(await Type(t, "/pass", cats));
+        await server.Send(":alice!a@h PRIVMSG #cats :unscramble help me", ":alice!a@h PRIVMSG #cats :unscramble help");
+        await Says(Help.Replace("30", "45", StringComparison.Ordinal));
+        Assert.True(await Type(t, "/pass", cats));
+        Assert.True(await Type(t, "/set unscramble.helps off", cats));
+        await server.Send(":bob!b@h PRIVMSG #cats :unscramble help", ":bob!b@h PRIVMSG #cats :that is all");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("that is all", StringComparison.Ordinal)), "the last message");
+        Assert.True(await Type(t, "/unscramble stop", cats));
+        await Says("The game was stopped.*");
+        Assert.True(await Type(t, "/unscramble 1", cats));
+        await Says(@"Unscramble! .* gets the point\.");
         Assert.Empty(t.Failures);
     });
 
