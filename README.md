@@ -27,12 +27,13 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[slashguard](scripts/slashguard/README.md)**: Ask before a command without its slash goes to everyone.
 - **[textart](scripts/textart/README.md)**: Say text art instead of reading out lines of signs.
 - **[quote](scripts/quote/README.md)**: Keep the best lines of a channel, and bring them back with /quotes.
+- **[hash](scripts/hash/README.md)**: Work out the hash of a text with /hash, or make a random id with /uuid.
 - **[mytime](scripts/mytime/README.md)**: Tell others what time it is where you are, with /mytime.
 
 ## For channels
 
 - **[whoisfilter](scripts/whoisfilter/README.md)**: Leave out the parts of a WHOIS that you don't want to hear.
-- **[finduser](scripts/finduser/README.md)**: Find people by any part of their nick, host, account or real name, with /find_user.
+- **[finduser](scripts/finduser/README.md)**: Find people by any part of their nick, host, account or real name, with /find_user, and those who are here twice, with /clones.
 - **[chanserv](scripts/chanserv/README.md)**: Get and give op and voice through ChanServ with short commands: /cop, /cdeop, /cvoice and /cdevoice.
 - **[greet](scripts/greet/README.md)**: Welcome everyone who joins a channel of yours, with /greet.
 - **[karma](scripts/karma/README.md)**: Count nick++ and nick-- in your channels, and tell with /karma.

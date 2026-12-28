@@ -1,5 +1,9 @@
 # What is new in finduser
 
+## 1.1.0
+
+- /clones lists the nicks here that share a host or an account.
+
 ## 1.0.2
 
 - With -all, counts everyone once, and tells all the channels that you share with someone, also when only one of them knows their host.

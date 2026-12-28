@@ -101,6 +101,43 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
+    public void Who_is_here_twice_is_found() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        cats.SetPeople(
+        [
+            new(new("alice", "al", "home.example.org", "Ally"), "@"), new(new("alice_", "al", "HOME.example.org", "Ally"), ""), new(new("phone", "p", "mobile.example.net", "ally"), ""),
+            new(new("bob", "b", "office.example.net"), ""), new(new("eve"), ""),
+        ]);
+        Install(t, "finduser");
+        Assert.True(await Type(t, "/clones", cats));
+        Assert.Equal(["2 hosts and accounts are shared. The host of 1 person isn't known. /who asks for them", "alice, alice_, phone: account Ally", "alice, alice_: host home.example.org"], cats.Lines.TakeLast(3).Select(l => l.Text));
+        Assert.False(await Type(t, "/clones bob", cats));
+        cats.SetPeople([new(new("bob", "b", "office.example.net"), "")]);
+        Assert.True(await Type(t, "/clones", cats));
+        Assert.Equal("Nobody here shares a host or an account", cats.Lines[^1].Text);
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Hashes_and_ids_are_only_sent_when_asked() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "hash");
+        Assert.True(await Type(t, "/hash md5 abc", cats));
+        Assert.Equal("md5: 900150983cd24fb0d6963f7d28e17f72", cats.Lines[^1].Text);
+        Assert.True(await Type(t, "/hash abc", cats));
+        Assert.Equal("sha256: ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", cats.Lines[^1].Text);
+        Assert.True(await Type(t, "/uuid", cats));
+        Assert.Matches("^[0-9a-f-]{36}$", cats.Lines[^1].Text);
+        Assert.DoesNotContain(cats.Lines, l => l.IsOwn);
+        Assert.False(await Type(t, "/hash md5", cats));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
     public void ChanServ_is_asked_for_op_and_voice() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();

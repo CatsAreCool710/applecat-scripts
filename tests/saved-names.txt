@@ -28,11 +28,14 @@ emotes /rage
 emotes /shrug
 emotes /tableflip
 emotes /unflip
+finduser /clones
 finduser /find_user
 follow /follow
 fortune /fortune
 greet /greet
 hangman /hangman
+hash /hash
+hash /uuid
 hug /hug
 imgpaste /img
 imgpaste /imgme

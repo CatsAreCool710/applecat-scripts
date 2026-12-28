@@ -6,6 +6,8 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Added
 
+- hash, which works out hashes and makes random ids.
+- finduser lists the nicks that share a host or an account, with /clones.
 - blanks, a game where a channel fills in the missing words of a silly story.
 - unscramble has words of its own for 26 subjects, and asks no site for them.
 - wordchain, a word game where each word begins with the last letter of the one before.
