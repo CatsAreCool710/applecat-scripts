@@ -91,8 +91,11 @@ public sealed partial class ScriptTests
         return Last(t).StartsWith(who, StringComparison.Ordinal);
     }, who);
 
-    [Fact]
-    public void A_channel_plays_eights() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    /// <summary>Also on a slow computer, where a card said too early must not count once the turn has come.</summary>
+    [Theory]
+    [InlineData("0.01")]
+    [InlineData("0.2")]
+    public void A_channel_plays_eights(string answer) => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
     {
         foreach (var wrong in new[] { "stop", "again", "next", "cards", "draw", "play", "what", "time", "time 4", "time 601", "join 0", "join 301", "pause 4", "warning 301", "pass 3", "time", "time x", "5", "help me", "chain time 4", "chains", "last", "all what", "alone time 60" })
         {
@@ -160,7 +163,7 @@ public sealed partial class ScriptTests
         Assert.DoesNotContain(t.App.Conversations.SelectMany(c => c.Lines), l => l.PlainText.Contains("Crazy Eights in", StringComparison.Ordinal) || l.PlainText.Contains("king of clubs", StringComparison.Ordinal));
         Assert.DoesNotContain(t.Listener.Said, s => s.Contains("Diamonds", StringComparison.Ordinal));
         Assert.Null(t.Network.Find("alice"));
-    }));
+    }, "time > 0 ? 100 : " + answer));
 
     [Fact]
     public void AppleCat_plays_eights_when_nobody_else_does() => OneThread.Run(() => WithEights(async (t, _, cats, says) =>

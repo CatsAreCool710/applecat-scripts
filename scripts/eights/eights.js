@@ -879,14 +879,16 @@ applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, 
 
   const nick = isOwn ? network.nick : sender.name;
   const key = network.fold(nick);
+  // What someone says before their turn is no move, also when it is their turn by the time of the answer.
+  const { turn } = game;
   // The answer comes after the message.
   applecat.after(0, () => {
     if (isPlaying(game) && channelOf(game)) {
-      act(game, word, wanted, { key, nick, isYou: isOwn });
+      act(game, word, wanted, { key, nick, isYou: isOwn, isTurn: turn?.key === key });
     }
   });
 });
-const act = (game, word, wanted, { key, nick, isYou }) => {
+const act = (game, word, wanted, { key, nick, isYou, isTurn }) => {
   const player = game.players.find(p => p.key === key);
   if (word === "in") {
     if (game.phase === "join" && !seat(game, key, nick, { isYou }) && !game.toldFull) {
@@ -908,7 +910,7 @@ const act = (game, word, wanted, { key, nick, isYou }) => {
     if (problem) {
       whisper(game, player, [`${problem}.`]);
     }
-  } else if (wanted && player && player === game.turn) {
+  } else if (wanted && isTurn && player && player === game.turn) {
     const problem = move(game, wanted);
     if (problem) {
       whisper(game, player, [`${problem}${/\?$/.test(problem) ? "" : "."}`]);
