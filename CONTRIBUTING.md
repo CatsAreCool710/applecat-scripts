@@ -61,6 +61,10 @@ How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool7
 - Only code that you wrote or may pass on. Other people's code keeps their name and license.
 - Text in English, with no other IRC client named in it.
 
+## Files that come with it
+
+A script can bring data, such as a list of words, instead of asking a site each time. Put it in a folder with the script's name inside the script's folder, such as `scripts/wordchain/wordchain/words.txt`, and name each file in a `// @file` line: what it is, where it is from, and its license. [wordchain](scripts/wordchain/wordchain.js) does so. Only bring what its license lets you pass on, and say thank you in the `README.md`.
+
 ## Updating your script
 
 People get your script from here, so a new version is a pull request too. A new version anywhere else doesn't reach them.

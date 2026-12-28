@@ -50,6 +50,16 @@ public sealed partial class ScriptTests : IDisposable
         var from = Path.Combine(_folder, "from", name + ".js");
         Directory.CreateDirectory(Path.GetDirectoryName(from)!);
         File.WriteAllText(from, File.ReadAllText(PathOf(name, name + ".js")) + "\n" + first);
+        if (PathOf(name, name) is var beside && Directory.Exists(beside))
+        {
+            // What comes with it, such as a list of words.
+            foreach (var other in Directory.EnumerateFiles(beside))
+            {
+                Directory.CreateDirectory(Path.Combine(_folder, "from", name));
+                File.Copy(other, Path.Combine(_folder, "from", name, Path.GetFileName(other)), overwrite: true);
+            }
+        }
+
         var file = Path.Combine(_folder, name + ExtensionPackage.Ending);
         ExtensionPackage.OfScript(from).Save(file);
         Assert.Null(t.App.Extensions.Install(ExtensionPackage.Open(file), loads: true));

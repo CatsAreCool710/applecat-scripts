@@ -51,6 +51,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[slots](scripts/slots/README.md)**: A fruit machine with pretend coins, with /slots.
 - **[trivia](scripts/trivia/README.md)**: Hold a quiz in a channel with /trivia. The first right answer gets the point.
 - **[unscramble](scripts/unscramble/README.md)**: Play Unscramble in a channel with /unscramble. The first to find the word gets the point.
+- **[wordchain](scripts/wordchain/README.md)**: Play Word Chain in a channel with /wordchain. Each word begins with the last letter of the one before.
 
 ## Words and faces
 

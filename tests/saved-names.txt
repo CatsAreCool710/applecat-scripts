@@ -93,3 +93,9 @@ whoisfilter whoisfilter.secure
 whoisfilter whoisfilter.server
 whoisfilter whoisfilter.signed_on
 wide /wide
+wordchain /wordchain
+wordchain wordchain.checks
+wordchain wordchain.helps
+wordchain wordchain.letters
+wordchain wordchain.seconds
+wordchain wordchain.warning
