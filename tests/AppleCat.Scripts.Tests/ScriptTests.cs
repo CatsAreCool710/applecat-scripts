@@ -82,6 +82,11 @@ public sealed partial class ScriptTests : IDisposable
         Assert.Matches("^[a-z0-9]+$", name);
         Assert.Empty(t.Failures);
 
+        // In a terminal too, unless it says that it isn't for one.
+        t.App.Kind = ClientKind.Cli;
+        Assert.Equal(info.WorksIn(ClientKind.Cli), t.App.Extensions.Load(name, isPlugin: false) is null);
+        Assert.Empty(t.Failures);
+
         // Its own pages tell what there is.
         var guide = File.ReadAllText(PathOf(name, "README.md"));
         Assert.StartsWith($"# {name}\n", guide.ReplaceLineEndings("\n"), StringComparison.Ordinal);
