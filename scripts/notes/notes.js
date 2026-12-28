@@ -1,5 +1,6 @@
 // Keep notes on people, and see them in /whois
-// @version 1.0.3
+// @version 1.0.4
+// @change 1.0.4 The note on someone's account goes before one on a stranger who had the same nick, when you read, change or delete it, and it says when a note has no account
 // @change 1.0.3 A note on someone with an account isn't shown as if it were on a stranger who has the nick now, and isn't overwritten by a note on them
 // @change 1.0.3 Keeps networks apart by themselves and not by their names
 // @change 1.0.2 Lists two notes for one nick, when they are on different accounts
@@ -17,16 +18,12 @@ let notes = store.get("notes", []).map(n => {
   return network ? { ...n, network: network.key, title: network.name } : n;
 });
 const save = () => store.set("notes", notes);
-const isOf = (note, network, nick, account) => {
-  if (note.network !== network.key) {
-    return false;
-  }
-
-  // An account says for certain who someone is. A note without one goes by the nick.
-  return note.account ? Boolean(account) && note.account.toLowerCase() === account.toLowerCase() : network.same(note.nick, nick);
-};
 const accountOf = (network, nick) => network.conversations.map(c => c.person(nick)?.account).find(a => a) ?? null;
-const find = (network, nick, account = accountOf(network, nick)) => notes.find(n => isOf(n, network, nick, account));
+// An account says for certain who someone is, so its note goes first. One without an account goes by the nick.
+const find = (network, nick, account = accountOf(network, nick)) => {
+  const here = notes.filter(n => n.network === network.key);
+  return here.find(n => n.account && n.account.toLowerCase() === account?.toLowerCase()) ?? here.find(n => !n.account && network.same(n.nick, nick));
+};
 
 // One on whoever had this nick with an account, when we can't see that it is them.
 const findUnsure = (network, nick, account = accountOf(network, nick)) => account ? undefined : notes.find(n => n.network === network.key && n.account && network.same(n.nick, nick));
@@ -106,7 +103,7 @@ applecat.command("note", {
 
     const sure = find(where.network, nick);
     const old = sure ?? findUnsure(where.network, nick);
-    const as = old && !sure ? ` when logged in as ${old.account}` : "";
+    const as = !old ? "" : !sure ? ` when logged in as ${old.account}` : !old.account && accountOf(where.network, nick) ? ", noted without an account" : "";
     if (!note) {
       if (!old) {
         return `There is no note on ${nick}`;

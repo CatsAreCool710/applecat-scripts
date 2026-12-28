@@ -1,5 +1,6 @@
 // See who still waits for an answer from you, with /waiting
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 Deletes the text of who waits in a closed chat too, when you turn the history off
 // @change 1.0.1 Forgets what is older than 30 days on its own, and not only when something new comes
 // @change 1.0.1 Keeps no text from a chat or network whose history is off, and deletes what it had when you turn it off
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
@@ -52,16 +53,23 @@ const show = () => {
     text: `${w.nick}${w.isPrivate ? "" : ` in ${w.where}`}, ${ago(w.at)}${w.count > 1 ? `, ${w.count} messages` : ""}${w.text ? `: ${w.text}` : ""}`,
   }));
 };
+// A chat that is closed can't be asked. Then it goes by AppleCat's own setting, and by the others that are
+// open on that network, as all of them keep none when it is off for the network.
+const mayKeep = one => {
+  const network = applecat.network(one.network);
+  const where = network?.find(one.where);
+  if (where) {
+    return where.keepsHistory && !where.isEncrypted;
+  }
+
+  const open = network?.conversations.filter(c => c.kind === "channel" || c.kind === "chat") ?? [];
+  return applecat.get("keep_history") === "on" && (open.length === 0 || open.some(c => c.keepsHistory));
+};
 const save = () => {
   waiting = waiting.filter(w => Date.now() - w.at < longest).slice(-most);
 
   // History may have been turned off for that chat since.
-  for (const one of waiting.filter(w => w.text)) {
-    const where = applecat.network(one.network)?.find(one.where);
-    if (where && (!where.keepsHistory || where.isEncrypted)) {
-      one.text = "";
-    }
-  }
+  waiting.filter(w => w.text && !mayKeep(w)).forEach(w => { w.text = ""; });
 
   store.set("waiting", waiting);
   if (list.isOpen) {

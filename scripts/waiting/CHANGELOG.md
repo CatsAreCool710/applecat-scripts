@@ -1,5 +1,9 @@
 # What is new in waiting
 
+## 1.0.2
+
+- Deletes the text of who waits in a closed chat too, when you turn the history off.
+
 ## 1.0.1
 
 - Forgets what is older than 30 days on its own, and not only when something new comes.

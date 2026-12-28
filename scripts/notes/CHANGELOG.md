@@ -1,5 +1,9 @@
 # What is new in notes
 
+## 1.0.4
+
+- The note on someone's account goes before one on a stranger who had the same nick, when you read, change or delete it, and it says when a note has no account.
+
 ## 1.0.3
 
 - A note on someone with an account isn't shown as if it were on a stranger who has the nick now, and isn't overwritten by a note on them.

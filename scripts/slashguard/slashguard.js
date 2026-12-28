@@ -1,5 +1,7 @@
 // Ask before a command without its slash goes to everyone. It works by itself
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 When you said that it is no command, Enter only sends it in the same conversation and within two minutes. Before, the same text with a password could go out later and somewhere else without a question
+// @change 1.0.2 Asks about ns identify with a nick and a password too, whatever the nick is
 // @change 1.0.1 Asks about a password in msg NickServ identify too, when it only asks about passwords
 // @change 1.0.1 Asks when the password or the nick before it is an everyday word
 // @author Apple, Jeremiah Ticket
@@ -8,8 +10,9 @@
 //
 // In channels and private chats it looks at what you type, such as "msg ann hello" or "identify" with a
 // password, and asks whether to run it as a command. If not, it is back in the message box, and Enter
-// sends it as it is. It doesn't ask about that text again, unless there may be a password in it. A space
-// in front sends it without being asked. It can't see what you type in encrypted conversations.
+// sends it as it is, there and within two minutes. It doesn't ask about that text again in that
+// conversation, unless there may be a password in it. A space in front sends it without being asked. It
+// can't see what you type in encrypted conversations.
 
 const onlyPasswords = applecat.setting("only_passwords", { about: "Ask only when there may be a password in it", default: false });
 
@@ -28,13 +31,13 @@ const services = String.raw`(?:nickserv|ns|authserv|as|userserv|q|x)(?:@\S+)?`;
 const verbs = "(?:identify|id|auth|login|register|ghost|release|recover|regain|group|drop)";
 const surely = [
   shape(String.raw`(?:msg|m|notice|query|quote|raw)\s+${services}\s+(?:${verbs}|set\s+pass(?:word|wd)?)\s+\S[^]*`),
-  shape(String.raw`(?:nickserv|ns|authserv)\s+${verbs}\s+\S+`),
+  shape(String.raw`(?:nickserv|ns|authserv)\s+${verbs}\s+\S+(?:\s+\S+)?`),
 ];
 
 // "identify the problem" is a sentence, and "identify me Example1" is not.
 const isLikePassword = word => /\d|\p{Lu}|[^\p{L}\p{N}'][^]/u.test(word);
 const hasPassword = text => surely.some(p => p.test(text)) || fits(passwords, text)
-  || isLikePassword(/^(?:identify|login|oper)\s+\S+\s+(\S+)$/i.exec(text)?.[1] ?? "");
+  || isLikePassword(/^(?:identify|login|oper|as\s+(?:identify|auth|login|register))\s+\S+\s+(\S+)$/i.exec(text)?.[1] ?? "");
 
 // Each is the shape of the whole line. Neither (?<who>) nor (?<word>) can be one of the plain words.
 const passwords = [
@@ -63,9 +66,13 @@ const fits = (patterns, text) => patterns.some(p => {
   return found !== null && ![found.groups?.who, found.groups?.word].some(w => w && plain.has(w.toLowerCase().replace(/[^\p{L}\p{N}']+$/u, "")));
 });
 
-// What the user said is no command. That about passwords is asked each time, and may only be sent once.
+// What was put back last. Only Enter in the same conversation sends it, once, and only soon after.
+let back = null;
+const soon = 120_000;
+// What the user then sent as it is, by the conversation. That about passwords is asked each time.
 const allowed = new Set();
 const most = 100;
+const keyOf = (where, text) => `${where.key}\n${text}`;
 
 const ask = async (where, text) => {
   const command = `/${text.replace(/^\\/, "")}`;
@@ -74,11 +81,7 @@ const ask = async (where, text) => {
     return;
   }
 
-  allowed.add(text);
-  if (allowed.size > most) {
-    allowed.delete(allowed.values().next().value);
-  }
-
+  back = { key: keyOf(where, text), where: where.key, at: Date.now() };
   if (where.draft === "") {
     where.draft = text;
     applecat.speak("Not sent. It is back in the message box, and Enter sends it as it is");
@@ -87,10 +90,19 @@ const ask = async (where, text) => {
   }
 };
 
+applecat.on("switched", ({ where }) => {
+  if (back?.where !== where.key) {
+    back = null;
+  }
+});
+
 // After other scripts, so that it asks about what would really be sent.
 applecat.on("typed", e => {
   const { where, text } = e;
   const said = text.trim();
+  // Whatever is typed in between ends it.
+  const before = back;
+  back = null;
   if (!["channel", "chat", "direct"].includes(where.kind) || said.includes("\n")) {
     return true;
   }
@@ -106,11 +118,19 @@ applecat.on("typed", e => {
     return true;
   }
 
-  if (allowed.has(said)) {
-    if (isPassword) {
-      allowed.delete(said);
+  const key = keyOf(where, said);
+  if (before?.key === key && Date.now() - before.at < soon) {
+    if (!isPassword) {
+      allowed.add(key);
+      if (allowed.size > most) {
+        allowed.delete(allowed.values().next().value);
+      }
     }
 
+    return true;
+  }
+
+  if (!isPassword && allowed.has(key)) {
     return true;
   }
 

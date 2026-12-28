@@ -2,7 +2,7 @@
 
 Type short words and send long ones, such as brb for be right back.
 
-Words are replaced when you press Enter, so what you type and hear in the message box stays as it is. Links and commands are left alone, except for what you say with `/me` and `/say`.
+Words are replaced when you press Enter, so what you type and hear in the message box stays as it is. Links and commands are left alone, except for what you say with `/me` and `/say`. What it sends is always a message, also when it begins with a slash. For a command of your own, use `/alias`.
 
 ## Installing
 

@@ -1,5 +1,7 @@
 // Translate what you can't read, through a LibreTranslate server that you choose
-// @version 1.0.3
+// @version 1.0.4
+// @change 1.0.4 Asks whether the server that is saved now gets your key, and tells you its address, so a key that you type while you change the server doesn't go to the old one
+// @change 1.0.4 Forgets what still waited as soon as you turn translating off or choose another server, also when you turn it on again right away
 // @change 1.0.3 The server's key only goes to the server that you gave it for, and not to one that you choose later or to where a server leads
 // @change 1.0.3 The key is only sent over https, or to this computer itself
 // @change 1.0.2 Sends nothing that still waited once you turn translating off or choose another server
@@ -16,36 +18,63 @@
 
 const why = mistake => mistake?.message ?? String(mistake);
 const server = applecat.setting("server", { about: "LibreTranslate server, such as https://translate.example.org" });
-const key = applecat.key("LibreTranslate", { optional: true, command: "tr", about: "Only some servers want one. Whoever runs yours can give it to you." });
+const key = applecat.key("LibreTranslate", { optional: true, command: "tr", about: "Only some servers want one. Whoever runs yours can give it to you. If you are changing the server, save its address first." });
 const language = applecat.setting("language", { about: "Your language, as a code such as en or de", default: "en" });
 const isOn = applecat.setting("automatic", { about: "Translate messages as they come", default: true });
 const sameLetters = applecat.setting("same_letters", { about: "Also languages written with the letters of yours, which asks the server much more often", default: false });
 
 // A key belongs to the server that it was given for, and goes nowhere else: not to one that is chosen
-// later, not to where that leads, and not unencrypted, except to this computer itself.
+// later, not to where that leads, and not unencrypted, except to this computer itself. A key can be given
+// while the address is still being changed, so the user says whether the saved one gets it.
 const siteOf = address => {
   const [, scheme, host] = /^(https?):\/\/(?:[^\/?#\\]*@)?([^\/?#\\]+)/i.exec(address.trim()) ?? [];
   return host ? `${scheme}://${host}`.toLowerCase() : "";
 };
 const isSafe = site => site.startsWith("https://") || /^http:\/\/(?:localhost|127(?:\.\d+){3}|\[::1\])(?::\d+)?$/.test(site);
-const bind = () => {
-  if (key.value && !store.get("key_site")) {
-    store.set("key_site", siteOf(server.value));
+let isAsking = false;
+let declined = null;
+// False when the user just said no.
+const askSite = async () => {
+  const [given, site] = [key.value, siteOf(server.value)];
+  if (isAsking || !given || !isSafe(site) || store.get("key_site") || declined === site) {
+    return true;
+  }
+
+  isAsking = true;
+  try {
+    const isFor = await applecat.confirm("Where does the API key go?", `The server that is saved now is ${site}. Do you want to send your API key there with every text to translate? If you are changing the address, choose Cancel and save the new one. You are asked again then.`, "Send it there");
+    if (key.value === given && siteOf(server.value) === site) {
+      declined = isFor ? null : site;
+      if (isFor) {
+        store.set("key_site", site);
+      }
+    }
+
+    return isFor;
+  } finally {
+    isAsking = false;
   }
 };
-bind();
 applecat.on("settingChanged", e => {
   if (e.name === "api_key") {
     store.remove("key_site");
+    declined = null;
   }
 
-  bind();
+  // What waited was for the server that was chosen then, and for nobody once translating is off.
+  if (e.name === "server" || !isOn.value) {
+    waiting.length = 0;
+  }
+
+  applecat.after(0, askSite);
 });
 const keyNow = () => {
   const site = siteOf(server.value);
+  const its = store.get("key_site");
   return !key.value ? { why: key.missing }
-    : store.get("key_site") !== site ? { why: "The API key is for another server, so this one didn't get it. /tr signin takes one for this server" }
     : !isSafe(site) ? { why: "The API key is only sent to an address with https" }
+    : !its ? { why: `The API key wasn't sent, because you haven't said that it is for ${site}. /tr signin asks again` }
+    : its !== site ? { why: "The API key is for another server, so this one didn't get it. /tr signin takes one for this server" }
     : { value: key.value, why: key.refused };
 };
 
@@ -137,7 +166,6 @@ const show = async (where, nick, text) => {
 };
 
 const next = async () => {
-  // What waited is for the server that was chosen then, and for nobody once translating is off.
   const wanted = waiting.splice(0).filter(w => isOn.value && w.server === server.value);
   const one = wanted.shift();
   waiting.push(...wanted);
@@ -192,6 +220,10 @@ applecat.command("tr", {
     }
 
     try {
+      if (!await askSite()) {
+        return `Nothing was translated. ${keyNow().why}`;
+      }
+
       const found = await translate(text);
       where.print(`From ${found.from}: ${found.text}`);
     } catch (mistake) {

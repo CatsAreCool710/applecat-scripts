@@ -1,5 +1,11 @@
 # What is new in imgpaste
 
+## 1.0.4
+
+- Asks whether the site that is saved now gets your key, and tells you its address, so a key that you type while you change the address doesn't go to the old one.
+- Only says what the site answers when it is a link.
+- An alias or other command that uses it stops when the message couldn't be sent.
+
 ## 1.0.3
 
 - The site's key only goes to the site that you gave it for, and not to one that you choose later or to where a site leads.

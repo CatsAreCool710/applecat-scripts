@@ -1,5 +1,10 @@
 # What is new in translate
 
+## 1.0.4
+
+- Asks whether the server that is saved now gets your key, and tells you its address, so a key that you type while you change the server doesn't go to the old one.
+- Forgets what still waited as soon as you turn translating off or choose another server, also when you turn it on again right away.
+
 ## 1.0.3
 
 - The server's key only goes to the server that you gave it for, and not to one that you choose later or to where a server leads.

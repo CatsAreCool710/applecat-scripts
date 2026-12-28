@@ -12,6 +12,8 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 When the server tells which account someone is logged in to, the message is kept for that account. Only they get it then, under any nick. Without an account, whoever has the nick at that time gets it, which could be someone else, and `/later` says so when you leave it.
 
+One that is listed as not sent was for a network that isn't here any more. Leave it again where you want it, or delete it with `/later NICK -delete`.
+
 ## Examples
 
 - `/later ann The build is fixed`

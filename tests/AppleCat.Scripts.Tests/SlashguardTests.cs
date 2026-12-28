@@ -33,7 +33,7 @@ public sealed partial class ScriptTests
             applecat.command("asked", (_, where) => where.print(`asked ${store.get("asked", 0)}`));
             """);
         string? Typed(string text, Conversation? where = null) => t.App.Extensions.OnTyped(where ?? cats, text);
-        foreach (var fine in new[] { "msg me later", "whois that?", "join us in #cats", "nick is here", "ns is down again", "query the database", @"\o/", "the msg alice sent", "/msg alice hi", "identify the bug in this code", "identify the bug", "identify the two birds", "identify me please", "identify yourself", "kick him out",
+        foreach (var fine in new[] { "msg me later", "whois that?", "join us in #cats", "nick is here", "ns is down again", "as login pages go", "query the database", @"\o/", "the msg alice sent", "/msg alice hi", "identify the bug in this code", "identify the bug", "identify the two birds", "identify me please", "identify yourself", "kick him out",
             "msg alice about that", "msg me your address", "msg alice if you like", "Msg bob, not me", "join #cats if you like", "join #cats please", "query alice first", "whois alice?", "ns identify with your password",
             "to join, type join #cats", "`msg alice hello`", "topic #cats is about cats", "notice how it works", "oper is down", "kick #cats out of your list" })
         {
@@ -73,7 +73,7 @@ public sealed partial class ScriptTests
         Assert.Null(Typed("ns identify another"));
 
         // Whatever the password is, and whoever it seems to be for.
-        foreach (var slip in new[] { "msg NickServ identify example", "msg nickserv identify yes", "MSG NickServ@services.test identify alice example", "msg ns id later", "ns identify always", "identify me Example1", "identify me hunter2" })
+        foreach (var slip in new[] { "msg NickServ identify example", "msg nickserv identify yes", "MSG NickServ@services.test identify alice example", "msg ns id later", "ns identify always", "identify me Example1", "identify me hunter2", "ns identify me Example1", "nickserv ghost later always", "as auth me Example1" })
         {
             Assert.Null(Typed(slip));
         }

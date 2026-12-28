@@ -1,11 +1,13 @@
 // Type short words and send long ones, such as brb for be right back
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 A text that begins with a slash is sent as a message, and never run as a command
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
 //
 // Words are replaced when you press Enter, so what you type and hear in the message box stays as it
-// is. Links and commands are left alone, except for what you say with /me and /say.
+// is. Links and commands are left alone, except for what you say with /me and /say. What it sends is
+// always a message, also when it begins with a slash.
 
 let words = store.get("words", {});
 const save = () => {
@@ -72,9 +74,13 @@ const replaced = text => text.split(/(\s+)/).map(part => {
 
 applecat.on("typed", e => {
   const [, command, text] = /^(\/(?:me|say)\s+|(?!\/))([^]*)$/i.exec(e.text) ?? [];
-  if (text) {
-    e.text = command + replaced(text);
+  if (!text) {
+    return;
   }
+
+  // A message stays one, whatever its words become: with // it is said, and not run as a command.
+  const made = replaced(text);
+  e.text = !command && made !== text && made.trimStart().startsWith("/") ? `/${made.trimStart()}` : command + made;
 });
 
 applecat.command("replace", {

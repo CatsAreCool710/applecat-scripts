@@ -185,6 +185,7 @@ public sealed partial class ScriptTests
         Install(t, name, """
             let status = 200;
             let sent = "";
+            applecat.confirm = async () => true;
             globalThis.fetch = async (address, options) => {
               sent = `${JSON.stringify(options).includes("madeUpKey") ? "key" : "none"} ${options.redirect}`;
               const said = { translatedText: "x", detectedLanguage: { language: "ru", confidence: 9 }, upload: { file: "https://p.test/1" } };
@@ -248,6 +249,16 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, "/set keep_history off", cats));
         await Type(t, "/all", cats);
         Assert.Equal("all alice", Last(t).TrimEnd());
+
+        // The same for a chat that is closed by then.
+        Assert.True(await Type(t, "/set keep_history on", cats));
+        t.Network.Handle(In("alice", "alice", "another secret"));
+        await t.Network.CloseAsync(t.Conversation("alice"));
+        await Type(t, "/all", cats);
+        Assert.Equal("all alice another secret", Last(t));
+        t.Network.Config.KeepsHistory = false;
+        await Type(t, "/all", cats);
+        Assert.Equal("all alice", Last(t).TrimEnd());
         await Type(t, "/age", cats);
         Assert.False(await Type(t, "/waiting", cats));
         Assert.Equal("Nobody waits for an answer", Last(t));
@@ -271,6 +282,8 @@ public sealed partial class ScriptTests
 
         await Until(t, () => Commands.TypedAsync(t.App, cats, "/asked").IsCompleted && Last(t).StartsWith("asked 1 ", StringComparison.Ordinal), "the first");
         await Type(t, "/set translate.server https://two.test", cats);
+        await Type(t, "/asked", cats);
+        Assert.Equal("asked 1 0 true", Last(t));
         await Until(t, () => Commands.TypedAsync(t.App, cats, "/asked").IsCompleted && Last(t).EndsWith("0 false", StringComparison.Ordinal), "the end");
         Assert.Equal("asked 1 0 false", Last(t));
     });

@@ -24,7 +24,7 @@ They are on a page of their own in the settings, and `/set imgpaste.address` cha
 
 - **Upload address** (`imgpaste.address`): `https://pastebin.cloud/api.php?action=upload` unless you change it
 - **Name of the form's file field** (`imgpaste.field`): `file` unless you change it
-- **API key. Without one you upload as a guest** (`imgpaste.api_key`): kept with your passwords. Only the site that you gave it for gets it, over https or on this computer. When you change the upload address, `/img signin` takes the key for that site
+- **API key. Without one you upload as a guest** (`imgpaste.api_key`): kept with your passwords. Only the site that you gave it for gets it, over https or on this computer. After you typed it, you are asked whether it is for the site that is saved now, with its address. Without a yes it isn't sent. When you change the upload address, `/img signin` takes the key for that site
 
 ## License
 
