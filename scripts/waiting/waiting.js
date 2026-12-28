@@ -1,7 +1,11 @@
 // See who still waits for an answer from you, with /waiting
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Forgets what is older than 30 days on its own, and not only when something new comes
+// @change 1.0.1 Keeps no text from a chat or network whose history is off, and deletes what it had when you turn it off
+// @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Apple
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 //
 // It has private messages and mentions of you. In a private chat anything you say is an answer. In a
@@ -11,18 +15,13 @@
 
 const longest = 30 * 86_400_000;
 const most = 200;
-const ago = since => {
-  const minutes = Math.floor((Date.now() - since) / 60_000);
-  const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"} ago`;
-  return minutes < 1 ? "just now" : minutes < 60 ? count(minutes, "minute") : minutes < 1440 ? count(Math.floor(minutes / 60), "hour") : count(Math.floor(minutes / 1440), "day");
-};
+const { ago } = applecat.phrases;
 
-let waiting = store.get("waiting", []);
+let waiting = store.get("waiting", []).map(w => ({ ...w, network: applecat.network(w.network)?.key ?? w.network }));
 // What a bouncer or server sends again from before AppleCat was closed was seen then.
 const since = store.get("alive", Date.now());
 const upTo = new Map();
-const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
-const isIn = (one, where) => one.network === where.network.name && where.network.same(one.where, where.name);
+const isIn = (one, where) => one.network === where.network.key && where.network.same(one.where, where.name);
 
 const list = applecat.list("Waiting for an answer", {
   empty: "Nobody waits for an answer",
@@ -55,6 +54,15 @@ const show = () => {
 };
 const save = () => {
   waiting = waiting.filter(w => Date.now() - w.at < longest).slice(-most);
+
+  // History may have been turned off for that chat since.
+  for (const one of waiting.filter(w => w.text)) {
+    const where = applecat.network(one.network)?.find(one.where);
+    if (where && (!where.keepsHistory || where.isEncrypted)) {
+      one.text = "";
+    }
+  }
+
   store.set("waiting", waiting);
   if (list.isOpen) {
     show();
@@ -62,11 +70,17 @@ const save = () => {
 };
 const alive = () => store.set("alive", Date.now());
 alive();
-applecat.every(60, alive);
+save();
+applecat.every(60, () => {
+  alive();
+  if (waiting.length > 0) {
+    save();
+  }
+});
 applecat.on("unload", alive);
 
 const isNew = (where, time, isHistory) => {
-  const place = placeOf(where);
+  const place = where.key;
   const at = time.getTime();
   if (isHistory && at <= (upTo.get(place) ?? since)) {
     return false;
@@ -84,9 +98,9 @@ applecat.on("showing", ({ where, line }) => {
 
   const before = waiting.find(w => isIn(w, where) && where.network.same(w.nick, line.sender));
   waiting = waiting.filter(w => w !== before);
-  const keepsText = !where.isEncrypted && applecat.get("keep_history") === "on";
+  const keepsText = !where.isEncrypted && !line.isEncrypted && where.keepsHistory;
   waiting.push({
-    network: where.network.name, where: where.name, nick: line.sender, isPrivate, at: line.time.getTime(), id: line.id,
+    network: where.network.key, where: where.name, nick: line.sender, isPrivate, at: line.time.getTime(), id: line.id,
     count: (before?.count ?? 0) + 1, text: keepsText ? line.text.slice(0, 200) : "",
   });
   save();
@@ -111,7 +125,7 @@ applecat.on("message", ({ where, text, isOwn, isHistory, time, replyTo }) => {
 
 applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
   let isChanged = false;
-  for (const one of waiting.filter(w => w.network === network.name && network.same(w.nick, oldNick))) {
+  for (const one of waiting.filter(w => w.network === network.key && network.same(w.nick, oldNick))) {
     one.nick = newNick;
     one.where = one.isPrivate ? newNick : one.where;
     isChanged = true;
@@ -138,6 +152,7 @@ applecat.command("waiting", {
       return "Usage: /waiting, or /waiting clear";
     }
 
+    save();
     if (waiting.length === 0) {
       return "Nobody waits for an answer";
     }

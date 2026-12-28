@@ -1,8 +1,10 @@
 // Get a reminder with /remind 20 take the pizza out
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 A reminder that is due while no network is there waits until one is
 // @change 1.0.1 Comes on time when the computer was asleep in between
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 //
 // Reminders are kept when AppleCat is closed. One whose time has passed comes when it starts again.
@@ -11,11 +13,17 @@ const units = { m: 60_000, h: 3_600_000, d: 86_400_000 };
 let waiting = store.get("waiting", []);
 
 const tell = reminder => {
+  const network = applecat.network(reminder.network);
+  const where = network?.find(reminder.where) ?? network?.server ?? applecat.current ?? applecat.networks[0]?.server;
+  if (!where) {
+    // Nowhere to show it. It stays until there is.
+    applecat.after(30, () => tell(reminder));
+    return;
+  }
+
   waiting = waiting.filter(w => w !== reminder);
   store.set("waiting", waiting);
-  const network = applecat.network(reminder.network);
-  const where = network?.find(reminder.where) ?? network?.server ?? applecat.current;
-  where?.print(`Reminder: ${reminder.what}`, { speak: true, notify: true });
+  where.print(`Reminder: ${reminder.what}`, { speak: true, notify: true });
 };
 // A timer stands still while the computer sleeps, so the clock is looked at every minute.
 const start = reminder => {
@@ -41,7 +49,7 @@ applecat.command("remind", {
       return "Usage: /remind TIME WHAT, such as /remind 20 take the pizza out, or 2h or 1d for longer, up to 20 days";
     }
 
-    const reminder = { at: Date.now() + time, what, network: where.network.name, where: where.name };
+    const reminder = { at: Date.now() + time, what, network: where.network.key, where: where.name };
     waiting.push(reminder);
     store.set("waiting", waiting);
     start(reminder);

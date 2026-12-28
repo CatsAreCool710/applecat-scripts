@@ -104,6 +104,7 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("calc", "/calc 123456789 * 1234567", "= 152415677625363$")]
     [InlineData("calc", "/calc 99999999999 * 99999999999", "^That is too large", false)]
     [InlineData("calc", "/calc 9007199254740993 - 1", "^That is too large", false)]
+    [InlineData("calc", "/calc 9007199254740991 + 2 - 9007199254740991", "^That is too large", false)]
     [InlineData("calc", "/calc 1 / 0", "^Usage", false)]
     [InlineData("calc", "/calc 2 3", "^Usage", false)]
     [InlineData("calc", "/calc (2", "^Usage", false)]
@@ -313,7 +314,7 @@ public sealed partial class ScriptTests : IDisposable
         File.WriteAllText(picture, "cat");
         Install(t, "imgpaste", pretend);
         Assert.Equal("https://p.test/1.png", await Ask($"/imgme {picture}", """{"upload":{"file":"https://p.test/1.png"}}"""));
-        Assert.Contains("wants an API key", await Ask($"/imgme {picture}", "<html>", 401), StringComparison.Ordinal);
+        Assert.Contains("needs an API key. /img signin", await Ask($"/imgme {picture}", "<html>", 401), StringComparison.Ordinal);
         Assert.Contains("Too big", await Ask($"/imgme {picture}", """{"error":"Too big"}""", 413), StringComparison.Ordinal);
 
         Install(t, "translate", pretend);

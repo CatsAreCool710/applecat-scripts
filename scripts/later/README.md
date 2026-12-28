@@ -8,7 +8,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 ## Commands
 
-- `/later [NICK MESSAGE]`: Leaves a message that someone gets when they next talk or join where you are. Alone, it lists those waiting.
+- `/later [NICK MESSAGE, or NICK -delete]`: Leaves a message that someone gets when they next talk where you are, write to you or join. Alone, it lists those waiting.
 
 ## Examples
 

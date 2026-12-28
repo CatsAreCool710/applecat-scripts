@@ -1,71 +1,41 @@
 // Convert between units with /convert 5 miles km
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 Converts volumes and speeds too, such as /convert 3 cups ml and /convert 60 mph
+// @change 1.1.0 Takes two units that you typed before one that they could be together, as in 1 m m
 // @author Apple
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 //
-// It knows distances, weights and temperatures. Without a second unit it chooses the usual other one.
+// It knows distances, weights, temperatures, volumes and speeds. Without a second unit it chooses the
+// usual other one.
 
-// How many meters or grams each one is, its other names, and what it becomes when nothing is said.
-const units = [
-  ["millimeters", 0.001, "mm millimeter millimetre millimetres", "inches"],
-  ["centimeters", 0.01, "cm centimeter centimetre centimetres", "inches"],
-  ["meters", 1, "m meter metre metres", "feet"],
-  ["kilometers", 1000, "km kms kilometer kilometre kilometres", "miles"],
-  ["inches", 0.0254, "in inch \"", "centimeters"],
-  ["feet", 0.3048, "ft foot '", "meters"],
-  ["yards", 0.9144, "yd yds yard", "meters"],
-  ["miles", 1609.344, "mi mile", "kilometers"],
-  ["nautical miles", 1852, "nmi nauticalmile nauticalmiles", "kilometers"],
-  ["milligrams", 0.001, "mg milligram", "grams", true],
-  ["grams", 1, "g gram gramme grammes", "ounces", true],
-  ["kilograms", 1000, "kg kgs kilo kilos kilogram", "pounds", true],
-  ["tonnes", 1_000_000, "t tonne", "pounds", true],
-  ["ounces", 28.349523125, "oz ounce", "grams", true],
-  ["pounds", 453.59237, "lb lbs pound", "kilograms", true],
-  ["stone", 6350.29318, "st stones", "kilograms", true],
-].map(([name, size, others, usual, isWeight]) => ({ name, size, others: [name.replace(" ", ""), ...others.split(" ")], usual, kind: isWeight ? "weight" : "distance" }));
-units.push(
-  { name: "degrees Celsius", others: ["c", "celsius", "centigrade"], usual: "degrees Fahrenheit", kind: "temperature", to: v => v + 273.15, from: v => v - 273.15, zero: -273.15 },
-  { name: "degrees Fahrenheit", others: ["f", "fahrenheit"], usual: "degrees Celsius", kind: "temperature", to: v => (v + 459.67) / 1.8, from: v => v * 1.8 - 459.67, zero: -459.67 },
-  { name: "kelvin", others: ["k", "kelvin", "kelvins"], usual: "degrees Celsius", kind: "temperature", to: v => v, from: v => v, zero: 0 },
-);
-const find = text => {
-  const name = text.toLowerCase().replace(/^°|^degrees?\s*/, "").replace(/\s+/g, "").replace(/\.$/, "");
-  return units.find(u => u.others.includes(name));
+const usage = "Usage: /convert 5 miles km, or /convert 72 f. It knows distances, weights, temperatures, volumes and speeds";
+
+// "miles to km", "miles in km" and "miles km". An "in" can be inches too.
+const understand = text => {
+  const words = text.trim().split(/\s+/);
+  const pairs = [];
+  for (let at = words.length - 1; at > 0; at--) {
+    const right = words.slice(at);
+    const from = applecat.unit(words.slice(0, at).join(" "));
+    const to = applecat.unit((right.length > 1 && /^(?:to|in|into|as|=)$/i.test(right[0]) ? right.slice(1) : right).join(" "));
+    if (from && to) {
+      pairs.push([from, to]);
+    }
+  }
+
+  // Two units that were typed come before one that is only written apart, as "m m" is no millimeter.
+  const alone = applecat.unit(words.join(" "));
+  return pairs.find(([from, to]) => from.kind === to.kind) ?? (alone ? [alone, applecat.unit(alone.usual)] : pairs[0] ?? []);
 };
 
-// Two decimals are enough, but something small keeps its first three digits.
-const shown = value => {
-  const number = value !== 0 && Math.abs(value) < 1 ? Number(value.toPrecision(3)) : Math.round(value * 100) / 100;
-  return Math.abs(number) >= 1e15 || (number !== 0 && Math.abs(number) < 1e-6) ? null : String(number);
-};
-const one = { feet: "foot", inches: "inch", kelvin: "kelvin", stone: "stone", "degrees Celsius": "degree Celsius", "degrees Fahrenheit": "degree Fahrenheit" };
-const named = (number, unit) => `${number} ${number === "1" ? one[unit.name] ?? unit.name.replace(/s$/, "") : unit.name}`;
-
-const usage = "Usage: /convert 5 miles km, or /convert 72 f. It knows distances, weights and temperatures";
 applecat.command("convert", {
   usage: "[-s] NUMBER UNIT [UNIT]",
-  about: "Converts distances, weights and temperatures, and shows you the answer. With -s it says it here",
+  about: "Converts distances, weights, temperatures, volumes and speeds, and shows you the answer. With -s it says it here",
   run(text, where) {
     const [, says, number, rest] = /^(-s\s+)?([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+))\s*(\D.*)$/i.exec(text) ?? [];
-    if (!number) {
-      return usage;
-    }
-
-    // "miles to km", "miles in km" and "miles km". An "in" can be inches too.
-    const words = rest.trim().split(/\s+/);
-    let from, to;
-    for (let at = words.length; at > 0 && !from; at--) {
-      const left = find(words.slice(0, at).join(" "));
-      const right = words.slice(at);
-      const other = right.length > 1 && /^(?:to|in|into|as|=)$/i.test(right[0]) ? right.slice(1) : right;
-      const unit = other.length > 0 ? find(other.join(" ")) : left && units.find(u => u.name === left.usual);
-      if (left && unit) {
-        [from, to] = [left, unit];
-      }
-    }
-
+    const [from, to] = number ? understand(rest) : [];
     if (!from) {
       return usage;
     }
@@ -75,20 +45,16 @@ applecat.command("convert", {
     }
 
     const value = Number(number.replace(",", "."));
-    if (from.kind === "temperature" ? value < from.zero : value < 0) {
+    const answer = applecat.convert(value, from.name, to.name);
+    if (answer === null || (value < 0 && from.kind !== "temperature")) {
       return from.kind === "temperature" ? "Nothing is that cold" : `A ${from.kind} can't be less than 0`;
     }
 
-    const answer = shown(from.to ? to.from(from.to(value)) : value * from.size / to.size);
-    if (answer === null) {
+    if (Math.abs(answer) >= 1e15 || (answer !== 0 && Math.abs(answer) < 1e-6)) {
       return "That is too large or too small";
     }
 
-    const line = `${named(String(value), from)} is ${named(answer, to)}`;
-    if (says) {
-      where.tell(line);
-    } else {
-      where.print(line);
-    }
+    const line = `${from.say(value)} is ${to.say(answer)}`;
+    says ? where.tell(line) : where.print(line);
   },
 });

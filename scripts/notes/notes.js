@@ -1,39 +1,51 @@
 // Keep notes on people, and see them in /whois
-// @version 1.0.2
+// @version 1.0.3
+// @change 1.0.3 A note on someone with an account isn't shown as if it were on a stranger who has the nick now, and isn't overwritten by a note on them
+// @change 1.0.3 Keeps networks apart by themselves and not by their names
 // @change 1.0.2 Lists two notes for one nick, when they are on different accounts
 // @change 1.0.1 Its name for keys has an underscore: edit_note
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 //
 // Notes are kept on this computer only. When someone is logged in, the note goes with their account
 // too, so you find it under another nick, and not under theirs when it is somebody else.
 
-let notes = store.get("notes", []);
+let notes = store.get("notes", []).map(n => {
+  const network = applecat.network(n.network);
+  return network ? { ...n, network: network.key, title: network.name } : n;
+});
 const save = () => store.set("notes", notes);
 const isOf = (note, network, nick, account) => {
-  if (note.network !== network.name) {
+  if (note.network !== network.key) {
     return false;
   }
 
-  // An account says for certain who someone is. Without one on either side, the nick has to do.
-  return note.account && account ? note.account.toLowerCase() === account.toLowerCase() : network.same(note.nick, nick);
+  // An account says for certain who someone is. A note without one goes by the nick.
+  return note.account ? Boolean(account) && note.account.toLowerCase() === account.toLowerCase() : network.same(note.nick, nick);
 };
 const accountOf = (network, nick) => network.conversations.map(c => c.person(nick)?.account).find(a => a) ?? null;
 const find = (network, nick, account = accountOf(network, nick)) => notes.find(n => isOf(n, network, nick, account));
 
+// One on whoever had this nick with an account, when we can't see that it is them.
+const findUnsure = (network, nick, account = accountOf(network, nick)) => account ? undefined : notes.find(n => n.network === network.key && n.account && network.same(n.nick, nick));
+const isHere = (network, nick) => network.conversations.some(c => c.person(nick));
+// Someone who is here without that account may be somebody else, and gets a note of their own.
+const findToChange = (network, nick) => find(network, nick) ?? (isHere(network, nick) ? undefined : findUnsure(network, nick));
+
 const keep = (network, nick, text) => {
-  const old = find(network, nick);
+  const old = findToChange(network, nick);
   notes = notes.filter(n => n !== old);
   if (text) {
-    notes.push({ network: network.name, nick, account: accountOf(network, nick) ?? old?.account ?? null, text, at: Date.now() });
+    notes.push({ network: network.key, title: network.name, nick, account: accountOf(network, nick) ?? old?.account ?? null, text, at: Date.now() });
   }
 
   save();
   show();
 };
 
-const rowOf = n => ({ key: `${n.network}/${n.nick}/${n.account ?? ""}`, text: `${n.nick}: ${n.text}, ${n.network}, ${new Date(n.at).toLocaleDateString()}`, note: n });
+const rowOf = n => ({ key: `${n.network}/${n.nick}/${n.account ?? ""}`, text: `${n.nick}: ${n.text}, ${applecat.network(n.network)?.name ?? n.title ?? n.network}, ${new Date(n.at).toLocaleDateString()}`, note: n });
 const list = applecat.list("Notes on people", {
   empty: "There are no notes. /note NICK TEXT makes one",
   filter: true,
@@ -63,8 +75,9 @@ const told = new Set();
 // After other scripts, so that one that leaves out lines of a WHOIS doesn't leave out this.
 applecat.on("whois", e => {
   const note = find(e.network, e.user.nick, e.user.account);
-  if (note) {
-    e.other = [...e.other, `Your note: ${note.text}`];
+  const other = note ? undefined : findUnsure(e.network, e.user.nick, e.user.account);
+  if (note || other) {
+    e.other = [...e.other, note ? `Your note: ${note.text}` : `Your note on ${other.nick} when logged in as ${other.account}: ${other.text}`];
   }
 }, -100);
 
@@ -73,7 +86,7 @@ applecat.on("line", ({ line, where }) => {
     return;
   }
 
-  const key = `${where.network.name}/${line.sender}`.toLowerCase();
+  const key = where.key;
   const note = !told.has(key) && find(where.network, line.sender);
   told.add(key);
   if (note) {
@@ -91,20 +104,24 @@ applecat.command("note", {
       return "Usage: /note NICK TEXT";
     }
 
-    const old = find(where.network, nick);
+    const sure = find(where.network, nick);
+    const old = sure ?? findUnsure(where.network, nick);
+    const as = old && !sure ? ` when logged in as ${old.account}` : "";
     if (!note) {
       if (!old) {
         return `There is no note on ${nick}`;
       }
 
-      where.print(`${old.nick}: ${old.text}`);
+      where.print(`${old.nick}${as}: ${old.text}`);
     } else if (note.toLowerCase() === "-delete") {
       if (!old) {
         return `There is no note on ${nick}`;
       }
 
-      keep(where.network, nick, "");
-      where.print(`Deleted the note on ${nick}`);
+      notes = notes.filter(n => n !== old);
+      save();
+      show();
+      where.print(`Deleted the note on ${nick}${as}`);
     } else {
       keep(where.network, nick, note);
       where.print(`Kept a note on ${nick}`);
@@ -117,7 +134,7 @@ applecat.action("edit_note", {
   menu: "nick",
   isFor: ({ nick, conversation }) => Boolean(nick && conversation),
   async run({ nick, conversation }) {
-    const old = find(conversation.network, nick);
+    const old = findToChange(conversation.network, nick);
     const answer = await applecat.ask(`Note on ${nick}`, { text: { about: "Note (blank for none)", default: old?.text ?? "", lines: true } });
     if (answer) {
       keep(conversation.network, nick, answer.text.replace(/\s*\n\s*/g, " ").trim());

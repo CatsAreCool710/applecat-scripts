@@ -1,8 +1,10 @@
 // Upload a picture and share its link, with /img and /imgme
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 /img signin asks for the site's key, and /img signout deletes it
 // @change 1.0.1 Works in direct chats
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 //
 // It works with sites that run Paste (phpaste.sourceforge.io). Anyone with the link can see the
@@ -11,7 +13,7 @@
 const why = mistake => mistake?.message ?? String(mistake);
 const address = applecat.setting("address", { about: "Upload address", default: "https://pastebin.cloud/api.php?action=upload" });
 const field = applecat.setting("field", { about: "Name of the form's file field", default: "file" });
-const key = applecat.setting("api_key", { about: "API key. Without one you upload as a guest", secret: true });
+const key = applecat.key("Paste", { optional: true, command: "img", about: "Without one you upload as a guest. Your account on the site has it." });
 
 const upload = async (path, where, isShared) => {
   path = path.replace(/^"(.*)"$/, "$1") || await applecat.pickFile({ title: "Choose a picture", types: ["png", "jpg", "jpeg", "gif", "webp", "avif"] });
@@ -36,7 +38,7 @@ const upload = async (path, where, isShared) => {
 
     const link = said.upload?.file;
     if (!answer.ok || !link) {
-      return answer.status === 401 ? "The site wants an API key. It goes in this script's page in the settings"
+      return answer.status === 401 ? (key.value ? key.refused : key.missing)
         : `The upload failed: ${said.error ?? `the site answered ${answer.status}`}`;
     }
 
@@ -47,7 +49,7 @@ const upload = async (path, where, isShared) => {
 };
 
 applecat.command("img", {
-  usage: "[FILE]",
+  usage: "[FILE, signin or signout]",
   about: "Uploads a picture and says its link here",
   run: (path, where) => ["channel", "chat", "direct"].includes(where.kind) ? upload(path, where, true) : "Use /img in a channel or private chat, or /imgme here",
 });

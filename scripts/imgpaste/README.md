@@ -10,7 +10,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 ## Commands
 
-- `/img [FILE]`: Uploads a picture and says its link here.
+- `/img [FILE, signin or signout]`: Uploads a picture and says its link here. signin asks for the site's key, and signout deletes it.
 - `/imgme [FILE]`: Uploads a picture and shows only you its link.
 
 ## Examples

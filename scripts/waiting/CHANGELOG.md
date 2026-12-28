@@ -1,5 +1,11 @@
 # What is new in waiting
 
+## 1.0.1
+
+- Forgets what is older than 30 days on its own, and not only when something new comes.
+- Keeps no text from a chat or network whose history is off, and deletes what it had when you turn it off.
+- Keeps networks apart by themselves and not by their names.
+
 ## 1.0.0
 
 - The first version.

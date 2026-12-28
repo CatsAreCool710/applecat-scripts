@@ -1,13 +1,15 @@
 // A fruit machine with pretend coins, with /slots
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Says numbers as the rest of AppleCat does
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Games
 //
 // Three of a kind win: sevens 100, stars 50, bells 30, lemons 20, cherries 15. Two cherries win 5.
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
-const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
+const { count } = applecat.phrases;
 const reels = ["cherry", "cherry", "lemon", "lemon", "bell", "bell", "star", "seven"];
 const three = { seven: 100, star: 50, bell: 30, lemon: 20, cherry: 15 };
 

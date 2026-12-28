@@ -1,5 +1,7 @@
 // Ask before a command without its slash goes to everyone. It works by itself
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Asks about a password in msg NickServ identify too, when it only asks about passwords
+// @change 1.0.1 Asks when the password or the nick before it is an everyday word
 // @author Apple, Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
@@ -20,6 +22,19 @@ const plain = new Set(`a about again all already always an and any anyone are as
 const nick = String.raw`[\p{L}\[\]\\\x60_^{|}][\p{L}\p{N}\[\]\\\x60_^{|}\-]*`;
 const channel = String.raw`[#&][^\s,]+(?:,[#&][^\s,]+)*`;
 const shape = text => new RegExp(`^(?:${text})$`, "iu");
+
+// Whatever comes after these can be a password, even one that is an everyday word.
+const services = String.raw`(?:nickserv|ns|authserv|as|userserv|q|x)(?:@\S+)?`;
+const verbs = "(?:identify|id|auth|login|register|ghost|release|recover|regain|group|drop)";
+const surely = [
+  shape(String.raw`(?:msg|m|notice|query|quote|raw)\s+${services}\s+(?:${verbs}|set\s+pass(?:word|wd)?)\s+\S[^]*`),
+  shape(String.raw`(?:nickserv|ns|authserv)\s+${verbs}\s+\S+`),
+];
+
+// "identify the problem" is a sentence, and "identify me Example1" is not.
+const isLikePassword = word => /\d|\p{Lu}|[^\p{L}\p{N}'][^]/u.test(word);
+const hasPassword = text => surely.some(p => p.test(text)) || fits(passwords, text)
+  || isLikePassword(/^(?:identify|login|oper)\s+\S+\s+(\S+)$/i.exec(text)?.[1] ?? "");
 
 // Each is the shape of the whole line. Neither (?<who>) nor (?<word>) can be one of the plain words.
 const passwords = [
@@ -80,7 +95,7 @@ applecat.on("typed", e => {
     return true;
   }
 
-  const isPassword = fits(passwords, said);
+  const isPassword = hasPassword(said.replace(/^[\\.]/, ""));
   if (!isPassword && (onlyPasswords.value || !fits(commands, said))) {
     return true;
   }

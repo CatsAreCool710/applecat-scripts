@@ -10,7 +10,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 ## Commands
 
-- `/tr TEXT`: Translates a text into your language and shows it to you.
+- `/tr TEXT, signin or signout`: Translates a text into your language and shows it to you. signin asks for the key of a server that wants one, and signout deletes it.
 
 ## Examples
 

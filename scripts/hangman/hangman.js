@@ -1,12 +1,14 @@
 // Hangman for a whole channel, with /hangman
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Takes guesses only from what everyone in the channel could read
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Games
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 // Games and lists are kept for each channel of each network.
-const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
+const placeOf = where => where.key;
 const words = ("keyboard network butterfly channel message bouncer rainbow penguin guitar volcano library pyramid whistle lantern "
   + "octopus blanket compass dolphin giraffe harbor jasmine kettle lighthouse marble noodle orchard pancake quartz river saddle "
   + "teapot umbrella violin walnut zebra biscuit cactus dragon feather meadow").split(" ");
@@ -74,8 +76,8 @@ const guess = (where, nick, said) => {
   }
 };
 
-applecat.on("message", ({ where, sender, text, isOwn, isHistory }) => {
-  if (!isOwn && !isHistory && where?.kind === "channel" && games.has(placeOf(where))) {
+applecat.on("message", ({ where, sender, text, isOwn, isHistory, isPublic }) => {
+  if (!isOwn && !isHistory && isPublic && games.has(placeOf(where))) {
     // After what they said is in the list.
     applecat.after(0, () => guess(where, sender.name, applecat.plain(text).trim().toLowerCase()));
   }

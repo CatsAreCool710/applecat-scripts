@@ -7,8 +7,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 ## Useful
 
 - **[calc](scripts/calc/README.md)**: Work out sums with /calc 2 + 3 * 4.
-- **[convert](scripts/convert/README.md)**: Convert distances, weights and temperatures with /convert 5 miles km.
-- **[choose](scripts/choose/README.md)**: Let AppleCat choose for you with /choose pizza, curry or noodles.
+- **[convert](scripts/convert/README.md)**: Convert distances, weights, temperatures, volumes and speeds with /convert 5 miles km.
 - **[define](scripts/define/README.md)**: Look up what an English word means with /define.
 - **[weather](scripts/weather/README.md)**: The weather somewhere, in one line, with /weather.
 - **[remind](scripts/remind/README.md)**: Get a reminder with /remind 20 take the pizza out.
@@ -25,24 +24,25 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[follow](scripts/follow/README.md)**: Hear only the people you choose in a busy channel, with /follow.
 - **[imgpaste](scripts/imgpaste/README.md)**: Upload a picture and share its link, with /img and /imgme.
 - **[slashguard](scripts/slashguard/README.md)**: Ask before a command without its slash goes to everyone.
-- **[whoisfilter](scripts/whoisfilter/README.md)**: Leave out the parts of a WHOIS that you don't want to hear.
 - **[textart](scripts/textart/README.md)**: Say text art instead of reading out lines of signs.
+- **[quote](scripts/quote/README.md)**: Keep the best lines of a channel, and bring them back with /quotes.
 
 ## For channels
 
+- **[whoisfilter](scripts/whoisfilter/README.md)**: Leave out the parts of a WHOIS that you don't want to hear.
 - **[greet](scripts/greet/README.md)**: Welcome everyone who joins a channel of yours, with /greet.
 - **[karma](scripts/karma/README.md)**: Count nick++ and nick-- in your channels, and tell with /karma.
 - **[poll](scripts/poll/README.md)**: Hold a vote in a channel with /poll. People vote with !vote.
-- **[quote](scripts/quote/README.md)**: Keep the best lines of a channel, and bring them back with /quotes.
-- **[hangman](scripts/hangman/README.md)**: Hangman for a whole channel, with /hangman.
-- **[roulette](scripts/roulette/README.md)**: Six chambers and one bullet, with /roulette. Nobody is kicked.
+- **[banhammer](scripts/banhammer/README.md)**: Show someone the ban hammer with /banhammer. Nobody is banned.
 
 ## Games
 
+- **[choose](scripts/choose/README.md)**: Let AppleCat choose for you with /choose pizza, curry or noodles.
+- **[hangman](scripts/hangman/README.md)**: Hangman for a whole channel, with /hangman.
+- **[roulette](scripts/roulette/README.md)**: Six chambers and one bullet, with /roulette. Nobody is kicked.
 - **[8ball](scripts/8ball/README.md)**: Ask the magic 8-ball a question with /8ball.
 - **[coin](scripts/coin/README.md)**: Flip a coin with /coin.
 - **[dice](scripts/dice/README.md)**: Roll dice with /roll 2d6.
-- **[fortune](scripts/fortune/README.md)**: Open a fortune cookie with /fortune.
 - **[rps](scripts/rps/README.md)**: Play rock, paper, scissors against AppleCat with /rps.
 - **[slots](scripts/slots/README.md)**: A fruit machine with pretend coins, with /slots.
 - **[trivia](scripts/trivia/README.md)**: Hold a quiz in a channel with /trivia. The first right answer gets the point.
@@ -60,7 +60,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 
 ## For fun
 
-- **[banhammer](scripts/banhammer/README.md)**: Show someone the ban hammer with /banhammer. Nobody is banned.
+- **[fortune](scripts/fortune/README.md)**: Open a fortune cookie with /fortune.
 - **[brag](scripts/brag/README.md)**: Tell how many channels you are in and what you are there with /brag.
 - **[hug](scripts/hug/README.md)**: Hug someone with /hug.
 - **[lart](scripts/lart/README.md)**: Readjust someone's attitude with /lart.

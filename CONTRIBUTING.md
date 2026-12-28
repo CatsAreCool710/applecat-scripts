@@ -13,7 +13,7 @@ A pull request adds, changes or removes **one** script. A script runs on other p
    - `scripts/myscript/myscript.js`: the script. Pictures, sounds and other files it needs go in a folder beside it, `scripts/myscript/myscript`.
    - `scripts/myscript/README.md`: what it does, each command and setting, some examples, and what it sends to others or to websites.
    - `scripts/myscript/CHANGELOG.md`: what is new in each version, the newest first.
-3. Try it in AppleCat: `/script folder` opens the folder for scripts. Put yours there, and type `/script load myscript`.
+3. Try it in AppleCat: `/script folder` tells you where scripts go. Put yours there, and type `/script load myscript`.
 4. Add a line to the list in the `README.md` of this repository, under the heading that fits, with a link to yours.
 5. Run the checks, if you can. The pull request runs them too.
 6. Open the pull request against `dev`. The form asks for what is needed.
@@ -33,7 +33,7 @@ A pull request adds, changes or removes **one** script. A script runs on other p
 - `@author` is your name or nick. Whoever changes someone else's script keeps the name that is there and adds theirs, with a comma between.
 - `@license` is a free license by its [SPDX name](https://spdx.org/licenses/): GPL-3.0-or-later, or one that goes with it, such as MIT, BSD-3-Clause, Apache-2.0 or MPL-2.0.
 - `@group` is one of `Useful`, `For channels`, `Games`, `Words and faces` and `For fun`.
-- `@website` is optional. `@systems windows` is for one that only works on some systems, and `@needs 0.1.0` for the oldest AppleCat it works with.
+- `@website` is optional. `@systems windows` is for one that only works on some systems, and `@needs 0.1.0, API 2` for the oldest AppleCat it works with. AppleCat's guide says what came with which number, and most of the points below need 2.
 - `// @change 1.1.0 What is new` says what is new in a version, the newest first. People see it before they update, and it is in your `CHANGELOG.md` too.
 
 How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md).
@@ -42,7 +42,12 @@ How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool7
 
 - It says nothing to others unless the user asks. What looks something up shows it to the user, and says it here with `-s`.
 - When a command couldn't be done, it returns a text that says why.
-- What it can be told is in settings, and passwords and keys are settings with `secret: true`.
+- What it can be told is in settings, and passwords are settings with `secret: true`.
+- A key for a site comes from `applecat.key`, so that `/yourcommand signin` asks for it as every other script does. There is no general `/signin`. The README says what the key is for, and where to get one. [Keys for sites](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md#keys-for-sites) has the rules.
+- Its variables are in a space of their own, such as `$myscript.score`, and never plain `$score`. [Names of variables](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md#names-of-variables) tells more.
+- Counts, lists, sizes, times and units come from `applecat.phrases`, `applecat.convert` and `applecat.unit`, so that all scripts say them in the same way. A script can't use another script.
+- What it keeps about a channel or a person has `where.key`, or `network.key` and `network.fold(nick)`, in its name. Names of networks change, and nicks have more than one spelling.
+- A game, vote or count for a channel only takes messages with `isPublic`, and nothing else is ever repeated there. A private reply can be shown inside a channel too.
 - It leaves the user's own messages (`isOwn`), old ones (`isHistory`) and those of other bots alone. Two scripts that answer each other never stop.
 - What it shows can be read by itself, without colors, pictures or its place on the screen.
 

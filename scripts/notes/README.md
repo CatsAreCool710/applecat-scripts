@@ -2,7 +2,7 @@
 
 Keep notes on people, and see them in `/whois`.
 
-Notes are kept on this computer only. When someone is logged in, the note goes with their account too, so you find it under another nick, and not under theirs when it is somebody else.
+Notes are kept on this computer only. When someone is logged in, the note goes with their account too, so you find it under another nick. When someone with that nick isn't logged in, it says whose note it is, and they can have one of their own.
 
 ## Installing
 

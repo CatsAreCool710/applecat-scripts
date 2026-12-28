@@ -1,5 +1,10 @@
 # What is new in karma
 
+## 1.0.1
+
+- Counts only what everyone in the channel could read.
+- Keeps networks apart by themselves and not by their names, and counts [ann] and {ann} as one where the server does.
+
 ## 1.0.0
 
 - The first version.

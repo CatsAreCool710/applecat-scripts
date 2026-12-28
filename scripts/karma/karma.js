@@ -1,14 +1,17 @@
 // Count nick++ and nick-- in your channels, and tell with /karma
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Counts only what everyone in the channel could read
+// @change 1.0.1 Keeps networks apart by themselves and not by their names, and counts [ann] and {ann} as one where the server does
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group For channels
 //
 // A line that is only NICK++ or NICK-- counts, for someone who is in the channel. Nobody can give
 // themselves karma.
 
-const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
-const karma = store.get("karma", {});
+const { count } = applecat.phrases;
+let karma = store.get("karma", {});
 let isChanged = false;
 const save = () => {
   if (isChanged) {
@@ -16,11 +19,16 @@ const save = () => {
     isChanged = false;
   }
 };
-const keyOf = (network, nick) => `${network.name}/${nick}`.toLowerCase();
 
-applecat.on("message", ({ network, where, sender, text, isOwn, isHistory }) => {
+// By the network itself, whatever it is called, and with nicks as its server compares them.
+const upgrade = () => { karma = applecat.rekey(karma, (one, other) => one + other); };
+upgrade();
+applecat.on("ready", upgrade);
+const keyOf = (network, nick) => `${network.key}/${network.fold(nick)}`;
+
+applecat.on("message", ({ network, where, sender, text, isOwn, isHistory, isPublic }) => {
   const [, nick, sign] = /^([^\s+-][^\s+]*?)(\+\+|--)$/.exec(applecat.plain(text).trim()) ?? [];
-  if (isHistory || where?.kind !== "channel" || !nick || !where.person(nick) || network.same(nick, isOwn ? network.nick : sender.name)) {
+  if (isHistory || !isPublic || !nick || !where.person(nick) || network.same(nick, isOwn ? network.nick : sender.name)) {
     return;
   }
 

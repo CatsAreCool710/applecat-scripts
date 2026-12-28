@@ -1,8 +1,11 @@
 // Translate what you can't read, through a LibreTranslate server that you choose
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 Sends nothing that still waited once you turn translating off or choose another server
+// @change 1.0.2 /tr signin asks for the server's key, if it wants one, and /tr signout deletes it
 // @change 1.0.1 Translates the first message of a new private chat too, and goes on after a failure
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 //
 // Messages in letters that your language doesn't use are sent to the server, and their translation is
@@ -11,7 +14,7 @@
 
 const why = mistake => mistake?.message ?? String(mistake);
 const server = applecat.setting("server", { about: "LibreTranslate server, such as https://translate.example.org" });
-const key = applecat.setting("api_key", { about: "API key, if the server wants one", secret: true });
+const key = applecat.key("LibreTranslate", { optional: true, command: "tr", about: "Only some servers want one. Whoever runs yours can give it to you." });
 const language = applecat.setting("language", { about: "Your language, as a code such as en or de", default: "en" });
 const isOn = applecat.setting("automatic", { about: "Translate messages as they come", default: true });
 const sameLetters = applecat.setting("same_letters", { about: "Also languages written with the letters of yours, which asks the server much more often", default: false });
@@ -54,6 +57,10 @@ const translate = async text => {
     body: JSON.stringify({ q: text, source: "auto", target: language.value, format: "text", ...(key.value && { api_key: key.value }) }),
   });
   if (!answer.ok) {
+    if (answer.status === 401 || answer.status === 403) {
+      throw new Error(key.value ? key.refused : key.missing);
+    }
+
     let said = "";
     try {
       said = (await answer.json()).error;
@@ -94,7 +101,10 @@ const show = async (where, nick, text) => {
 };
 
 const next = async () => {
-  const one = waiting.shift();
+  // What waited is for the server that was chosen then, and for nobody once translating is off.
+  const wanted = waiting.splice(0).filter(w => isOn.value && w.server === server.value);
+  const one = wanted.shift();
+  waiting.push(...wanted);
   if (!one) {
     isBusy = false;
     return;
@@ -102,7 +112,7 @@ const next = async () => {
 
   isBusy = true;
   try {
-    await show(...one);
+    await show(one.where, one.nick, one.text);
   } finally {
     applecat.after(pause, next);
   }
@@ -110,17 +120,17 @@ const next = async () => {
 
 applecat.on("line", ({ where, line }) => {
   const text = applecat.plain(line.text).trim();
-  if (!server.value || !isOn.value || !["message", "action"].includes(line.kind) || line.isOwn || line.isHistory || where.isEncrypted || text.length > longest || /^https?:/i.test(text) || !isForeign(text)) {
+  if (!server.value || !isOn.value || !["message", "action"].includes(line.kind) || line.isOwn || line.isHistory || line.isEncrypted || where.isEncrypted || text.length > longest || /^https?:/i.test(text) || !isForeign(text)) {
     return;
   }
 
-  const once = `${where.network.name}/${where.name}/${text}`;
+  const once = `${where.key}/${text}`;
   if (!recent.includes(once)) {
     recent.push(once);
     recent.splice(0, recent.length - 24);
 
     // When too many come at once, the oldest are the ones that nobody waits for any more.
-    waiting.push([where, line.sender, text]);
+    waiting.push({ where, nick: line.sender, text, server: server.value });
     waiting.splice(0, waiting.length - most);
     if (!isBusy) {
       isBusy = true;
@@ -130,7 +140,7 @@ applecat.on("line", ({ where, line }) => {
 });
 
 applecat.command("tr", {
-  usage: "TEXT",
+  usage: "TEXT, signin or signout",
   about: "Translates a text into your language and shows it to you",
   async run(text, where) {
     if (!text) {

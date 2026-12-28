@@ -1,7 +1,9 @@
 // Hear only the people you choose in a busy channel, with /follow
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Apple
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 //
 // Messages of the others are shown, but not spoken. Mentions of you still are. It ends when you type
@@ -9,8 +11,8 @@
 
 // The nicks for each channel of each network.
 const followed = new Map();
-const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
-const listed = nicks => nicks.length < 2 ? nicks.join("") : `${nicks.slice(0, -1).join(", ")} and ${nicks.at(-1)}`;
+const placeOf = where => where.key;
+const listed = applecat.phrases.join;
 
 applecat.on("showing", e => {
   const nicks = e.where.kind === "channel" && !e.line.isMention && followed.get(placeOf(e.where));
@@ -20,7 +22,7 @@ applecat.on("showing", e => {
 });
 
 applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
-  const start = `${network.name}/`.toLowerCase();
+  const start = `${network.key}/`;
   for (const [place, nicks] of followed) {
     if (place.startsWith(start)) {
       followed.set(place, nicks.map(n => network.same(n, oldNick) ? newNick : n));

@@ -1,10 +1,12 @@
 // Tell how many channels you are in and what you are there with /brag
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Counts nobody twice whose nick is written in two ways
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group For fun
 
-const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
+const { count } = applecat.phrases;
 
 applecat.command("brag", {
   about: "Says how many channels you are in, and what you are there",
@@ -21,7 +23,7 @@ applecat.command("brag", {
       have[/[~&@!]/.test(status) ? "ops" : status.includes("%") ? "halfops" : "voices"]++;
       for (const { nick } of channel.people) {
         if (!channel.network.same(nick, channel.network.nick)) {
-          under.add(`${channel.network.name}/${nick.toLowerCase()}`);
+          under.add(`${channel.network.key}/${channel.network.fold(nick)}`);
         }
       }
     }

@@ -1,8 +1,10 @@
 // Look someone up when they write to you for the first time
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 Keeps networks apart by themselves and not by their names
 // @change 1.0.1 Knows whom you talked to before in that chat, and looks up nicks that begin with a letter of any language
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 //
 // Someone counts as new when you have no messages with them on this computer. They can't tell that you
@@ -23,7 +25,7 @@ applecat.on("line", async ({ line, where }) => {
     return;
   }
 
-  const key = `${where.network.name}/${nick}`.toLowerCase();
+  const key = where.key;
   const now = Date.now();
   if (now - (asked.get(key) ?? 0) < every.value * 3_600_000) {
     return;

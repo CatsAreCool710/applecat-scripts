@@ -35,6 +35,9 @@ public sealed partial class ScriptTests
     [InlineData("/convert 5 miles kg", "^miles can't become kilograms$", false)]
     [InlineData("/convert -5 kg", "^A weight can't be less than 0$", false)]
     [InlineData("/convert -300 c", "^Nothing is that cold$", false)]
+    [InlineData("/convert 1 m m", "^1 meter is 1 meter$")]
+    [InlineData("/convert 60 mph", "^60 miles an hour is 96.56 kilometers an hour$")]
+    [InlineData("/convert 2 cups ml", "^2 US cups is 473.18 milliliters$")]
     [InlineData("/convert 5 constructor", "^Usage", false)]
     [InlineData("/convert", "^Usage", false)]
     public void Units_are_converted(string typed, string expected, bool isDone = true) => Commands_answer("convert", typed, expected, isDone);

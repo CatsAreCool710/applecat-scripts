@@ -1,13 +1,18 @@
 // Welcome everyone who joins a channel of yours, with /greet
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 Keeps networks apart by themselves and not by their names, and knows a channel however its name is written
 // @change 1.0.1 Greets nobody who only comes back after a netsplit, and one channel no longer holds back another
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group For channels
 
-// Games and lists are kept for each channel of each network.
-const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
-const greetings = store.get("greetings", {});
+// By the network itself, whatever it is called, and with names as its server compares them.
+const placeOf = (network, channel) => `${network.key}/${network.fold(channel)}`;
+let greetings = store.get("greetings", {});
+const upgrade = () => { greetings = applecat.rekey(greetings); };
+upgrade();
+applecat.on("ready", upgrade);
 const greeted = new Map();
 const last = new Map();
 
@@ -17,8 +22,8 @@ applecat.command("greet", {
   run(text, where) {
     const network = where.network;
     if (!text) {
-      const here = Object.entries(greetings).filter(([place]) => place.startsWith(`${network.name.toLowerCase()}/`));
-      here.forEach(([place, message]) => where.print(`${place.slice(network.name.length + 1)}: ${message}`));
+      const here = Object.entries(greetings).filter(([place]) => place.startsWith(`${network.key}/`));
+      here.forEach(([place, message]) => where.print(`${place.slice(network.key.length + 1)}: ${message}`));
       return here.length > 0 || "There are no greetings on this network. Set one with /greet #channel Welcome, {nick}!";
     }
 
@@ -27,7 +32,7 @@ applecat.command("greet", {
       return "Usage: /greet #CHANNEL MESSAGE, or /greet #CHANNEL off";
     }
 
-    const place = placeOf({ network, name: channel });
+    const place = placeOf(network, channel);
     if (message.toLowerCase() === "off") {
       delete greetings[place];
       where.print(`Nobody is greeted in ${channel} any more`);
@@ -41,8 +46,8 @@ applecat.command("greet", {
 });
 
 applecat.on("joined", ({ network, channel, user, isSelf, isHistory, isNetjoin }) => {
-  const place = placeOf({ network, name: channel });
-  const who = `${place}/${user.nick.toLowerCase()}`;
+  const place = placeOf(network, channel);
+  const who = `${place}/${network.fold(user.nick)}`;
   const now = Date.now();
 
   // Once in ten minutes for each, and never many at once. After a netsplit they only come back.

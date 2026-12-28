@@ -1,12 +1,14 @@
 // Hold a vote in a channel with /poll. People vote with !vote
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Counts only votes that everyone in the channel could read
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group For channels
 
-const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
+const { count } = applecat.phrases;
 // Games and lists are kept for each channel of each network.
-const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
+const placeOf = where => where.key;
 const polls = new Map();
 const results = ({ choices, votes }) =>
   choices.map((choice, i) => `${choice}: ${count([...votes.values()].filter(v => v === i).length, "vote")}`).join(", ");
@@ -51,8 +53,8 @@ applecat.command("poll", {
   },
 });
 
-applecat.on("message", ({ where, sender, text, account, isOwn, isHistory }) => {
-  const poll = !isHistory && where?.kind === "channel" && polls.get(placeOf(where));
+applecat.on("message", ({ where, sender, text, account, isOwn, isHistory, isPublic }) => {
+  const poll = !isHistory && isPublic && polls.get(placeOf(where));
   const vote = Number(/^!vote\s+([1-9])$/i.exec(applecat.plain(text).trim())?.[1]);
 
   // The last vote of each counts, whatever their nick is by then.

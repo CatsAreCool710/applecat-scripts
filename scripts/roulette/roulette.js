@@ -1,11 +1,13 @@
 // Six chambers and one bullet, with /roulette. Nobody is kicked
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Games
 
 // Games and lists are kept for each channel of each network.
-const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
+const placeOf = where => where.key;
 const guns = new Map();
 const spun = () => ({ bullet: 1 + Math.floor(Math.random() * 6), pulled: 0 });
 

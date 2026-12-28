@@ -19,7 +19,7 @@
 #
 #
 # Fails when what changed since a commit is about more than one script, or when a script changed and
-# its version didn't. For pull requests from others: tools/one-script.sh BASE
+# its version didn't go up. For pull requests from others: tools/one-script.sh BASE
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -38,7 +38,11 @@ file=scripts/$names/$names.js
 version() { sed -n -E 's#^// @version ([^ ]+).*#\1#p' | head -n 1; }
 now=$(version <"$file")
 before=$(git show "$base:$file" 2>/dev/null | version || true)
-if [ -z "$now" ] || [ "$now" = "$before" ]; then
+if ! printf '%s' "$now" | grep -q -E '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+    echo "The @version in $file has to be three numbers, such as 1.2.0." >&2
+    exit 1
+fi
+if [ "$now" = "$before" ] || [ "$(printf '%s\n' "$before" "$now" | sort -V | tail -n 1)" != "$now" ]; then
     echo "$file changed, so its @version has to go up from ${before:-nothing}." >&2
     exit 1
 fi

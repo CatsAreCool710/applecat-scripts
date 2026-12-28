@@ -1,12 +1,14 @@
 // Say something upside down with /upsidedown
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Keeps accents on their letters, and joined emoji whole
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Words and faces
 
 const from = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ()[]?!.,'_&";
 const to = [..."ɐqɔpǝɟƃɥıɾʞlɯuodbɹsʇnʌʍxʎz∀ξↃ◖ƎℲ⅁HIſ⋊ꞀWᴎOԀΌᴚS⊥∩ɅMX⅄Z)(][¿¡˙',‾⅋"];
-const change = text => [...text].reverse().map(c => to[from.indexOf(c)] ?? c).join("");
+const change = text => applecat.letters(text).reverse().map(c => to[from.indexOf(c)] ?? c).join("");
 
 applecat.command("upsidedown", {
   usage: "MESSAGE",

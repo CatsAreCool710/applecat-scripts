@@ -1,19 +1,25 @@
 // Keep the best lines of a channel, and bring them back with /quotes
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 Keeps networks apart by themselves and not by their names
 // @change 1.0.1 Keeps a quote that was pasted from several lines
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 
-// Games and lists are kept for each channel of each network.
-const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
+// Those of each channel, by the network itself. Until 1.0.2 it was by its name.
+const oldKeyOf = where => `${where.network.name}/${where.name}`.toLowerCase();
+const quotesOf = where => store.get(where.key, null) ?? store.get(oldKeyOf(where), []);
+const keep = (where, quotes) => {
+  store.set(where.key, quotes);
+  store.remove(oldKeyOf(where));
+};
 
 applecat.command("quotes", {
   usage: "[NUMBER, add TEXT, find WORD or delete NUMBER]",
   about: "Says one of the quotes kept for this channel, or keeps, finds or deletes one",
   run(text, where) {
-    const key = placeOf(where);
-    const quotes = store.get(key, []);
+    const quotes = quotesOf(where);
     const [, word, rest] = /^(\S*)\s*([^]*)$/.exec(text.replace(/\s*\n\s*/g, " "));
     switch (word.toLowerCase()) {
       case "add":
@@ -21,7 +27,7 @@ applecat.command("quotes", {
           return "Usage: /quotes add TEXT";
         }
 
-        store.set(key, [...quotes, rest]);
+        keep(where, [...quotes, rest]);
         where.print(`Kept as quote ${quotes.length + 1}`);
         return;
       case "find": {
@@ -36,7 +42,7 @@ applecat.command("quotes", {
           return `There is no quote ${rest} here`;
         }
 
-        store.set(key, quotes.filter((_, i) => i !== rest - 1));
+        keep(where, quotes.filter((_, i) => i !== rest - 1));
         where.print(`Quote ${rest} is deleted`);
         return;
     }

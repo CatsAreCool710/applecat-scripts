@@ -1,7 +1,10 @@
 // Hold a quiz in a channel with /trivia. The first right answer gets the point
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Takes answers only from what everyone in the channel could read
+// @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Apple
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Games
 //
 // Anyone in the channel can answer, by just saying it. Points are kept for each channel of each
@@ -82,8 +85,8 @@ Which language has the most native speakers? = Mandarin Chinese | Mandarin | Chi
 How many years are in a millennium? = 1000 | a thousand | one thousand
 `.trim().split("\n");
 
-const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
-const placeOf = where => `${where.network.name}/${where.name}`.toLowerCase();
+const { count } = applecat.phrases;
+const placeOf = where => where.key;
 const parse = line => {
   const at = line.lastIndexOf(" = ");
   const answers = at < 0 ? [] : line.slice(at + 3).split("|").map(a => a.trim()).filter(a => simple(a));
@@ -93,7 +96,20 @@ const parse = line => {
 const simple = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/^(?:the|a|an|its|it s|it is) (?=.)/, "");
 
 const own = store.get("own", []);
-const points = store.get("points", {});
+let points = store.get("points", {});
+// By the network itself, whatever it is called.
+const upgrade = () => {
+  points = applecat.rekey(points, (one, other) => {
+    const both = { ...one };
+    for (const [nick, score] of Object.entries(other)) {
+      both[nick] = { nick: score.nick, points: score.points + (both[nick]?.points ?? 0) };
+    }
+
+    return both;
+  });
+};
+upgrade();
+applecat.on("ready", upgrade);
 const games = new Map();
 
 const shuffled = list => {
@@ -146,8 +162,8 @@ const next = (where, game) => {
   });
 };
 
-applecat.on("message", ({ where, network, sender, text, isOwn, isHistory }) => {
-  const game = !isHistory && where?.kind === "channel" ? games.get(placeOf(where)) : null;
+applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPublic }) => {
+  const game = !isHistory && isPublic ? games.get(placeOf(where)) : null;
   const said = game?.asked ? simple(applecat.plain(text)) : "";
   if (!said || !game.asked.answers.some(a => simple(a) === said)) {
     return;
@@ -159,7 +175,7 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory }) => {
   game.asked = null;
   const all = points[game.place] ??= {};
   for (const scores of [game.scores, all]) {
-    const key = nick.toLowerCase();
+    const key = network.fold(nick);
     scores[key] = { nick, points: (scores[key]?.points ?? 0) + 1 };
   }
 
@@ -167,7 +183,7 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory }) => {
 
   // After what they said is in the list.
   later(game, 0, there => {
-    there.say(`${nick} is right: ${answer}. That's ${count(game.scores[nick.toLowerCase()].points, "point")}.`);
+    there.say(`${nick} is right: ${answer}. That's ${count(game.scores[network.fold(nick)].points, "point")}.`);
     later(game, 5, again => next(again, game));
   });
 });
@@ -223,7 +239,7 @@ applecat.command("trivia", {
     }
 
     const left = shuffled([...questions, ...own]).slice(0, total);
-    const started = { place, network: where.network.name, channel: where.name, left, total: left.length, number: 0, scores: {}, asked: null };
+    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, number: 0, scores: {}, asked: null };
     games.set(place, started);
     where.say(`Quiz time! ${count(started.total, "question")}, ${seconds.value} seconds for each. Just say the answer: the first right one gets the point.`);
     later(started, 3, there => next(there, started));

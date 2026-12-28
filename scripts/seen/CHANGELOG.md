@@ -1,5 +1,10 @@
 # What is new in seen
 
+## 1.0.3
+
+- Doesn't keep or repeat what someone wrote to you alone inside a channel, or only to its ops. Texts kept by older versions are deleted, once.
+- Keeps networks apart by themselves and not by their names.
+
 ## 1.0.2
 
 - Notes the first message of a new private chat too.

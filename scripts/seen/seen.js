@@ -1,27 +1,34 @@
 // Ask when someone was last seen, and doing what, with /seen
-// @version 1.0.2
+// @version 1.0.3
+// @change 1.0.3 Doesn't keep or repeat what someone wrote to you alone inside a channel, or only to its ops. Texts kept by older versions are deleted, once
+// @change 1.0.3 Keeps networks apart by themselves and not by their names
 // @change 1.0.2 Notes the first message of a new private chat too
 // @change 1.0.1 With -s, only tells in the same channel what someone did in it, and nothing about private chats
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 2
 // @group Useful
 //
 // It notes the last thing that each nick did, on this computer only.
 
-const count = (number, word) => `${number} ${word}${number === 1 ? "" : "s"}`;
-const ago = since => {
-  const minutes = Math.floor((Date.now() - since) / 60000);
-  return minutes < 1 ? "just now"
-    : minutes < 60 ? `${count(minutes, "minute")} ago`
-    : minutes < 60 * 24 ? `${count(Math.floor(minutes / 60), "hour")} ago`
-    : `${count(Math.floor(minutes / 60 / 24), "day")} ago`;
-};
+const { ago } = applecat.phrases;
 const most = 3000;
 const longest = 30 * 86_400_000;
 let seen = store.get("seen", {});
 let isChanged = false;
 
-const keyOf = (network, nick) => `${network.name}/${nick}`.toLowerCase();
+// Before 1.0.3 a private message that was shown in a channel could be among them.
+if (store.get("form", 1) < 2) {
+  Object.values(seen).forEach(s => delete s.said);
+  store.set("seen", seen);
+  store.set("form", 2);
+}
+
+// By the network itself, whatever it is called, and with nicks as its server compares them.
+const upgrade = () => { seen = applecat.rekey(seen, (one, other) => one.at > other.at ? one : other); };
+upgrade();
+applecat.on("ready", upgrade);
+const keyOf = (network, nick) => `${network.key}/${network.fold(nick)}`;
 const note = ({ network, time }, nick, doing, talk) => {
   const at = time ? time.getTime() : Date.now();
   const key = keyOf(network, nick);
@@ -55,7 +62,7 @@ applecat.on("message", e => {
 
   // What was said in private stays there.
   const said = applecat.plain(e.text).slice(0, 100);
-  if (e.where?.kind !== "channel") {
+  if (!e.isPublic) {
     note(e, e.sender.name, "talking in private", { isPrivate: true });
   } else {
     note(e, e.sender.name, `talking in ${e.where.name}`, { channel: e.where.name, said: e.kind === "action" ? `${e.sender.name} ${said}` : said });
@@ -86,7 +93,7 @@ applecat.command("seen", {
     const last = seen[keyOf(where.network, nick)];
 
     // Where someone is and what was said there isn't repeated in another place. Only you see it elsewhere.
-    const isHere = last?.channel && where.kind === "channel" && where.name.toLowerCase() === last.channel.toLowerCase();
+    const isHere = last?.channel && where.kind === "channel" && where.network.same(where.name, last.channel);
     const said = last?.said && (!says || isHere) ? `: ${last.said}` : "";
     const doing = last && (!says || isHere || last.isOpen) ? `, ${last.doing}` : "";
     const line = last ? `${nick} was last seen ${ago(last.at)}${doing}${said}` : `${nick} hasn't been seen since this script was installed`;
