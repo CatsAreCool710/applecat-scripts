@@ -6,6 +6,7 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Added
 
+- rather, a game where a channel chooses between two things and hears who chose what.
 - hash, which works out hashes and makes random ids.
 - finduser lists the nicks that share a host or an account, with /clones.
 - blanks, a game where a channel fills in the missing words of a silly story.
