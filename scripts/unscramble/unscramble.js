@@ -23,7 +23,7 @@ const source = applecat.setting("source", { about: "Where words come from when y
 const usual = 5;
 const most = 50;
 // For /unscramble about anything.
-const subjects = "animals, music, food, cooking, weather, travel, sports, the ocean, space, gardening, school, work, birds, farming, medicine, money, clothes, trains, cars, theatre, art, science, history, computers, holidays, nature".split(", ");
+const subjects = "animals, music, food, cooking, weather, travel, sports, the ocean, space, gardening, school, work, birds, farming, medicine, money, clothes, trains, cars, theater, art, science, history, computers, holidays, nature".split(", ");
 // What they are, and the words. No other word has the same letters as one of these.
 const lists = `
 an animal: kitten rabbit monkey penguin dolphin elephant hamster squirrel octopus kangaroo butterfly crocodile hedgehog donkey beetle turkey koala camel lizard pigeon walrus gorilla dragonfly peacock buffalo panther cheetah goldfish woodpecker puppy chicken jellyfish chimpanzee
@@ -37,6 +37,7 @@ something with computers: network password software website speaker browser chan
 
 const { count } = applecat.phrases;
 const placeOf = where => where.key;
+const sorted = word => [...word].sort().join("");
 // The same word, however it is written: "Café!" is cafe.
 const simple = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // Common words are found, and rare ones only by guessing.
@@ -125,7 +126,7 @@ const wordsFrom = async address => {
 const alike = async word => {
   try {
     const slow = new Promise(done => applecat.after(3, () => done([])));
-    return (await Promise.race([ask(`sp=//${encodeURIComponent(word)}&max=20&md=f`), slow])).filter(w => w.word !== word && w.word.length === word.length && isCommon(w, 0.1)).map(w => w.word);
+    return (await Promise.race([ask(`sp=//${encodeURIComponent(word)}&max=20&md=f`), slow])).filter(w => /^[a-z]+$/.test(w.word) && w.word !== word && w.word.length === word.length && isCommon(w, 0.1)).map(w => w.word);
   } catch {
     return [];
   }
@@ -185,6 +186,7 @@ They go together, in this order: \`/unscramble 10 time 60 about cooking\`
 
 - \`/unscramble scores\`: tells the channel who has the most points
 - \`/unscramble add lollipop rocket\`: keeps words of your own
+- \`/unscramble remove rocket\`: takes one of them out again
 - \`/set unscramble.seconds 45\`: changes the time for every game. The page of unscramble in the settings has the rest
 `;
 const next = async (where, game) => {
@@ -194,9 +196,10 @@ const next = async (where, game) => {
   }
 
   const asked = game.left.shift();
-  const answers = [asked.word];
+  // Any word that is known here and has the same letters is right too, such as one that the user added.
+  const answers = [...new Set([asked.word, ...game.known.filter(w => sorted(w) === sorted(asked.word))])];
   if (game.looksUp) {
-    answers.push(...await alike(asked.word));
+    answers.push(...(await alike(asked.word)).filter(w => !answers.includes(w)));
 
     // It can have been stopped in the meantime.
     if (games.get(game.place) !== game) {
@@ -276,9 +279,10 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPubl
 });
 
 applecat.command("unscramble", {
-  usage: "[NUMBER] [time SECONDS] [about SUBJECT, or from ADDRESS], or stop, again, scores, help, help channel, or add WORDS",
-  about: "Starts a game of 5 mixed-up words here, or as many as you say. time is how long there is for each word, about takes words about a subject, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, add keeps words of your own, and help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["time", "about", "from", "stop", "again", "scores", "help", "add"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  usage: "[NUMBER] [time SECONDS] [about SUBJECT, or from ADDRESS], or stop, again, scores, help, help channel, add WORDS, or remove WORDS",
+  about: "Starts a game of 5 mixed-up words here, or as many as you say. time is how long there is for each word, about takes words about a subject, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, add keeps words of your own and remove takes them out, and help tells you how to play, or everyone here with help channel",
+  complete: ws => ws.length === 1 ? ["time", "about", "from", "stop", "again", "scores", "help", "add", "remove"]
+    : ws[0].toLowerCase() === "remove" ? own : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const [, first, rest] = /^(\S*)\s*([^]*)$/.exec(text.trim());
     const what = first.toLowerCase();
@@ -303,6 +307,18 @@ applecat.command("unscramble", {
       own.push(...added);
       store.set("own", own);
       where.print(`Added ${added.join(", ")}. There ${own.length === 1 ? "is" : "are"} ${count(own.length, "word")} of your own`);
+      return;
+    }
+
+    if (what === "remove") {
+      const words = [...new Set(rest.trim().toLowerCase().normalize("NFC").split(/[\s,]+/).filter(w => own.includes(w)))];
+      if (words.length === 0) {
+        return own.length === 0 ? "You haven't added any words" : `Usage: /unscramble remove WORDS. Yours are ${own.join(", ")}`;
+      }
+
+      own.splice(0, own.length, ...own.filter(w => !words.includes(w)));
+      store.set("own", own);
+      where.print(`Removed ${words.join(", ")}. There ${own.length === 1 ? "is" : "are"} ${count(own.length, "word")} of your own`);
       return;
     }
 
@@ -388,7 +404,8 @@ applecat.command("unscramble", {
     }
 
     const left = shuffled(words).slice(0, total);
-    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, seconds: time, number: 0, scores: {}, asked: null, looksUp: kind.startsWith("about") };
+    const known = [...lists.flatMap(l => l.words), ...own, ...words.map(w => w.word)];
+    const started = { place, network: where.network.key, channel: where.name, left, known, total: left.length, seconds: time, number: 0, scores: {}, asked: null, looksUp: kind.startsWith("about") };
     if (!channelOf(started)) {
       return "You aren't in this channel now";
     }

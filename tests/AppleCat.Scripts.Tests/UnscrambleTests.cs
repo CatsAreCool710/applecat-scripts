@@ -219,6 +219,47 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Fact]
+    public void Own_words_to_unscramble_can_be_removed_and_all_with_the_same_letters_are_right() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "unscramble", """
+            const real = applecat.after;
+            applecat.after = (time, run) => real(time > 5 ? 100 : 0.01, run);
+            lists.splice(0);
+            """);
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 2, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        async Task Says(string expected)
+        {
+            var next = server.Expect("PRIVMSG");
+            await Until(t, () => next.IsCompleted, expected);
+            Assert.Contains(" :" + expected, await next, StringComparison.Ordinal);
+        }
+
+        Assert.False(await Type(t, "/unscramble remove rocket", cats));
+        Assert.Equal("You haven't added any words", Last(t));
+        Assert.True(await Type(t, "/unscramble add listen silent rocket", cats));
+        Assert.False(await Type(t, "/unscramble remove", cats));
+        Assert.EndsWith("Yours are listen, silent, rocket", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/unscramble remove Rocket kitten", cats));
+        Assert.Equal("Removed rocket. There are 2 words of your own", Last(t));
+
+        // Whichever of the two is asked, both are right.
+        Assert.True(await Type(t, "/unscramble 1", cats));
+        await Says("Unscramble! 1 word");
+        await Says("Word 1 of 1");
+        await server.Send(":alice!a@h PRIVMSG #cats :rocket", ":alice!a@h PRIVMSG #cats :silent");
+        await Says("alice found it: silent. That's 1 point.");
+        Assert.Empty(t.Failures);
+    });
+
     /// <summary>Nothing real is asked: the script gets a site of the test's own.</summary>
     [Fact]
     public void Words_to_unscramble_come_from_anywhere() => OneThread.Run(async () =>

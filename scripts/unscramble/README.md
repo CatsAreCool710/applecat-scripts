@@ -18,6 +18,8 @@ It says the words, the hints, the points and that help in the channel where you 
 
 What people say in the channel is never sent anywhere. Words from the web weren't chosen by anyone, so now and then there can be an odd or rude one.
 
+When another word that the game knows has the same letters, that is right too.
+
 ## Installing
 
 In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script install unscramble`.
@@ -31,6 +33,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 - `/unscramble help`: Tells only you how to play, in a window with headings.
 - `/unscramble help channel`: Tells everyone in the channel how to play, in one message.
 - `/unscramble add WORDS`: Keeps words of your own for the game.
+- `/unscramble remove WORDS`: Takes words of your own out again. Without any, it tells you which there are.
 
 ## Examples
 
