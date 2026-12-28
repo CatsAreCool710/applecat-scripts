@@ -1,16 +1,20 @@
 // Play Unscramble in a channel with /unscramble. The first to find the word gets the point
-// @version 1.0.0
+// @version 1.1.0
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Games
+// @change 1.1.0 /unscramble about has words of its own for 26 subjects, and asks no site any more, as that needs a key from February 1, 2027. Other subjects are gone, but /unscramble from takes the words of any page
+// @change 1.1.0 In every game, all words with the same letters are right, such as silent for listen
+// @change 1.1.0 Tab offers the subjects
+// @file subjects.txt Common words for each subject
+// @file alike.txt Words that have the same letters, from the lists 3of6game, 3esl and 2of5core of 12dicts by Alan Beale; http://wordlist.aspell.net/12dicts; Public domain
 //
 // Anyone in the channel can answer, by just saying the word. Points are kept for each channel of
 // each network, on this computer only. /unscramble add puts in words of your own.
 //
-// It has words of its own, and asks no site for those. With /unscramble about SUBJECT, the subject
-// and the words of that game are sent to api.datamuse.com, which knows words. With /unscramble from
-// ADDRESS, only that page is asked for. What people say is never sent anywhere.
+// It has words of its own, also for /unscramble about SUBJECT, and asks no site for those. With
+// /unscramble from ADDRESS, only that page is asked for. What people say is never sent anywhere.
 
 const seconds = applecat.setting("seconds", { about: "Seconds to find a word", default: 30, least: 10, most: 300 });
 const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 10, least: 0, most: 60 });
@@ -22,8 +26,6 @@ const helps = applecat.setting("helps", { about: "Tell the channel how to play w
 const source = applecat.setting("source", { about: "Where words come from when you don't say, such as about music, or from and the address of a page. Empty for the game's own words", default: "" });
 const usual = 5;
 const most = 50;
-// For /unscramble about anything.
-const subjects = "animals, music, food, cooking, weather, travel, sports, the ocean, space, gardening, school, work, birds, farming, medicine, money, clothes, trains, cars, theater, art, science, history, computers, holidays, nature".split(", ");
 // What they are, and the words. No other word has the same letters as one of these.
 const lists = `
 an animal: kitten rabbit monkey penguin dolphin elephant hamster squirrel octopus kangaroo butterfly crocodile hedgehog donkey beetle turkey koala camel lizard pigeon walrus gorilla dragonfly peacock buffalo panther cheetah goldfish woodpecker puppy chicken jellyfish chimpanzee
@@ -40,8 +42,6 @@ const placeOf = where => where.key;
 const sorted = word => [...word].sort().join("");
 // The same word, however it is written: "Café!" is cafe.
 const simple = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-// Common words are found, and rare ones only by guessing.
-const isCommon = ({ tags = [] }, least) => Number(tags.find(t => t.startsWith("f:"))?.slice(2) ?? 0) >= least;
 const why = mistake => mistake?.message ?? String(mistake);
 const isWord = text => /^\p{L}{3,20}$/u.test(text) && new Set(text).size > 1;
 
@@ -82,16 +82,18 @@ const mixed = answers => {
   return all.map(l => l.toUpperCase());
 };
 
-const ask = async query => {
-  const answer = await fetch(`https://api.datamuse.com/words?${query}`);
-  if (!answer.ok) {
-    throw new Error(`the site answered ${answer.status}`);
+// For /unscramble about: the names of each subject, and its words.
+let subjects = [];
+// Those that have the same letters, by the letters.
+const alike = new Map();
+const linesOf = async file => (await files.read(file)).split(/\r?\n/).filter(l => l);
+const ready = Promise.all([linesOf("subjects.txt"), linesOf("alike.txt")]).then(([about, same]) => {
+  subjects = about.map(line => line.split(": ")).map(([names, all]) => ({ names: names.split(", "), words: all.split(" ") }));
+  for (const line of same) {
+    const group = line.split(" ");
+    alike.set(sorted(group[0]), group);
   }
-
-  return answer.json();
-};
-const wordsAbout = async subject => (await ask(`ml=${encodeURIComponent(subject)}&max=300&md=fp`))
-  .filter(w => /^[a-z]{5,12}$/.test(w.word) && w.word !== subject && !w.tags?.includes("prop") && isCommon(w, 2)).map(w => w.word).slice(0, 100);
+}).catch(mistake => applecat.print(`The word lists of unscramble can't be read: ${why(mistake)}`));
 // What a page says, without its code and menus. It goes through it once, so that no page can take long.
 const textOf = page => {
   const [start, ...parts] = page.slice(0, 500_000).split("<", 50_000);
@@ -121,15 +123,6 @@ const wordsFrom = async address => {
   }
 
   return [...new Set(textOf(await answer.text()).match(/(?<![\p{L}\p{N}'_-])\p{Ll}{6,12}(?![\p{L}\p{N}'_-])/gu) ?? [])].filter(isWord);
-};
-// Other words with the same letters, which are right too. The game goes on without them when the site is slow.
-const alike = async word => {
-  try {
-    const slow = new Promise(done => applecat.after(3, () => done([])));
-    return (await Promise.race([ask(`sp=//${encodeURIComponent(word)}&max=20&md=f`), slow])).filter(w => /^[a-z]+$/.test(w.word) && w.word !== word && w.word.length === word.length && isCommon(w, 0.1)).map(w => w.word);
-  } catch {
-    return [];
-  }
 };
 const ranked = scores => Object.values(scores).sort((a, b) => b.points - a.points).slice(0, 5).map(s => `${s.nick} ${s.points}`).join(", ");
 
@@ -170,7 +163,7 @@ There are ${count(seconds.value, "second")} for each word${hints.value ? ". The 
 - \`/unscramble\`: ${usual} words
 - \`/unscramble 10\`: 10 words, or any number up to ${most}
 - \`/unscramble time 45\`: 45 seconds for each word
-- \`/unscramble about music\`: words about a subject. The subject and the words are sent to api.datamuse.com
+- \`/unscramble about music\`: words about a subject, one of ${subjects.map(o => o.names[0]).join(", ")}
 - \`/unscramble about anything\`: a subject is chosen for you
 - \`/unscramble from https://example.org\`: words of a web page
 
@@ -189,29 +182,16 @@ They go together, in this order: \`/unscramble 10 time 60 about cooking\`
 - \`/unscramble remove rocket\`: takes one of them out again
 - \`/set unscramble.seconds 45\`: changes the time for every game. The page of unscramble in the settings has the rest
 `;
-const next = async (where, game) => {
+const next = (where, game) => {
   if (game.left.length === 0) {
     end(where, game, "That was the last word.");
     return;
   }
 
   const asked = game.left.shift();
-  // Any word that is known here and has the same letters is right too, such as one that the user added.
-  const answers = [...new Set([asked.word, ...game.known.filter(w => sorted(w) === sorted(asked.word))])];
-  if (game.looksUp) {
-    answers.push(...(await alike(asked.word)).filter(w => !answers.includes(w)));
-
-    // It can have been stopped in the meantime.
-    if (games.get(game.place) !== game) {
-      return;
-    }
-
-    if (!channelOf(game)) {
-      games.delete(game.place);
-      return;
-    }
-  }
-
+  // Any word with the same letters is right too, also one that the user added.
+  const letters = sorted(asked.word);
+  const answers = [...new Set([asked.word, ...game.known.filter(w => sorted(w) === letters), ...alike.get(letters) ?? []])];
   game.asked = { ...asked, answers, letters: mixed(answers) };
   game.number++;
   const time = game.seconds;
@@ -280,8 +260,8 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPubl
 
 applecat.command("unscramble", {
   usage: "[NUMBER] [time SECONDS] [about SUBJECT, or from ADDRESS], or stop, again, scores, help, help channel, add WORDS, or remove WORDS",
-  about: "Starts a game of 5 mixed-up words here, or as many as you say. time is how long there is for each word, about takes words about a subject, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, add keeps words of your own and remove takes them out, and help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["time", "about", "from", "stop", "again", "scores", "help", "add", "remove"]
+  about: "Starts a game of 5 mixed-up words here, or as many as you say. time is how long there is for each word, about takes words about a subject, such as music, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, add keeps words of your own and remove takes them out, and help tells you how to play, or everyone here with help channel",
+  complete: ws => ws.at(-2)?.toLowerCase() === "about" ? ["anything", ...subjects.map(s => s.names.find(n => !n.includes(" ")))] : ws.length === 1 ? ["time", "about", "from", "stop", "again", "scores", "help", "add", "remove"]
     : ws[0].toLowerCase() === "remove" ? own : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const [, first, rest] = /^(\S*)\s*([^]*)$/.exec(text.trim());
@@ -380,16 +360,22 @@ applecat.command("unscramble", {
     let kind = "";
     if (way) {
       const isAbout = way.toLowerCase() === "about";
-      const subject = !isAbout ? "" : which.toLowerCase() === "anything" ? shuffled(subjects)[0] : which.replace(/\s+/g, " ");
+      await ready;
       const site = isAbout ? null : /^https?:\/\/([^\s\/?#@]+)(?:[\/?#]\S*)?$/i.exec(which);
-      if (isAbout ? !/^[\p{L}\p{N}][\p{L}\p{N} '-]{0,39}$/u.test(subject) : !site) {
-        return isAbout ? "A subject has up to 40 letters, such as /unscramble about space" : "from needs the whole address of a page, such as /unscramble from https://example.org";
+      const subject = which.toLowerCase().replace(/\s+/g, " ");
+      const found = subject === "anything" ? shuffled(subjects)[0] : subjects.find(s => s.names.includes(subject));
+      if (isAbout ? !found : !site) {
+        return isAbout ? `There are words about ${subjects.map(s => s.names[0]).join(", ")}, or anything. For something else, take the words of a page, such as /unscramble from https://en.wikipedia.org/wiki/Cat`
+          : "from needs the whole address of a page, such as /unscramble from https://example.org";
       }
 
-      kind = isAbout ? `about ${subject}` : `from ${site[1]}`;
-      where.print(`Getting words ${kind}`);
+      kind = isAbout ? `about ${subject === "anything" ? found.names[0] : subject}` : `from ${site[1]}`;
+      if (!isAbout) {
+        where.print(`Getting words ${kind}`);
+      }
+
       try {
-        words = (await (isAbout ? wordsAbout(subject.toLowerCase()) : wordsFrom(which))).map(word => ({ word, kind }));
+        words = (isAbout ? found.words : await wordsFrom(which)).map(word => ({ word, kind }));
       } catch (mistake) {
         return `The words couldn't be fetched: ${why(mistake)}`;
       }
@@ -405,7 +391,7 @@ applecat.command("unscramble", {
 
     const left = shuffled(words).slice(0, total);
     const known = [...lists.flatMap(l => l.words), ...own, ...words.map(w => w.word)];
-    const started = { place, network: where.network.key, channel: where.name, left, known, total: left.length, seconds: time, number: 0, scores: {}, asked: null, looksUp: kind.startsWith("about") };
+    const started = { place, network: where.network.key, channel: where.name, left, known, total: left.length, seconds: time, number: 0, scores: {}, asked: null };
     if (!channelOf(started)) {
       return "You aren't in this channel now";
     }

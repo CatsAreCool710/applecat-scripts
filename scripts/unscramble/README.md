@@ -13,12 +13,12 @@ It says the words, the hints, the points and that help in the channel where you 
 ## Where the words come from
 
 - `/unscramble` alone takes the 165 words that it has, and your own. No site is asked.
-- `/unscramble about space` takes common words about that subject, or any other in English. The subject, and the words of that game, are sent to api.datamuse.com, a free site that knows words. It also tells which other words have the same letters, and those are right too. `/unscramble about anything` chooses a subject for you.
+- `/unscramble about space` takes common words about that subject. No site is asked for those either. There are animals, art, birds, cars, clothes, computers, cooking, farming, food, gardening, history, holidays, medicine, money, music, nature, school, science, space, sports, the ocean, theater, trains, travel, weather and work, and other names for most of them, such as movies or jobs. `/unscramble about anything` chooses one for you.
 - `/unscramble from https://example.org` takes the words of that page, and only that page is asked. They can be in any language with small letters.
 
-What people say in the channel is never sent anywhere. Words from the web weren't chosen by anyone, so now and then there can be an odd or rude one.
+What people say in the channel is never sent anywhere. Words of a page weren't chosen by anyone, so now and then there can be an odd or rude one.
 
-When another word that the game knows has the same letters, that is right too.
+When another word has the same letters, that is right too, such as silent for listen. It knows them from 3of6game, 3esl and 2of5core of [12dicts](http://wordlist.aspell.net/12dicts) by Alan Beale, who released these lists to the public domain. Thank you!
 
 ## Installing
 

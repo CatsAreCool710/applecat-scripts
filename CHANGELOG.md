@@ -6,6 +6,7 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Added
 
+- unscramble has words of its own for 26 subjects, and asks no site for them.
 - wordchain, a word game where each word begins with the last letter of the one before.
 - The tests load every script as in a terminal too.
 - unscramble, a word game for a channel.

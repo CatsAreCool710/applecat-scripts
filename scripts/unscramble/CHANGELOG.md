@@ -1,5 +1,11 @@
 # What is new in unscramble
 
+## 1.1.0
+
+- /unscramble about has words of its own for 26 subjects, and asks no site any more, as that needs a key from February 1, 2027. Other subjects are gone, but /unscramble from takes the words of any page
+- In every game, all words with the same letters are right, such as silent for listen
+- Tab offers the subjects
+
 ## 1.0.0
 
 - The first version.

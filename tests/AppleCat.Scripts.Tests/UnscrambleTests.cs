@@ -274,10 +274,7 @@ public sealed partial class ScriptTests
             const page = `<head><title>secret</title></head><script>const garbage = 1;</script><p class="purple">Berlin <b>listen</b> to&nbsp;it, don't-wander https://example.org/orange abc</p>`;
             globalThis.fetch = async address => {
               asked.push(address);
-              const found = address.includes("ml=nothing") ? [] : address.includes("ml=") ? [
-                { word: "listen", tags: ["v", "f:28.8"] }, { word: "teslin", tags: ["n", "f:0.01"] }, { word: "outer space", tags: ["f:9"] }, { word: "paris", tags: ["n", "prop", "f:50"] }, { word: "ear", tags: ["f:50"] }, { word: "untagged" },
-              ] : [{ word: "silent", tags: ["f:25"] }, { word: "listen", tags: ["f:28"] }, { word: "teslin", tags: ["f:0.01"] }, { word: "lets in", tags: ["f:3"] }];
-              return { ok: !isDown, status: isDown ? 503 : 200, json: async () => found, text: async () => page };
+              return { ok: !isDown, status: isDown ? 503 : 200, text: async () => page };
             };
             applecat.command("asked", (_, where) => where.print(asked.splice(0).join(" ") || "none"));
             applecat.command("down", () => { isDown = true; });
@@ -302,22 +299,28 @@ public sealed partial class ScriptTests
             return Last(t);
         }
 
-        // Only common words of one part, and what others say isn't sent. Another word with the same letters is right too.
-        Assert.True(await Type(t, "/unscramble 9 about  Being  Quiet", cats));
-        await Says(@"Unscramble! 1 word about Being Quiet, 30 seconds for each\. .*");
-        await Says("Word 1 of 1, about Being Quiet, 6 letters: (?!L, I, S, T, E, N|S, I, L, E, N, T)([LISTEN], ){5}[LISTEN]\\. You have 30 seconds");
-        await server.Send(":bob!b@h PRIVMSG #cats :teslin", ":alice!a@h PRIVMSG #cats :Silent");
-        await Says(@"alice found it: silent\. That's 1 point\.");
-        await Says(@"That was the last word\. .*");
-        Assert.Equal("https://api.datamuse.com/words?ml=being%20quiet&max=300&md=fp https://api.datamuse.com/words?sp=//listen&max=20&md=f", await Asked());
+        // Subjects have words of their own, under more than one name, and no site is asked.
+        Assert.True(await Type(t, "/unscramble 1 about  The  Sea", cats));
+        await Says(@"Unscramble! 1 word about the sea, 30 seconds for each\. .*");
+        await Says("Word 1 of 1, about the sea, .*");
+        Assert.True(await Type(t, "/unscramble stop", cats));
+        await Says("The game was stopped.*");
+        Assert.True(await Type(t, "/unscramble 50 about anything", cats));
+        await Says(@"Unscramble! \d\d words about (?!anything).*");
+        await Says("Word 1 of .*");
+        Assert.True(await Type(t, "/unscramble stop", cats));
+        await Says("The game was stopped.*");
+        Assert.Equal("none", await Asked());
 
         // A page is the only one that is asked. Names, code and addresses in it are left out.
         Assert.True(await Type(t, "/set unscramble.source from https://example.org/a?b=1", cats));
         Assert.True(await Type(t, "/unscramble", cats));
         await Says(@"Unscramble! 1 word from example\.org, .*");
         await Says(@"Word 1 of 1, from example\.org, 6 letters: .*");
-        await server.Send(":alice!a@h PRIVMSG #cats :listen");
-        await Says("alice found it: listen.*");
+
+        // Another word with the same letters is right too.
+        await server.Send(":bob!b@h PRIVMSG #cats :teslin", ":alice!a@h PRIVMSG #cats :Silent");
+        await Says("alice found it: silent.*");
         await Says("That was the last word.*");
         Assert.Equal("https://example.org/a?b=1", await Asked());
 
@@ -325,7 +328,7 @@ public sealed partial class ScriptTests
         Assert.False(await Type(t, "/unscramble", cats));
         Assert.StartsWith("The setting for where words come from", Last(t), StringComparison.Ordinal);
         Assert.False(await Type(t, "/unscramble about nothing", cats));
-        Assert.Equal("No words found about nothing", Last(t));
+        Assert.StartsWith("There are words about animals, art, ", Last(t), StringComparison.Ordinal);
         await Asked();
         Assert.True(await Type(t, "/set -default unscramble.source", cats));
         Assert.True(await Type(t, "/unscramble 2", cats));
@@ -336,7 +339,7 @@ public sealed partial class ScriptTests
         Assert.Equal("none", await Asked());
 
         await Type(t, "/down", cats);
-        Assert.False(await Type(t, "/unscramble about space", cats));
+        Assert.False(await Type(t, "/unscramble from https://example.org", cats));
         Assert.Equal("The words couldn't be fetched: the site answered 503", Last(t));
         Assert.False(await Type(t, "/unscramble stop", cats));
         Assert.Empty(t.Failures);
@@ -361,6 +364,22 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
         Assert.Equal($"found {words}.", Last(t));
     });
+
+    [Fact]
+    public void Subjects_to_unscramble_have_enough_words_and_no_name_twice()
+    {
+        var subjects = File.ReadAllLines(Path.Combine(PathOf("unscramble", "unscramble"), "subjects.txt"));
+        Assert.All(subjects, s => Assert.Matches("^[a-z]+( [a-z]+)*(, [a-z]+( [a-z]+)*)*:( [a-z]{5,13}){30,}$", s));
+        var names = subjects.SelectMany(s => s.Split(": ")[0].Split(", ")).ToList();
+        Assert.Equal(names.Count, names.Distinct().Count());
+        var known = File.ReadAllLines(Path.Combine(PathOf("wordchain", "wordchain"), "words.txt")).ToHashSet();
+        Assert.All(subjects.SelectMany(s => s.Split(": ")[1].Split(' ')), w => Assert.Contains(w, known));
+
+        // Each group has the same letters, and all are different.
+        var groups = File.ReadAllLines(Path.Combine(PathOf("unscramble", "unscramble"), "alike.txt"));
+        Assert.All(groups, g => Assert.Single(g.Split(' ').Select(w => string.Concat(w.Order())).Distinct()));
+        Assert.Equal(groups.Length, groups.Select(g => string.Concat(g.Split(' ')[0].Order())).Distinct().Count());
+    }
 
     [Fact]
     public void Every_word_to_unscramble_can_be_told_from_the_others()
