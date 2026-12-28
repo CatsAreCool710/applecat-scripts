@@ -106,7 +106,11 @@ const wordOf = (text, what) => {
   // Phones begin every message with a capital. Names keep theirs.
   return /place|name/.test(what) || !/^\p{Lu}[^\p{Lu}]*$/u.test(word) ? word : word[0].toLowerCase() + word.slice(1);
 };
-const article = word => /^([aeio]|u(?!ni|se)|hour|honest|8|11\b|18\b)/i.test(word) && !/^(eu|one\b|once\b)/i.test(word) ? "an" : "a";
+// By how a word begins when it is said, as in an uncle, a unicorn, an uninvited guest and an X-ray.
+const article = word => {
+  const plain = word.normalize("NFD").replace(/\p{M}/gu, "");
+  return /^([aeio]|u(?!ni(?![dmn])|s[eu]|k|r[ai]|t[eio])|hour|honest|heir|herb(s|al)?\b|x-?ray|8|11\b|18\b)/i.test(plain) && !/^(eu|one\b|once\b)/i.test(plain) ? "an" : "a";
+};
 // The story with these words. It has its own articles, as in "a {an animal}", so those of the words go where there is one.
 const fill = ({ lines, asked }, words) => {
   let at = 0;
@@ -173,18 +177,18 @@ const tellStory = (where, game) => {
   where.say(`The end. Words from: ${[...givers.values()].sort((a, b) => b.words - a.words).slice(0, 8).map(g => `${g.nick} ${g.words}`).join(", ") || "nobody but AppleCat"}.`);
 };
 // Asks for the next word, or tells the story when there are enough. start says what happened before.
+// Gives whether that went out.
 const goOn = (where, game, start) => {
   if (isFull(game)) {
-    where.say(`${start} That was the last word. The story comes now...`);
     later(game, pause, where => tellStory(where, game));
-    return;
+    return where.say(`${start} That was the last word. The story comes now...`);
   }
 
   const time = game.seconds;
   game.asked = askFor(whatNow(game));
   game.from = Date.now() + early;
   game.ends = Date.now() + time * 1000;
-  where.say(`${start} Word ${game.words.length + 1} of ${game.story.asked.length}: ${game.asked}`);
+  const isSent = where.say(`${start} Word ${game.words.length + 1} of ${game.story.asked.length}: ${game.asked}`);
   const timeUp = where => {
     // One word is found for them, but nobody is there when it happens again at once.
     if (++game.missed > 1) {
@@ -203,11 +207,13 @@ const goOn = (where, game, start) => {
   } else {
     later(game, time, timeUp);
   }
+
+  return isSent;
 };
 const choose = (where, game, start) => {
   const word = spareOf(whatNow(game));
   game.words.push({ word });
-  goOn(where, game, `${start} AppleCat says: ${word}.`);
+  return goOn(where, game, `${start} AppleCat says: ${word}.`);
 };
 
 const add = (game, word, nick, key) => {
@@ -261,7 +267,7 @@ Say a word as an ordinary message. Everyone in the channel can play, you too.
 - \`/set blanks.seconds 45\`: changes the time for every game. The page of blanks in the settings has the rest
 `;
 
-applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPublic }) => {
+applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, isPublic, isFromBot, relayedBy }) => {
   const game = !isHistory && isPublic ? games.get(where.key) : null;
   if (!game) {
     return;
@@ -275,6 +281,11 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPubl
       applecat.after(0, () => channelOf(game)?.say(howToPlay(game.seconds)));
     }
 
+    return;
+  }
+
+  // What someone does, notices, and what bots answer to others are no words for the story.
+  if (kind !== "message" || (isFromBot && !relayedBy)) {
     return;
   }
 
@@ -331,12 +342,10 @@ applecat.command("blanks", {
     switch (what) {
       case "help channel":
       case "help chan":
-        where.say(howToPlay(game?.seconds ?? seconds.value));
-        return;
+        return where.say(howToPlay(game?.seconds ?? seconds.value));
       case "stop":
         drop(game);
-        where.say("The game was stopped.");
-        return;
+        return where.say("The game was stopped.");
       case "again":
         where.print(isFull(game) ? "All words are there. The story comes in a moment" : `Word ${game.words.length + 1} of ${game.story.asked.length}: ${game.asked}. ${count(leftOf(game), "second")} left`);
         return;
@@ -346,16 +355,14 @@ applecat.command("blanks", {
         }
 
         const { word } = game.words.pop();
-        goOn(where, game, `${word} was taken out.`);
-        return;
+        return goOn(where, game, `${word} was taken out.`);
       }
       case "skip":
         if (isFull(game)) {
           return "All words are there. The story comes in a moment";
         }
 
-        choose(where, game, "Skipped.");
-        return;
+        return choose(where, game, "Skipped.");
     }
 
     const [, , limit] = /^(time (\d{1,4}))?$/.exec(what) ?? [, , "wrong"];
@@ -380,7 +387,13 @@ applecat.command("blanks", {
 
     started.story = nextStory();
     games.set(place, started);
-    goOn(where, started, `Blanks! Let's make a silly story. Say the words that are asked for, and then hear what they did. There are ${count(time, "second")} for each.${helps.value ? " For help, say: blanks help." : ""}`);
+    const isSent = await goOn(where, started, `Blanks! Let's make a silly story. Say the words that are asked for, and then hear what they did. There are ${count(time, "second")} for each.${helps.value ? " For help, say: blanks help." : ""}`);
+    // Nobody can play what they didn't hear of, such as in a channel where you may not speak.
+    if (isSent === false && games.get(place) === started) {
+      drop(started);
+    }
+
+    return isSent;
   },
 });
 applecat.on("unload", () => games.clear());

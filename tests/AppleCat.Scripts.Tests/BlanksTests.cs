@@ -41,6 +41,7 @@ public sealed partial class ScriptTests
             applecat.command("pass", text => { passed += Number(text) * 1000; });
             Math.random = () => 0;
             read = async () => { stories = parse("The Picnic\nA {an animal} ate a {a food}.\n\"{a noise}\", said the {=1} in {a place}.").good; };
+            applecat.command("believe", (_, where) => { applecat.network = () => ({ isConnected: true, nick: "me", find: () => ({ person: () => ({}), say: text => where.say(text) }) }); });
             globalThis.fetch = async () => { throw new Error("No site is asked"); };
             """);
         await t.Network.ConnectAsync();
@@ -83,7 +84,7 @@ public sealed partial class ScriptTests
         await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("hamster", StringComparison.Ordinal)), "the first word");
         await answers("bob", "LOL!");
         await server.Send(":bob!b@h PRIVMSG #cats :this is far too long", ":bob!b@h PRIVMSG #cats :https://example.org", ":bob!b@h PRIVMSG #cats :!goat", ":bob!b@h PRIVMSG #cats ::-)",
-            ":bob!b@h PRIVMSG @#cats :snail", ":alice!a@h PRIVMSG #cats :\"An  Elephant!\"", ":bob!b@h PRIVMSG #cats :walrus");
+            ":bob!b@h PRIVMSG @#cats :snail", ":bob!b@h PRIVMSG #cats :\u0001ACTION dances\u0001", ":bob!b@h NOTICE #cats :notified", ":alice!a@h PRIVMSG #cats :\"An  Elephant!\"", ":bob!b@h PRIVMSG #cats :walrus");
         await says("An Elephant! Word 2 of 4: a food");
         Assert.True(await Type(t, "/blanks again", cats));
         Assert.Matches(@"^Word 2 of 4: a food\. \d+ seconds left$", Last(t));
@@ -135,6 +136,18 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, "/blanks time 45", cats));
         await says("Blanks! .* 45 seconds for each.*");
     }, "time > 0 ? 100 : 0"));
+
+    [Fact]
+    public void Blanks_does_not_begin_when_nobody_can_hear_it() => OneThread.Run(() => WithBlanks(async (t, _, cats, _, _) =>
+    {
+        // The script believes that all is well, but nothing can be sent.
+        Assert.True(await Type(t, "/believe", cats));
+        await t.Network.DisconnectAsync();
+        await Until(t, () => !t.Network.IsConnected, "the end of the connection");
+        Assert.False(await Type(t, "/blanks", cats));
+        Assert.False(await Type(t, "/blanks stop", cats));
+        Assert.Equal("There is no game here", Last(t));
+    }));
 
     [Fact]
     public void Blanks_goes_on_without_a_word_only_once() => OneThread.Run(() => WithBlanks(async (t, server, cats, says, _) =>
@@ -221,6 +234,12 @@ public sealed partial class ScriptTests
     [InlineData("See {something to wear}, my {=1}", "something to wear", "a hat", "See a hat, my hat")]
     [InlineData("He sat. {a number} ran.", "a number", "a million", "He sat. A million ran.")]
     [InlineData("In {a place}.", "a place", "The Hague", "In The Hague.")]
+    [InlineData("A {a describing word} cat.", "a describing word", "uninvited", "An uninvited cat.")]
+    [InlineData("A {a describing word} cat.", "a describing word", "unidentified", "An unidentified cat.")]
+    [InlineData("A {a describing word} cat.", "a describing word", "unique", "A unique cat.")]
+    [InlineData("A {a thing}.", "a thing", "\u00e9clair", "An \u00e9clair.")]
+    [InlineData("A {a thing}.", "a thing", "ukulele", "A ukulele.")]
+    [InlineData("A {a thing}.", "a thing", "useful hat", "A useful hat.")]
     public void Words_fit_into_the_text_of_blanks(string line, string asked, string word, string expected) => OneThread.Run(async () =>
         Assert.Equal($"\"{expected}\"", await InBlanks($$"""return fill({ lines: ["{{line}}"], asked: ["{{asked}}"] }, [wordOf("{{word}}", "{{asked}}")])[0];""")));
 

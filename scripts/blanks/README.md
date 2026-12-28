@@ -5,7 +5,7 @@ Make a silly story with your channel with `/blanks`. AppleCat has a story with w
 - Everyone in the channel can say a word, you too, by just saying it. The first one counts. It has 3 words and 30 letters at most.
 - There are 30 seconds for each word. 10 seconds before the end that is told. When nobody says one, AppleCat finds one, and when that happens twice in a row, the game ends. You can change both times.
 - When others play too, nobody goes twice in a row. When half the time is over, anyone can go. When only one person plays, they can go on alone.
-- Longer messages, links, commands and a few usual words such as "lol" and "yes" are left alone, so people can talk during a game. Other short messages are taken as words, though. What comes in the first 2 seconds after a question isn't taken, as it was meant for the one before.
+- Longer messages, links, commands, actions with `/me`, what bots say, and a few usual words such as "lol" and "yes" are left alone, so people can talk during a game. Other short messages are taken as words, though. What comes in the first 2 seconds after a question isn't taken, as it was meant for the one before.
 - `/blanks alone` is for you alone. It asks for all the words in a window, and shows the story only to you.
 
 In the channel where you start it, it says the questions, the words that people gave, the story, and who gave how many words. It says nothing in any other. As it repeats what people say, `/blanks undo` takes out a word that you don't want in the story. After the last word there are 5 seconds to do so. While a game is on, anyone in the channel can say "blanks help", and the channel is told how to play, at most twice in a minute. A setting turns that off.
