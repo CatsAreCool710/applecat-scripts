@@ -1,5 +1,6 @@
 // Hold a quiz in a channel with /trivia. The first right answer gets the point
-// @version 1.0.2
+// @version 1.0.3
+// @change 1.0.3 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.2 Points count for every nick, also for one such as __proto__
 // @change 1.0.1 Takes answers only from what everyone in the channel could read
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
@@ -147,7 +148,7 @@ const later = (game, time, run) => {
 const end = (where, game, start) => {
   applecat.stop(game.timer ?? 0);
   games.delete(game.place);
-  where.say(`${start} ${Object.keys(game.scores).length > 0 ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
+  return where.say(`${start} ${Object.keys(game.scores).length > 0 ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
 };
 const next = (where, game) => {
   if (game.left.length === 0) {
@@ -222,15 +223,13 @@ applecat.command("trivia", {
           return "There is no quiz here";
         }
 
-        end(where, game, "The quiz was stopped.");
-        return;
+        return end(where, game, "The quiz was stopped.");
       case "scores":
         if (!points[place]) {
           return "Nobody has points here yet";
         }
 
-        where.say(`Most points in ${where.name}: ${ranked(points[place])}.`);
-        return;
+        return where.say(`Most points in ${where.name}: ${ranked(points[place])}.`);
     }
 
     if (game) {
@@ -245,8 +244,9 @@ applecat.command("trivia", {
     const left = shuffled([...questions, ...own]).slice(0, total);
     const started = { place, network: where.network.key, channel: where.name, left, total: left.length, number: 0, scores: bare(), asked: null };
     games.set(place, started);
-    where.say(`Quiz time! ${count(started.total, "question")}, ${seconds.value} seconds for each. Just say the answer: the first right one gets the point.`);
+    const isSent = where.say(`Quiz time! ${count(started.total, "question")}, ${seconds.value} seconds for each. Just say the answer: the first right one gets the point.`);
     later(started, 3, there => next(there, started));
+    return isSent;
   },
 });
 applecat.on("unload", () => games.clear());

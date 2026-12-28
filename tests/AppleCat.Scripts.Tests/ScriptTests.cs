@@ -134,7 +134,10 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("calc", "/calc 99999999999 * 99999999999", "^That is too large", false)]
     [InlineData("calc", "/calc 9007199254740993 - 1", "^That is too large", false)]
     [InlineData("calc", "/calc 9007199254740991 + 2 - 9007199254740991", "^That is too large", false)]
-    [InlineData("calc", "/calc 1 / 0", "^Usage", false)]
+    [InlineData("calc", "/calc 1 / 0", "^Nothing can be divided by zero$", false)]
+    [InlineData("calc", "/calc 1 / (1 / 0)", "^Nothing can be divided by zero$", false)]
+    [InlineData("calc", "/calc 2 * (5 % (3 - 3))", "^Nothing can be divided by zero$", false)]
+    [InlineData("calc", "/calc 0 / 5", "= 0$")]
     [InlineData("calc", "/calc 2 3", "^Usage", false)]
     [InlineData("calc", "/calc (2", "^Usage", false)]
     [InlineData("calc", "/calc alert(1)", "^Usage", false)]
@@ -172,6 +175,7 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("translate", "/tr bonjour", "^Choose a LibreTranslate server first", false)]
     [InlineData("trout", "/trout alice", "^me slaps alice around a bit with a large trout$")]
     [InlineData("upsidedown", "/upsidedown Cat?", "^¿ʇɐↃ$")]
+    [InlineData("upsidedown", "/upsidedown ze\u0301", "^\u01DD\u0301z$|^e\u0301z$")]
     [InlineData("wide", "/wide Hi 5", "^Ｈｉ\u3000５$")]
     public void Commands_answer(string name, string typed, string expected, bool isDone = true) => OneThread.Run(async () =>
     {

@@ -1,5 +1,6 @@
 // Play Word Chain in a channel with /wordchain. Each word begins with the last letter of the one before
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Points count for every nick, also for one such as __proto__
 // @author Apple
 // @license GPL-3.0-or-later
@@ -173,8 +174,7 @@ const end = (where, game, start) => {
   const length = game.chain.length - 1;
   const { longest } = keptOf(game.place);
   if (length === 0) {
-    where.say(`${start} Nobody added a word.`);
-    return;
+    return where.say(`${start} Nobody added a word.`);
   }
 
   if (length > longest) {
@@ -182,7 +182,7 @@ const end = (where, game, start) => {
     store.set("kept", kept);
   }
 
-  where.say(`${start} The chain has ${count(length, "word")}, and the last was ${game.chain.at(-1).word}.${longest > 0 && length > longest ? " It is the longest here so far!" : ""} Points: ${ranked(game.scores)}.`);
+  return where.say(`${start} The chain has ${count(length, "word")}, and the last was ${game.chain.at(-1).word}.${longest > 0 && length > longest ? " It is the longest here so far!" : ""} Points: ${ranked(game.scores)}.`);
 };
 const wait = game => {
   const time = game.seconds;
@@ -315,11 +315,9 @@ applecat.command("wordchain", {
     switch (what) {
       case "help channel":
       case "help chan":
-        where.say(howToPlay(game?.seconds ?? seconds.value));
-        return;
+        return where.say(howToPlay(game?.seconds ?? seconds.value));
       case "stop":
-        end(where, game, "The game was stopped.");
-        return;
+        return end(where, game, "The game was stopped.");
       case "again":
         where.print(`The last word is ${game.chain.at(-1).word}. Next letter: ${letterOf(game)}. ${count(leftOf(game), "second")} left`);
         return;
@@ -335,8 +333,7 @@ applecat.command("wordchain", {
         store.set("kept", kept);
         wait(game);
         game.told = Date.now();
-        where.say(`${word} doesn't count. Back to ${game.chain.at(-1).word}. Next letter: ${letterOf(game)}`);
-        return;
+        return where.say(`${word} doesn't count. Back to ${game.chain.at(-1).word}. Next letter: ${letterOf(game)}`);
       }
       case "scores": {
         const { longest, points } = kept[place] ?? { longest: 0, points: {} };
@@ -344,8 +341,7 @@ applecat.command("wordchain", {
           return "Nobody has points here yet";
         }
 
-        where.say(`${longest > 0 ? `The longest chain in ${where.name} has ${count(longest, "word")}. ` : ""}Most points: ${ranked(points)}.`);
-        return;
+        return where.say(`${longest > 0 ? `The longest chain in ${where.name} has ${count(longest, "word")}. ` : ""}Most points: ${ranked(points)}.`);
       }
     }
 
@@ -386,8 +382,9 @@ applecat.command("wordchain", {
     }
 
     games.set(place, started);
-    where.say(`Word Chain! Say one word that begins with the last letter of the word before, such as cat, tiger, rabbit. There are ${count(time, "second")} for each.${helps.value ? " For help, say: wordchain help." : ""} The first word is ${word}. Next letter: ${letterOf(started)}`);
+    const isSent = where.say(`Word Chain! Say one word that begins with the last letter of the word before, such as cat, tiger, rabbit. There are ${count(time, "second")} for each.${helps.value ? " For help, say: wordchain help." : ""} The first word is ${word}. Next letter: ${letterOf(started)}`);
     wait(started);
+    return isSent;
   },
 });
 applecat.on("unload", () => games.clear());

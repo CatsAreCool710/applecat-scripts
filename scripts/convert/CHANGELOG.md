@@ -1,5 +1,9 @@
 # What is new in convert
 
+## 1.1.1
+
+- An alias or other command that uses it stops when the message couldn't be sent.
+
 ## 1.1.0
 
 - Converts volumes and speeds too, such as /convert 3 cups ml and /convert 60 mph.

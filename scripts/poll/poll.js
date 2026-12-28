@@ -1,5 +1,6 @@
 // Hold a vote in a channel with /poll. People vote with !vote
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Counts only votes that everyone in the channel could read
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
@@ -16,7 +17,7 @@ const results = ({ choices, votes }) =>
 applecat.command("poll", {
   usage: "QUESTION | CHOICE | CHOICE..., results or end",
   about: "Starts a poll here, shows you the votes so far, or ends it and says the result",
-  run(text, where) {
+  async run(text, where) {
     if (where.kind !== "channel") {
       return "A poll is held in a channel";
     }
@@ -31,12 +32,16 @@ applecat.command("poll", {
 
       if (word === "results") {
         where.print(`${poll.question} ${results(poll)}`);
-      } else {
-        polls.delete(place);
-        where.say(`Poll closed. ${poll.question} ${results(poll)}`);
+        return;
       }
 
-      return;
+      // The votes stay until everyone was told, so that it can be ended again.
+      const isTold = await where.say(`Poll closed. ${poll.question} ${results(poll)}`);
+      if (isTold) {
+        polls.delete(place);
+      }
+
+      return isTold;
     }
 
     const [question, ...choices] = text.split("|").map(p => p.trim()).filter(p => p);
@@ -49,7 +54,12 @@ applecat.command("poll", {
     }
 
     polls.set(place, { question, choices, votes: new Map() });
-    where.say(`Poll: ${question} Say !vote and a number: ${choices.map((c, i) => `${i + 1} ${c}`).join(", ")}.`);
+    const isSent = await where.say(`Poll: ${question} Say !vote and a number: ${choices.map((c, i) => `${i + 1} ${c}`).join(", ")}.`);
+    if (!isSent) {
+      polls.delete(place);
+    }
+
+    return isSent;
   },
 });
 

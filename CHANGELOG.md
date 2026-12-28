@@ -24,6 +24,11 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Fixed
 
+- translate and imgpaste ask you whether the address that is saved gets your key, and slashguard's second Enter only counts in the same conversation and soon.
+- replace never makes a command of a message, and imgpaste only says links.
+- A message or greeting that an old version kept by the name of a network never goes to another one with that name. later and greet list it instead.
+- An alias stops when a script's message couldn't be sent, in every script that says something.
+- calc tells when something is divided by zero, thread when a message is too far back, and chanserv when you name too many people. finduser counts everyone once, notes puts the account first, waiting deletes texts of closed chats too, and unscramble always comes to an end.
 - later keeps a message for the account of whoever it is for, translate and imgpaste send your key only to the site that it is for, the games count points for every nick, calc keeps the end of large numbers, and corrections looks only at the last message with the word.
 - The checks before a push look at exactly what is pushed.
 - What an outside audit found: seen, trivia, hangman, poll and karma leave private replies out, slashguard asks about every password for NickServ, later, remind and waiting neither lose nor keep things they shouldn't, notes aren't shown for a stranger with the same nick, and calc never gives a wrong whole number. Each script's changelog has its part.

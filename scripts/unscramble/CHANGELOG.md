@@ -1,5 +1,10 @@
 # What is new in unscramble
 
+## 1.1.2
+
+- Leaves out words that can't be mixed up, because every order of their letters is a word too, instead of never coming to an end.
+- An alias or other command that uses it stops when the message couldn't be sent.
+
 ## 1.1.1
 
 - Points count for every nick, also for one such as __proto__.

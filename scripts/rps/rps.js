@@ -1,5 +1,6 @@
 // Play rock, paper, scissors against AppleCat with /rps
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 An alias or other command that uses it stops when the message couldn't be sent
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Games
@@ -16,8 +17,7 @@ applecat.command("rps", {
     const word = text.toLowerCase();
     const score = store.get("score", none);
     if (word === "score") {
-      where.tell(`Rock, paper, scissors: ${score.won} won, ${score.lost} lost, ${score.drawn} drawn.`);
-      return;
+      return where.tell(`Rock, paper, scissors: ${score.won} won, ${score.lost} lost, ${score.drawn} drawn.`);
     }
 
     if (word === "reset") {
@@ -35,6 +35,6 @@ applecat.command("rps", {
     const end = ["drawn", "won", "lost"][(names.indexOf(yours) - names.indexOf(theirs) + 3) % 3];
     const nick = where.network.nick;
     store.set("score", { ...score, [end]: score[end] + 1 });
-    where.tell(`${nick} plays ${yours}, AppleCat plays ${theirs}: ${{ drawn: "it's a draw", won: `${nick} wins`, lost: "AppleCat wins" }[end]}.`);
+    return where.tell(`${nick} plays ${yours}, AppleCat plays ${theirs}: ${{ drawn: "it's a draw", won: `${nick} wins`, lost: "AppleCat wins" }[end]}.`);
   },
 });

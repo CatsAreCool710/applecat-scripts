@@ -1,5 +1,6 @@
 // Tell how many channels you are in and what you are there with /brag
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Counts nobody twice whose nick is written in two ways
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
@@ -30,7 +31,7 @@ applecat.command("brag", {
 
     const { ops, halfops, voices } = have;
     const networks = applecat.networks.filter(n => n.isConnected).length;
-    where.tell(`I am in ${count(channels.length, "channel")} while connected to ${count(networks, "network")}. `
+    return where.tell(`I am in ${count(channels.length, "channel")} while connected to ${count(networks, "network")}. `
       + (ops + halfops + voices === 0 ? "I have no power whatsoever."
         : `I have ${count(ops, "op")}, ${count(halfops, "halfop")} and ${count(voices, "voice")}, with power over ${count(under.size, "unique user")}.`));
   },

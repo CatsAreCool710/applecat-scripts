@@ -1,5 +1,6 @@
 // Roll dice with /roll 2d6
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 An alias or other command that uses it stops when the message couldn't be sent
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Games
@@ -15,6 +16,6 @@ applecat.command("roll", {
     }
 
     const rolled = Array.from({ length: dice }, () => 1 + Math.floor(Math.random() * sides));
-    where.tell(`/me rolls ${dice}d${sides}: ${rolled.join(" + ")}${dice > 1 ? ` = ${rolled.reduce((a, b) => a + b)}` : ""}`);
+    return where.tell(`/me rolls ${dice}d${sides}: ${rolled.join(" + ")}${dice > 1 ? ` = ${rolled.reduce((a, b) => a + b)}` : ""}`);
   },
 });

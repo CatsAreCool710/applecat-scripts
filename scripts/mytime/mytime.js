@@ -1,5 +1,6 @@
 // Tell others what time it is where you are, with /mytime
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 An alias or other command that uses it stops when the message couldn't be sent
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
@@ -27,6 +28,6 @@ applecat.command("mytime", {
   about: "Tells the conversation the time and date where you are, and how far that is from UTC",
   run(text, where) {
     const all = parts(new Date());
-    where.tell(says.value.replace(/\$(clock|day|zone)/g, (_, name) => all[name]));
+    return where.tell(says.value.replace(/\$(clock|day|zone)/g, (_, name) => all[name]));
   },
 });

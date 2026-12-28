@@ -1,5 +1,7 @@
 // The weather somewhere, in one line, with /weather
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
+// @change 1.0.2 Only says what the site answers when it is one ordinary line
 // @change 1.0.1 Takes what was pasted from several lines
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
@@ -21,11 +23,12 @@ applecat.command("weather", {
     try {
       const answer = await fetch(`https://wttr.in/${encodeURIComponent(place)}?format=3`);
       const line = applecat.plain(await answer.text()).trim();
-      if (!answer.ok || !line || line.length > 200) {
+      // It is said to others, so it has to be one line, and no action.
+      if (!answer.ok || !line || line.length > 200 || /^\/|[\r\n]/.test(line)) {
         return `The weather couldn't be fetched: ${answer.ok ? "the site answered with something else" : `the site answered ${answer.status}`}`;
       }
 
-      says ? where.tell(line) : where.print(line);
+      return says ? await where.tell(line) : where.print(line);
     } catch (mistake) {
       return `The weather couldn't be fetched: ${why(mistake)}`;
     }

@@ -1,5 +1,6 @@
 // Six chambers and one bullet, with /roulette. Nobody is kicked
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
@@ -19,17 +20,16 @@ applecat.command("roulette", {
     const place = placeOf(where);
     if (text.toLowerCase() === "spin") {
       guns.set(place, spun());
-      where.tell(`${nick} spins the cylinder: one bullet, six chambers.`);
-      return;
+      return where.tell(`${nick} spins the cylinder: one bullet, six chambers.`);
     }
 
     const gun = guns.get(place) ?? spun();
     guns.set(place, gun);
     if (++gun.pulled === gun.bullet) {
       guns.delete(place);
-      where.tell(`BANG! ${nick} is out. The cylinder is spun for the next player.`);
-    } else {
-      where.tell(`Click. ${nick} lives, chamber ${gun.pulled} of 6.`);
+      return where.tell(`BANG! ${nick} is out. The cylinder is spun for the next player.`);
     }
+
+    return where.tell(`Click. ${nick} lives, chamber ${gun.pulled} of 6.`);
   },
 });

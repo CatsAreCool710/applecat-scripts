@@ -1,5 +1,6 @@
 // Convert between units with /convert 5 miles km
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.1.0 Converts volumes and speeds too, such as /convert 3 cups ml and /convert 60 mph
 // @change 1.1.0 Takes two units that you typed before one that they could be together, as in 1 m m
 // @author Apple
@@ -55,6 +56,6 @@ applecat.command("convert", {
     }
 
     const line = `${from.say(value)} is ${to.say(answer)}`;
-    says ? where.tell(line) : where.print(line);
+    return says ? where.tell(line) : where.print(line);
   },
 });

@@ -1,5 +1,6 @@
 // Hangman for a whole channel, with /hangman
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Takes guesses only from what everyone in the channel could read
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
@@ -18,7 +19,7 @@ const shown = game => [...game.word].map(letter => game.tried.has(letter) ? lett
 applecat.command("hangman", {
   usage: "[stop]",
   about: "Starts a game of hangman here for everyone else to guess, or stops it",
-  run(text, where) {
+  async run(text, where) {
     if (where.kind !== "channel") {
       return "Hangman is played in a channel";
     }
@@ -31,8 +32,7 @@ applecat.command("hangman", {
       }
 
       games.delete(place);
-      where.say(`Hangman stopped. The word was ${game.word}.`);
-      return;
+      return where.say(`Hangman stopped. The word was ${game.word}.`);
     }
 
     if (game) {
@@ -41,7 +41,12 @@ applecat.command("hangman", {
 
     const started = { word: pick(words), tried: new Set(), wrong: 0 };
     games.set(place, started);
-    where.say(`Hangman! Say one letter, or the whole word: ${shown(started)}, ${started.word.length} letters. The sixth wrong guess loses.`);
+    const isSent = await where.say(`Hangman! Say one letter, or the whole word: ${shown(started)}, ${started.word.length} letters. The sixth wrong guess loses.`);
+    if (!isSent) {
+      games.delete(place);
+    }
+
+    return isSent;
   },
 });
 

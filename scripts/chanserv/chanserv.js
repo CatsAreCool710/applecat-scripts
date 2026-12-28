@@ -1,5 +1,7 @@
 // Get and give op and voice through ChanServ with short commands: /cop, /cdeop, /cvoice and /cdevoice
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Says so when you name more than 10 people, instead of leaving out the rest
+// @change 1.0.1 An alias or other command that uses it stops when the message couldn't be sent
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group For channels
@@ -13,19 +15,28 @@ const jobs = {
   cdevoice: ["DEVOICE", "takes your voice away"],
 };
 
+// More at once could get you disconnected for flooding.
+const most = 10;
+
 for (const [name, [word, does]] of Object.entries(jobs)) {
   applecat.command(name, {
     usage: "[NICK…]",
     about: `Has ChanServ do it: ${does}, or does so for the people you name`,
     complete: (words, where) => where.people.map(p => p.nick),
-    run(text, where) {
+    async run(text, where) {
       if (where.kind !== "channel") {
         return `Use /${name} in a channel`;
       }
 
       const nicks = text.split(/[\s,]+/).filter(n => n);
-      for (const nick of nicks.length > 0 ? nicks.slice(0, 10) : [where.network.nick]) {
-        where.run(`/cs ${word} ${where.name} ${nick}`);
+      if (nicks.length > most) {
+        return `/${name} takes up to ${most} nicks at once, and you gave ${nicks.length}. ChanServ wasn't asked`;
+      }
+
+      for (const nick of nicks.length > 0 ? nicks : [where.network.nick]) {
+        if (await where.network.say("ChanServ", `${word} ${where.name} ${nick}`) === false) {
+          return false;
+        }
       }
     },
   });

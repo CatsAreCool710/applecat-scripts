@@ -18,7 +18,7 @@ It says the words, the hints, the points and that help in the channel where you 
 
 What people say in the channel is never sent anywhere. Words of a page weren't chosen by anyone, so now and then there can be an odd or rude one.
 
-When another word has the same letters, that is right too, such as silent for listen. It knows them from 3of6game, 3esl and 2of5core of [12dicts](http://wordlist.aspell.net/12dicts) by Alan Beale, who released these lists to the public domain. Thank you!
+When another word has the same letters, that is right too, such as silent for listen. A word is left out when every order of its letters is a word, as nobody could mix it up. It knows them from 3of6game, 3esl and 2of5core of [12dicts](http://wordlist.aspell.net/12dicts) by Alan Beale, who released these lists to the public domain. Thank you!
 
 ## Installing
 

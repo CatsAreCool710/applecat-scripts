@@ -1,5 +1,6 @@
 // Read a reply with everything it answers, with /thread
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Says so when a message is further back than it can look, and doesn't load older ones in vain then
 // @change 1.1.0 Works for replies that came before the script was loaded, and gets older messages when the thread began further back
 // @author Apple
 // @license GPL-3.0-or-later
@@ -11,26 +12,30 @@
 
 // How often to look further back for what a reply answers.
 const mostLoads = 5;
+// As many of the newest lines as a script gets. Loading older ones doesn't help beyond them.
+const mostLines = 10_000;
 
 // What is there of a thread, the oldest first, with the lines by their ids.
 const threadOf = (where, id) => {
-  const lines = new Map(where.lines(20000).filter(l => l.id).map(l => [l.id, l]));
+  const all = where.lines(mostLines);
+  const lines = new Map(all.filter(l => l.id).map(l => [l.id, l]));
   const ids = [];
   for (let at = id; at && !ids.includes(at); at = lines.get(at)?.replyTo) {
     ids.unshift(at);
   }
 
-  return { lines, ids };
+  return { lines, ids, isFull: all.length >= mostLines };
 };
 
 const read = async (where, id) => {
-  let { lines, ids } = threadOf(where, id);
-  for (let i = 0; i < mostLoads && !lines.has(ids[0]) && await where.loadOlder() > 0; i++) {
-    ({ lines, ids } = threadOf(where, id));
+  let { lines, ids, isFull } = threadOf(where, id);
+  for (let i = 0; i < mostLoads && !isFull && !lines.has(ids[0]) && await where.loadOlder() > 0; i++) {
+    ({ lines, ids, isFull } = threadOf(where, id));
   }
 
   const known = ids.filter(i => lines.has(i));
-  where.print(`Thread of ${ids.length} messages${known.length < ids.length ? `, ${ids.length - known.length} of them not here any more` : ""}`);
+  const missing = ids.length - known.length;
+  where.print(`Thread of ${ids.length} messages${missing === 0 ? "" : isFull ? `, ${missing} of them not among the newest 10,000 lines here, which is as far back as /thread can look` : `, ${missing} of them not here any more`}`);
   known.map(i => lines.get(i)).forEach(l => where.print(l.kind === "action" ? `${l.sender} ${l.text}` : `${l.sender}: ${l.text}`));
 };
 
@@ -42,7 +47,7 @@ applecat.command("thread", {
       return "Usage: /thread, or /thread 2 for the reply before the last";
     }
 
-    const replies = where.lines(20000).filter(l => l.id && l.replyTo);
+    const replies = where.lines(mostLines).filter(l => l.id && l.replyTo);
     const reply = replies.at(-(Number(text) || 1));
     if (!reply) {
       return replies.length === 0 ? "There are no replies here yet" : `There ${replies.length === 1 ? "is only 1 reply" : `are only ${replies.length} replies`} here`;

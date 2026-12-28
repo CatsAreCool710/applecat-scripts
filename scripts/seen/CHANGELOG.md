@@ -1,5 +1,9 @@
 # What is new in seen
 
+## 1.0.4
+
+- An alias or other command that uses it stops when the message couldn't be sent.
+
 ## 1.0.3
 
 - Doesn't keep or repeat what someone wrote to you alone inside a channel, or only to its ops. Texts kept by older versions are deleted, once.

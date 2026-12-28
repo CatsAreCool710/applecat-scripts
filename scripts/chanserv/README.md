@@ -8,7 +8,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 ## Commands
 
-Each is for you, or for the people you name:
+Each is for you, or for the people you name, up to 10 at once:
 
 - `/cop [NICK…]`: ChanServ gives op.
 - `/cdeop [NICK…]`: ChanServ takes it away.

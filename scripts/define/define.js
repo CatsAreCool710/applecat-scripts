@@ -1,5 +1,6 @@
 // Look up what an English word means with /define
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Takes what was pasted from several lines
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
@@ -29,8 +30,8 @@ applecat.command("define", {
       }
 
       const { partOfSpeech, definitions } = (await answer.json())[0].meanings[0];
-      const line = `${word}${partOfSpeech ? `, ${partOfSpeech}` : ""}: ${definitions[0].definition}`;
-      says ? where.tell(line) : where.print(line);
+      const line = `${word}${partOfSpeech ? `, ${partOfSpeech}` : ""}: ${definitions[0].definition}`.replace(/\s+/g, " ");
+      return says ? await where.tell(line) : where.print(line);
     } catch (mistake) {
       return `The meaning couldn't be fetched: ${why(mistake)}`;
     }

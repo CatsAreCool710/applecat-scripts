@@ -1,9 +1,11 @@
 // Play Unscramble in a channel with /unscramble. The first to find the word gets the point
-// @version 1.1.1
+// @version 1.1.2
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Games
+// @change 1.1.2 Leaves out words that can't be mixed up, because every order of their letters is a word too, instead of never coming to an end
+// @change 1.1.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.1.1 Points count for every nick, also for one such as __proto__
 // @change 1.1.0 /unscramble about has words of its own for 26 subjects, and asks no site any more, as that needs a key from February 1, 2027. Other subjects are gone, but /unscramble from takes the words of any page
 // @change 1.1.0 In every game, all words with the same letters are right, such as silent for listen
@@ -75,15 +77,22 @@ const shuffled = list => {
 
   return all;
 };
-// Never a right answer itself. Capitals that stand alone are read one by one.
+// In how many ways the letters of a word can be put.
+const ordersOf = word => {
+  const seen = {};
+  return [...word].reduce((ways, letter, i) => ways * (i + 1) / (seen[letter] = (seen[letter] ?? 0) + 1), 1);
+};
+// Never a right answer itself, and null when hardly any order of the letters is wrong. Capitals that stand
+// alone are read one by one.
 const mixed = answers => {
-  const letters = [...answers[0]];
-  let all = shuffled(letters);
-  while (answers.includes(all.join(""))) {
-    all = shuffled(letters);
+  for (let i = 0; i < 200; i++) {
+    const all = shuffled([...answers[0]]);
+    if (!answers.includes(all.join(""))) {
+      return all.map(l => l.toUpperCase());
+    }
   }
 
-  return all.map(l => l.toUpperCase());
+  return null;
 };
 
 // For /unscramble about: the names of each subject, and its words.
@@ -150,7 +159,7 @@ const later = (game, time, run) => {
 const end = (where, game, start) => {
   applecat.stop(game.timer ?? 0);
   games.delete(game.place);
-  where.say(`${start} ${Object.keys(game.scores).length > 0 ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
+  return where.say(`${start} ${Object.keys(game.scores).length > 0 ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
 };
 const spelled = letters => letters.join(between[separator.value] ?? between.commas);
 const lettersOf = ({ kind, word, letters }) => `${kind}, ${count([...word].length, "letter")}: ${spelled(letters)}`;
@@ -192,11 +201,7 @@ const next = (where, game) => {
     return;
   }
 
-  const asked = game.left.shift();
-  // Any word with the same letters is right too, also one that the user added.
-  const letters = sorted(asked.word);
-  const answers = [...new Set([asked.word, ...game.known.filter(w => sorted(w) === letters), ...alike.get(letters) ?? []])];
-  game.asked = { ...asked, answers, letters: mixed(answers) };
+  game.asked = game.left.shift();
   game.number++;
   const time = game.seconds;
   game.ends = Date.now() + time * 1000;
@@ -310,6 +315,7 @@ applecat.command("unscramble", {
       return "Unscramble is played in a channel";
     }
 
+    await ready;
     const place = placeOf(where);
     const game = games.get(place);
     switch (what) {
@@ -318,15 +324,13 @@ applecat.command("unscramble", {
           return "Usage: /unscramble help, or /unscramble help channel to tell everyone here";
         }
 
-        where.say(howToPlay(game?.seconds ?? seconds.value));
-        return;
+        return where.say(howToPlay(game?.seconds ?? seconds.value));
       case "stop":
         if (!game) {
           return "There is no game here";
         }
 
-        end(where, game, game.asked ? `The game was stopped. The word was: ${game.asked.word}.` : "The game was stopped.");
-        return;
+        return end(where, game, game.asked ? `The game was stopped. The word was: ${game.asked.word}.` : "The game was stopped.");
       case "again":
         if (!game?.asked) {
           return game ? "The next word comes in a moment" : "There is no game here";
@@ -339,8 +343,7 @@ applecat.command("unscramble", {
           return "Nobody has points here yet";
         }
 
-        where.say(`Most points in ${where.name}: ${ranked(points[place])}.`);
-        return;
+        return where.say(`Most points in ${where.name}: ${ranked(points[place])}.`);
     }
 
     if (game) {
@@ -364,7 +367,6 @@ applecat.command("unscramble", {
     let kind = "";
     if (way) {
       const isAbout = way.toLowerCase() === "about";
-      await ready;
       const site = isAbout ? null : /^https?:\/\/([^\s\/?#@]+)(?:[\/?#]\S*)?$/i.exec(which);
       const subject = which.toLowerCase().replace(/\s+/g, " ");
       const found = subject === "anything" ? shuffled(subjects)[0] : subjects.find(s => s.names.includes(subject));
@@ -393,16 +395,40 @@ applecat.command("unscramble", {
       }
     }
 
-    const left = shuffled(words).slice(0, total);
-    const known = [...lists.flatMap(l => l.words), ...own, ...words.map(w => w.word)];
-    const started = { place, network: where.network.key, channel: where.name, left, known, total: left.length, seconds: time, number: 0, scores: bare(), asked: null };
+    // Any word with the same letters is right too, also one that the user added.
+    const known = new Map();
+    for (const word of [...lists.flatMap(l => l.words), ...own, ...words.map(w => w.word)]) {
+      const letters = sorted(word);
+      if (!known.has(letters)) {
+        known.set(letters, new Set(alike.get(letters)));
+      }
+
+      known.get(letters).add(word);
+    }
+
+    const left = [];
+    for (const one of shuffled(words)) {
+      const same = known.get(sorted(one.word));
+      const answers = ordersOf(one.word) > same.size ? [...same] : [];
+      const letters = answers.length > 0 ? mixed(answers) : null;
+      if (letters && left.push({ ...one, answers, letters }) === total) {
+        break;
+      }
+    }
+
+    if (left.length === 0) {
+      return "None of these words can be mixed up, because every order of their letters is a word too";
+    }
+
+    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, seconds: time, number: 0, scores: bare(), asked: null };
     if (!channelOf(started)) {
       return "You aren't in this channel now";
     }
 
     games.set(place, started);
-    where.say(`Unscramble! ${count(started.total, "word")}${kind ? ` ${kind}` : ""}, ${time} seconds for each. Put the letters in order and just say the word: the first to find it gets the point.${helps.value ? " For help, say: unscramble help" : ""}`);
+    const isSent = where.say(`Unscramble! ${count(started.total, "word")}${kind ? ` ${kind}` : ""}, ${time} seconds for each. Put the letters in order and just say the word: the first to find it gets the point.${helps.value ? " For help, say: unscramble help" : ""}`);
     later(started, 3, there => next(there, started));
+    return isSent;
   },
 });
 applecat.on("unload", () => games.clear());

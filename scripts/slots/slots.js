@@ -1,5 +1,6 @@
 // A fruit machine with pretend coins, with /slots
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Says numbers as the rest of AppleCat does
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
@@ -22,8 +23,7 @@ applecat.command("slots", {
     const word = text.toLowerCase();
     const coins = store.get("coins", 100);
     if (word === "coins") {
-      where.tell(`${nick} has ${count(coins, "coin")}.`);
-      return;
+      return where.tell(`${nick} has ${count(coins, "coin")}.`);
     }
 
     if (word === "reset") {
@@ -39,6 +39,6 @@ applecat.command("slots", {
     const got = [pick(reels), pick(reels), pick(reels)];
     const win = got.every(g => g === got[0]) ? three[got[0]] : got.filter(g => g === "cherry").length === 2 ? 5 : 0;
     store.set("coins", coins - 5 + win);
-    where.tell(`${got.join(", ")}: ${nick} ${win > 0 ? `wins ${count(win, "coin")}` : "loses 5 coins"}, and has ${coins - 5 + win}.`);
+    return where.tell(`${got.join(", ")}: ${nick} ${win > 0 ? `wins ${count(win, "coin")}` : "loses 5 coins"}, and has ${coins - 5 + win}.`);
   },
 });

@@ -1,5 +1,6 @@
 // Count nick++ and nick-- in your channels, and tell with /karma
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Counts only what everyone in the channel could read
 // @change 1.0.1 Keeps networks apart by themselves and not by their names, and counts [ann] and {ann} as one where the server does
 // @author Jeremiah Ticket
@@ -44,6 +45,6 @@ applecat.command("karma", {
   about: "Says how much karma someone has, or you",
   run(nick, where) {
     nick ||= where.network.nick;
-    where.tell(`${nick} has ${count(karma[keyOf(where.network, nick)] ?? 0, "point")} of karma.`);
+    return where.tell(`${nick} has ${count(karma[keyOf(where.network, nick)] ?? 0, "point")} of karma.`);
   },
 });

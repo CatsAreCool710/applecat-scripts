@@ -1,11 +1,16 @@
 // Work out sums with /calc 2 + 3 * 4
-// @version 1.0.3
+// @version 1.0.4
+// @change 1.0.4 Says so when something is divided by zero, also inside brackets, instead of giving a wrong answer
+// @change 1.0.4 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.3 Large numbers keep what is after the point, instead of becoming a wrong whole number
 // @change 1.0.2 Says so when a number in between is too large to work with
 // @change 1.0.1 Says so when a number in the sum is too large to work with
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
+
+// What can't be worked out, with what to say about it.
+const wrong = said => Object.assign(new RangeError(said), { said });
 
 // sum = product [+ product]..., product = value [* value]..., value = a number, (sum) or -value.
 const work = text => {
@@ -16,9 +21,8 @@ const work = text => {
 
   // Whole numbers past this one aren't exact any more, and an answer after them could be wrong.
   const checked = number => {
-    // One divided by zero is no number at all, which is told in another way.
-    if (Number.isFinite(number) && Math.abs(number) > Number.MAX_SAFE_INTEGER) {
-      throw new RangeError();
+    if (Math.abs(number) > Number.MAX_SAFE_INTEGER) {
+      throw wrong("That is too large to work out exactly");
     }
 
     return number;
@@ -41,6 +45,10 @@ const work = text => {
     let result = value();
     while (["*", "/", "%"].includes(parts[at])) {
       const sign = parts[at++], next = value();
+      if (sign !== "*" && next === 0) {
+        throw wrong("Nothing can be divided by zero");
+      }
+
       result = checked(sign === "*" ? result * next : sign === "/" ? result / next : result % next);
     }
 
@@ -71,7 +79,7 @@ applecat.command("calc", {
         throw mistake;
       }
 
-      return "That is too large to work out exactly";
+      return mistake.said ?? "That is too large to work out exactly";
     }
 
     if (!Number.isFinite(answer)) {
@@ -81,6 +89,6 @@ applecat.command("calc", {
     // Without the last digits, 0.1 + 0.2 is 0.3. Whole numbers have none too many, and large ones
     // would lose what is after the point.
     const line = `${asked} = ${Number.isInteger(answer) || Math.abs(answer) >= 1e14 ? answer : Number(answer.toPrecision(15))}`;
-    says ? where.tell(line) : where.print(line);
+    return says ? where.tell(line) : where.print(line);
   },
 });

@@ -1,5 +1,10 @@
 # What is new in calc
 
+## 1.0.4
+
+- Says so when something is divided by zero, also inside brackets, instead of giving a wrong answer.
+- An alias or other command that uses it stops when the message couldn't be sent.
+
 ## 1.0.3
 
 - Large numbers keep what is after the point, instead of becoming a wrong whole number.
