@@ -12,5 +12,7 @@
 - [ ] Its first lines have `@version`, `@author`, `@license` and `@group`, and the version went up.
 - [ ] Its folder has a `README.md` with every command and setting, and a `CHANGELOG.md` with this version. The list in the main `README.md` has it.
 - [ ] I wrote it, or may pass it on, and its license is a free one.
+- [ ] I tried it in AppleCat, with every command and setting. For an update, also over the version that people have now, with settings and formats changed there.
+- [ ] No setting, variable, command or choice went away or has another name. If one did, I say here what people have to do.
 - [ ] It says nothing to others unless the user asks.
 - [ ] I ran `tools/check.sh`, or am leaving that to the pull request.

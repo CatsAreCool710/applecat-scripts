@@ -87,6 +87,16 @@ public sealed partial class ScriptTests : IDisposable
         Assert.Equal(info.WorksIn(ClientKind.Cli), t.App.Extensions.Load(name, isPlugin: false) is null);
         Assert.Empty(t.Failures);
 
+        var its = t.App.Extensions.Find(name)!;
+
+        // What people have saved goes on working after an update.
+        SavedNames.Check(Path.Combine(Scripts, "..", "tests", "saved-names.txt"), name + " ",
+        [
+            .. its.Commands.Select(c => $"{name} /{c.Command.Name}"),
+            .. its.Variables.Select(v => $"{name} ${its.VariableSpace}.{v.Name}"),
+            .. its.Settings.SelectMany(s => s.Choices.Where(_ => !s.IsSwitch).Select(c => $"{name} {s.Name} = {c}").Append($"{name} {s.Name}")),
+        ]);
+
         // Its own pages tell what there is.
         var guide = File.ReadAllText(PathOf(name, "README.md"));
         Assert.StartsWith($"# {name}\n", guide.ReplaceLineEndings("\n"), StringComparison.Ordinal);

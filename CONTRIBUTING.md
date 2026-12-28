@@ -61,9 +61,49 @@ How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool7
 - Only code that you wrote or may pass on. Other people's code keeps their name and license.
 - Text in English, with no other IRC client named in it.
 
+## Updating your script
+
+People get your script from here, so a new version is a pull request too. A new version anywhere else doesn't reach them.
+
+1. Get the newest `dev` into your fork, and make a branch from it. Someone may have fixed something in your script meanwhile.
+2. Change it, and raise `@version`:
+   - 1.0.0 to 1.0.1 when you mended something.
+   - 1.0.0 to 1.1.0 when there is something new.
+   - 1.0.0 to 2.0.0 when people have to change something themselves. See [Changes that break things](#changes-that-break-things).
+3. Say what is new in a `// @change` line and in its `CHANGELOG.md`, and bring its `README.md` up to date.
+4. Try it, as below.
+5. Open the pull request against `dev`. Within a day after it is merged, AppleCat offers the new version to everyone who has it.
+
+## Trying it
+
+Try it in AppleCat itself before every pull request, also for a small change. The checks can't tell whether it is any good to use.
+
+- Use every command, and those with wrong or missing words too. Each one should answer.
+- Change every setting, and put it back.
+- **For an update:** install the version that people have now, change its settings and formats, and then load yours over it. All that you had set has to work as before.
+- Unload it and load it again, with `/script unload` and `/script load`. Nothing may be left running.
+- Try it in a terminal as well, if it is for one, or say that you couldn't.
+- Listen to it with a screen reader if you can. If you don't use one, say so, and someone else will.
+- What it says in a channel goes to a channel of your own, or to one where people know about it.
+
+Say in the pull request what you tried, on which system and with which AppleCat. "Not tried on Linux" is a good answer. Nothing at all isn't.
+
+## Changes that break things
+
+An update changes your script, but not what people have saved. Their formats, aliases, keys and quit messages still have the names from before. When `$song` became `$track`, others read "$song" in what they said.
+
+- **Settings, variables, commands and choices keep their names.** What they are called on the screen can change at any time.
+- **A better name comes beside the old one.** Keep the old one working, with the same value, and leave it out of the presets.
+- **A setting keeps its meaning.** If "on" would mean something else, make a new setting.
+- **The usual value** only counts for those who never changed it. A new one mustn't make scripts say more to others than before.
+- **What it has stored** is read in the old form too.
+- **When it can't be helped:** ask in an issue first. Raise the first number of the version, and begin what is new with what people have to do, such as "Choose your format again in its settings: $song is $track now".
+
+`tests/saved-names.txt` has the names of all scripts here, and a test fails when one goes away. `APPLECAT_WRITE_NAMES=1 tools/check.sh` puts new ones in. Take one out only when that was agreed on.
+
 ## Changing someone else's script
 
-Ask whoever wrote it first, in an issue, unless it is broken and you fix that.
+Ask whoever wrote it first, in an issue, unless it is broken and you fix that. Then it is the same as [updating your own](#updating-your-script).
 
 ## Removing a script
 
