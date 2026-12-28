@@ -6,6 +6,7 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Added
 
+- unscramble, a word game for a channel.
 - The tests run `/script check` on every script. Run it on yours before you send it.
 - corrections, finduser, chanserv and mytime.
 - emotes has two more faces.
