@@ -12,8 +12,12 @@
 // and the words of that game are sent to api.datamuse.com, which knows words. With /unscramble from
 // ADDRESS, only that page is asked for. What people say is never sent anywhere.
 
-const seconds = applecat.setting("seconds", { about: "Seconds to find a word", default: 60, least: 10, most: 300 });
+const seconds = applecat.setting("seconds", { about: "Seconds to find a word", default: 30, least: 10, most: 300 });
+const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 10, least: 0, most: 60 });
 const hints = applecat.setting("hints", { about: "Tell the first letter when half the time is over", default: true });
+// What is between the letters. With a comma, a screen reader pauses after each of them.
+const between = { commas: ", ", dashes: " - ", dots: ". ", spaces: " " };
+const separator = applecat.setting("separator", { about: "What is between the letters", default: "commas", choices: Object.keys(between) });
 const source = applecat.setting("source", { about: "Where words come from when you don't say, such as about music, or from and the address of a page. Empty for the game's own words", default: "" });
 const usual = 5;
 const most = 50;
@@ -65,7 +69,7 @@ const shuffled = list => {
 
   return all;
 };
-// Never a right answer itself. Capitals with spaces between them are read one by one.
+// Never a right answer itself. Capitals that stand alone are read one by one.
 const mixed = answers => {
   const letters = [...answers[0]];
   let all = shuffled(letters);
@@ -73,7 +77,7 @@ const mixed = answers => {
     all = shuffled(letters);
   }
 
-  return all.join(" ").toUpperCase();
+  return all.map(l => l.toUpperCase());
 };
 
 const ask = async query => {
@@ -149,7 +153,8 @@ const end = (where, game, start) => {
   games.delete(game.place);
   where.say(`${start} ${Object.keys(game.scores).length > 0 ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
 };
-const lettersOf = ({ kind, word, letters }) => `${kind}, ${count([...word].length, "letter")}: ${letters}`;
+const spelled = letters => letters.join(between[separator.value] ?? between.commas);
+const lettersOf = ({ kind, word, letters }) => `${kind}, ${count([...word].length, "letter")}: ${spelled(letters)}`;
 const next = async (where, game) => {
   if (game.left.length === 0) {
     end(where, game, "That was the last word.");
@@ -174,24 +179,35 @@ const next = async (where, game) => {
 
   game.asked = { ...asked, answers, letters: mixed(answers) };
   game.number++;
-  where.say(`Word ${game.number} of ${game.total}, ${lettersOf(game.asked)}`);
+  const time = game.seconds;
+  game.ends = Date.now() + time * 1000;
+  where.say(`Word ${game.number} of ${game.total}, ${lettersOf(game.asked)}. You have ${count(time, "second")}`);
   const timeUp = there => {
     const { word } = game.asked;
     game.asked = null;
     there.say(`Time's up. The word was: ${word}.`);
     later(game, 5, again => next(again, game));
   };
-  const time = seconds.value;
-  if (!hints.value) {
-    later(game, time, timeUp);
-    return;
+
+  // What is told before the end, and with how many seconds left. Two at nearly the same time would only be in the way.
+  const steps = [];
+  if (hints.value) {
+    steps.push({ left: Math.ceil(time / 2), tell: () => `Hint: it begins with ${[...game.asked.word][0].toUpperCase()}. The letters are ${spelled(game.asked.letters)}. ` });
   }
 
-  const half = Math.floor(time / 2);
-  later(game, half, there => {
-    there.say(`Hint: it begins with ${[...game.asked.word][0].toUpperCase()}. The letters are ${game.asked.letters}`);
-    later(game, time - half, timeUp);
-  });
+  if (warning.value > 0 && [time, ...steps.map(s => s.left)].every(l => Math.abs(l - warning.value) >= 3) && warning.value < time) {
+    steps.push({ left: warning.value, tell: () => "" });
+  }
+
+  steps.sort((a, b) => b.left - a.left);
+  const wait = left => {
+    const step = steps.shift();
+    later(game, left - (step?.left ?? 0), step ? there => {
+      there.say(`${step.tell()}${count(step.left, "second")} left`);
+      wait(step.left);
+    } : timeUp);
+  };
+  wait(time);
 };
 
 applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPublic }) => {
@@ -221,9 +237,9 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPubl
 });
 
 applecat.command("unscramble", {
-  usage: "[NUMBER] [about SUBJECT, or from ADDRESS], or stop, again, scores, or add WORDS",
-  about: "Starts a game of 5 mixed-up words here, or as many as you say. about takes words about a subject, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, and add keeps words of your own",
-  complete: ws => ws.length === 1 ? ["about", "from", "stop", "again", "scores", "add"] : null,
+  usage: "[NUMBER] [time SECONDS] [about SUBJECT, or from ADDRESS], or stop, again, scores, or add WORDS",
+  about: "Starts a game of 5 mixed-up words here, or as many as you say. time is how long there is for each word, about takes words about a subject, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, and add keeps words of your own",
+  complete: ws => ws.length === 1 ? ["time", "about", "from", "stop", "again", "scores", "add"] : null,
   async run(text, where) {
     const [, first, rest] = /^(\S*)\s*([^]*)$/.exec(text.trim());
     const what = first.toLowerCase();
@@ -264,7 +280,7 @@ applecat.command("unscramble", {
           return game ? "The next word comes in a moment" : "There is no game here";
         }
 
-        where.print(`Word ${game.number} of ${game.total}, ${lettersOf(game.asked)}`);
+        where.print(`Word ${game.number} of ${game.total}, ${lettersOf(game.asked)}. ${count(Math.max(1, Math.ceil((game.ends - Date.now()) / 1000)), "second")} left`);
         return;
       case "scores":
         if (!points[place]) {
@@ -279,11 +295,16 @@ applecat.command("unscramble", {
       return "There is a game here already. /unscramble stop ends it";
     }
 
-    const [, number, given] = /^(\d*)\s*([^]*)$/.exec(text.trim());
+    const [, number, limit, given] = /^(\d*)\s*(?:time\s+(\d+)(?!\S)\s*)?([^]*)$/i.exec(text.trim());
+    const time = Number(limit ?? seconds.value);
+    if (time < 10 || time > 300) {
+      return "The time for each word can be from 10 to 300 seconds, such as /unscramble time 45";
+    }
+
     const total = Number(number || usual);
     const [, way, which] = /^(?:(about|from)\s+(\S[^]*))?$/i.exec(given || source.value.trim()) ?? [, "wrong"];
     if (way === "wrong" || total < 1 || total > most) {
-      return given || !source.value.trim() || total < 1 || total > most ? `Usage: /unscramble, /unscramble 10 for 10 words, up to ${most}, /unscramble about space, or /unscramble from https://example.org`
+      return given || !source.value.trim() || total < 1 || total > most ? `Usage: /unscramble, /unscramble 10 for 10 words, up to ${most}, /unscramble time 45, /unscramble about space, or /unscramble from https://example.org`
         : "The setting for where words come from has to begin with about or from";
     }
 
@@ -315,13 +336,13 @@ applecat.command("unscramble", {
     }
 
     const left = shuffled(words).slice(0, total);
-    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, number: 0, scores: {}, asked: null, looksUp: kind.startsWith("about") };
+    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, seconds: time, number: 0, scores: {}, asked: null, looksUp: kind.startsWith("about") };
     if (!channelOf(started)) {
       return "You aren't in this channel now";
     }
 
     games.set(place, started);
-    where.say(`Unscramble! ${count(started.total, "word")}${kind ? ` ${kind}` : ""}, ${seconds.value} seconds for each. Put the letters in order and just say the word: the first to find it gets the point.`);
+    where.say(`Unscramble! ${count(started.total, "word")}${kind ? ` ${kind}` : ""}, ${time} seconds for each. Put the letters in order and just say the word: the first to find it gets the point.`);
     later(started, 3, there => next(there, started));
   },
 });

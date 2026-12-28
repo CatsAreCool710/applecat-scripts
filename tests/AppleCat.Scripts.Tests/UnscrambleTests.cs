@@ -57,21 +57,21 @@ public sealed partial class ScriptTests
             return await next;
         }
 
-        const string Start = @"Unscramble! 1 word, 60 seconds for each\. Put the letters in order and just say the word: the first to find it gets the point\.";
-        const string Letters = "(?!O X É)[OXÉ] [OXÉ] [OXÉ]";
-        foreach (var wrong in new[] { "stop", "again", "scores", "0", "51", "what", "3 4", "about", "about <space>", "from", "from space", "from ftp://example.org", "from https://ann:pass@example.org" })
+        const string Start = @"Unscramble! 1 word, 30 seconds for each\. Put the letters in order and just say the word: the first to find it gets the point\.";
+        const string Letters = "(?!O, X, É)[OXÉ], [OXÉ], [OXÉ]";
+        foreach (var wrong in new[] { "stop", "again", "scores", "0", "51", "what", "3 4", "time", "time 9", "time 301", "3 time 4x", "about", "about <space>", "from", "from space", "from ftp://example.org", "from https://ann:pass@example.org" })
         {
             Assert.False(await Type(t, "/unscramble " + wrong, cats));
         }
 
         Assert.True(await Type(t, "/unscramble 1", cats));
         await Says(Start);
-        var asked = await Says($"Word 1 of 1, an animal, 3 letters: {Letters}");
+        var asked = await Says($@"Word 1 of 1, an animal, 3 letters: {Letters}\. You have 30 seconds");
         Assert.False(await Type(t, "/unscramble", cats));
 
         // Only the user hears them again.
         Assert.True(await Type(t, "/unscramble again", cats));
-        Assert.Equal(asked.Split(" :")[^1], Last(t));
+        Assert.Matches("^" + asked.Split(" :")[^1].Replace("You have 30 seconds", @"\d+ seconds left", StringComparison.Ordinal) + "$", Last(t));
         await server.Send(":bob!b@h PRIVMSG #cats :an ox?", ":bob!b@h PRIVMSG @#cats :oxe", ":alice!a@h PRIVMSG #cats :OXE!", ":bob!b@h PRIVMSG #cats :ox\u00e9");
         await Says(@"alice found it: oxé\. That's 1 point\.");
         await Says(@"That was the last word\. Points: alice 1\.");
@@ -79,8 +79,9 @@ public sealed partial class ScriptTests
         // Nobody finds it this time.
         Assert.True(await Type(t, "/unscramble 1", cats));
         await Says(Start);
-        await Says($"Word 1 of 1, an animal, 3 letters: {Letters}");
-        await Says($@"Hint: it begins with O\. The letters are {Letters}");
+        await Says($@"Word 1 of 1, an animal, 3 letters: {Letters}\. You have 30 seconds");
+        await Says($@"Hint: it begins with O\. The letters are {Letters}\. 15 seconds left");
+        await Says("10 seconds left");
         await Says(@"Time's up\. The word was: oxé\.");
         await Says(@"That was the last word\. Nobody got a point\.");
         Assert.True(await Type(t, "/unscramble scores", cats));
@@ -91,14 +92,68 @@ public sealed partial class ScriptTests
         Assert.Equal("Added lollipop. There is 1 word of your own", Last(t));
         Assert.False(await Type(t, "/unscramble add lollipop", cats));
         Assert.True(await Type(t, "/set unscramble.hints off", cats));
+        Assert.False(await Type(t, "/set unscramble.separator stars", cats));
+        Assert.True(await Type(t, "/set unscramble.separator dashes", cats));
         Assert.True(await Type(t, "/unscramble", cats));
         await Says(@"Unscramble! 2 words, .*");
-        await Says(@"Word 1 of 2, (an animal, 3|any word, 8) letters: .*");
+        await Says(@"Word 1 of 2, (an animal, 3|any word, 8) letters: \w( - \w)+\. You have 30 seconds");
+        Assert.True(await Type(t, "/set unscramble.separator spaces", cats));
+        await Says("10 seconds left");
         await Says(@"Time's up\. .*");
-        await Says(@"Word 2 of 2, .*");
+        await Says(@"Word 2 of 2, (an animal, 3|any word, 8) letters: \w( \w)+\. You have 30 seconds");
         Assert.True(await Type(t, "/unscramble stop", cats));
         await Says(@"The game was stopped\. The word was: \w+\. Nobody got a point\.");
         Assert.False(await Type(t, "/unscramble stop", cats));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void The_time_to_unscramble_is_told_and_can_be_chosen() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "unscramble", """
+            const real = applecat.after;
+            applecat.after = (time, run) => real(time > 5 ? 0.4 : 0.01, run);
+            lists.splice(0, lists.length, { kind: "an animal", words: ["kitten", "puppy"] });
+            """);
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice bob", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 3, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        async Task Says(string expected)
+        {
+            var next = server.Expect("PRIVMSG");
+            await Until(t, () => next.IsCompleted, expected);
+            Assert.Matches($":{expected}$", await next);
+        }
+
+        // Another time for one game only. What would be told at nearly the same time as the hint isn't told twice.
+        Assert.True(await Type(t, "/unscramble 1 time 20", cats));
+        await Says(@"Unscramble! 1 word, 20 seconds for each\. .*");
+        await Says("Word 1 of 1, .* You have 20 seconds");
+        await Says("Hint: .* 10 seconds left");
+        await Says(@"Time's up\. .*");
+        await Says("That was the last word.*");
+        Assert.True(await Type(t, "/set unscramble.seconds 90", cats));
+        Assert.True(await Type(t, "/set unscramble.warning 60", cats));
+        Assert.True(await Type(t, "/unscramble 1", cats));
+        await Says(@"Unscramble! 1 word, 90 seconds for each\. .*");
+        await Says("Word 1 of 1, .* You have 90 seconds");
+        await Says("60 seconds left");
+        await Says("Hint: .* 45 seconds left");
+        await Says(@"Time's up\. .*");
+        await Says("That was the last word.*");
+        Assert.True(await Type(t, "/set unscramble.warning 0", cats));
+        Assert.True(await Type(t, "/set unscramble.hints off", cats));
+        Assert.True(await Type(t, "/unscramble time 10", cats));
+        await Says(@"Unscramble! 2 words, 10 seconds for each\. .*");
+        await Says("Word 1 of 2, .* You have 10 seconds");
+        Assert.True(await Type(t, "/unscramble stop", cats));
+        await Says("The game was stopped.*");
         Assert.Empty(t.Failures);
     });
 
@@ -146,8 +201,8 @@ public sealed partial class ScriptTests
 
         // Only common words of one part, and what others say isn't sent. Another word with the same letters is right too.
         Assert.True(await Type(t, "/unscramble 9 about  Being  Quiet", cats));
-        await Says(@"Unscramble! 1 word about Being Quiet, 60 seconds for each\. .*");
-        await Says("Word 1 of 1, about Being Quiet, 6 letters: (?!L I S T E N|S I L E N T)[LISTEN ]{11}");
+        await Says(@"Unscramble! 1 word about Being Quiet, 30 seconds for each\. .*");
+        await Says("Word 1 of 1, about Being Quiet, 6 letters: (?!L, I, S, T, E, N|S, I, L, E, N, T)([LISTEN], ){5}[LISTEN]\\. You have 30 seconds");
         await server.Send(":bob!b@h PRIVMSG #cats :teslin", ":alice!a@h PRIVMSG #cats :Silent");
         await Says(@"alice found it: silent\. That's 1 point\.");
         await Says(@"That was the last word\. .*");
