@@ -1,5 +1,9 @@
 # What is new in corrections
 
+## 1.0.1
+
+- Only looks at the last message that has the word, and not at older ones when that needs no correction.
+
 ## 1.0.0
 
 - The first version.

@@ -59,6 +59,19 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("a cat sat", "cat food", "s/cat/cat/")]
+    [InlineData("teh cat sat", "I like the cat", "*the")]
+    public void Only_the_last_message_with_the_word_is_corrected(string older, string last, string correction) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        Cats(t);
+        Install(t, "corrections");
+        Assert.DoesNotContain(Heard(t, In("#cats", "alice", older), In("#cats", "alice", last), In("#cats", "alice", correction)), s => s.Contains("meant", StringComparison.Ordinal));
+        Assert.Contains(Heard(t, In("#cats", "alice", "nothing of it"), In("#cats", "alice", "s/sat/sits/")), s => s.EndsWith(older.Replace("sat", "sits", StringComparison.Ordinal), StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void People_are_found_by_what_is_known_of_them() => OneThread.Run(async () =>
     {

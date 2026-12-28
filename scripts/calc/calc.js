@@ -1,5 +1,6 @@
 // Work out sums with /calc 2 + 3 * 4
-// @version 1.0.2
+// @version 1.0.3
+// @change 1.0.3 Large numbers keep what is after the point, instead of becoming a wrong whole number
 // @change 1.0.2 Says so when a number in between is too large to work with
 // @change 1.0.1 Says so when a number in the sum is too large to work with
 // @author Jeremiah Ticket
@@ -77,8 +78,9 @@ applecat.command("calc", {
       return "Usage: /calc [-s] SUM, such as /calc (2 + 3) * 4";
     }
 
-    // Without the last digits, 0.1 + 0.2 is 0.3. Whole numbers have none too many.
-    const line = `${asked} = ${Number.isInteger(answer) ? answer : Number(answer.toPrecision(12))}`;
+    // Without the last digits, 0.1 + 0.2 is 0.3. Whole numbers have none too many, and large ones
+    // would lose what is after the point.
+    const line = `${asked} = ${Number.isInteger(answer) || Math.abs(answer) >= 1e14 ? answer : Number(answer.toPrecision(15))}`;
     says ? where.tell(line) : where.print(line);
   },
 });

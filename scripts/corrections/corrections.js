@@ -1,5 +1,6 @@
 // Hear what someone meant when they correct a message, such as with s/teh/the/ or *the
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Only looks at the last message that has the word, and not at older ones when that needs no correction
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
@@ -33,11 +34,11 @@ const substitution = text => {
   return found && { from: found[1].replaceAll("\\/", "/"), to: found[2].replaceAll("\\/", "/"), flags: found[3] ?? "" };
 };
 
-// What is looked for is only text, never a pattern: a stranger wrote it.
+// What is looked for is only text, never a pattern: a stranger wrote it. Null when it isn't there.
 const substitute = (text, { from, to, flags }) => {
   const [where, what] = flags.includes("i") ? [text.toLowerCase(), from.toLowerCase()] : [text, from];
-  if (where.length !== text.length) {
-    return text;
+  if (where.length !== text.length || !where.includes(what)) {
+    return null;
   }
 
   let made = "";
@@ -53,7 +54,7 @@ const substitute = (text, { from, to, flags }) => {
   return made + text.slice(at);
 };
 
-// The word that is nearest to the right one, if one is near enough to be a slip.
+// The word that is nearest to the right one, if one is near enough to be a slip. Null when none is.
 const mend = (text, right) => {
   const wanted = right.toLowerCase();
   let best = null;
@@ -68,7 +69,7 @@ const mend = (text, right) => {
     }
   }
 
-  return best ? text.slice(0, best.index) + right + text.slice(best.index + best.word.length) : text;
+  return best ? text.slice(0, best.index) + right + text.slice(best.index + best.word.length) : null;
 };
 
 applecat.on("message", ({ network, where, sender, text, isOwn, isHistory, kind }) => {
@@ -87,9 +88,13 @@ applecat.on("message", ({ network, where, sender, text, isOwn, isHistory, kind }
   const earlier = where.lines(200).filter(l => l.kind === "message" && l.sender && network.same(l.sender, sender.name)).slice(-back).reverse();
   for (const line of earlier) {
     const old = applecat.plain(line.text).trim();
-    const mended = old === said ? old : swap ? substitute(old, swap) : mend(old, right);
-    if (mended !== old) {
-      where.print(`${sender.name} meant: ${mended.slice(0, 400)}`);
+    const mended = old === said ? null : swap ? substitute(old, swap) : mend(old, right);
+    if (mended !== null) {
+      // The last message with the word is the one that is meant, also when nothing in it changes.
+      if (mended !== old) {
+        where.print(`${sender.name} meant: ${mended.slice(0, 400)}`);
+      }
+
       return;
     }
   }
