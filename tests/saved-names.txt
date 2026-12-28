@@ -21,6 +21,11 @@ convert /convert
 corrections corrections.star
 define /define
 dice /roll
+eights /eights
+eights eights.helps
+eights eights.joining
+eights eights.seconds
+eights eights.warning
 emotes /disapprove
 emotes /facepalm
 emotes /lenny
