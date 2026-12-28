@@ -1,5 +1,6 @@
 // Play Word Chain in a channel with /wordchain. Each word begins with the last letter of the one before
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Points count for every nick, also for one such as __proto__
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
@@ -72,22 +73,25 @@ const meant = word => {
 };
 const games = new Map();
 
+// Without what objects bring along, since a nick can be __proto__ too.
+const bare = scores => Object.assign(Object.create(null), scores);
 // For each channel, the longest chain and who has how many points.
 let kept = store.get("kept", {});
 // By the network itself, whatever it is called.
 const upgrade = () => {
   kept = applecat.rekey(kept, (one, other) => {
-    const points = { ...one.points };
+    const points = bare(one.points);
     for (const [nick, score] of Object.entries(other.points)) {
       points[nick] = { nick: score.nick, points: score.points + (points[nick]?.points ?? 0) };
     }
 
     return { longest: Math.max(one.longest, other.longest), points };
   });
+  Object.values(kept).forEach(its => { its.points = bare(its.points); });
 };
 upgrade();
 applecat.on("ready", upgrade);
-const keptOf = place => kept[place] ??= { longest: 0, points: {} };
+const keptOf = place => kept[place] ??= { longest: 0, points: bare() };
 const give = (scores, key, nick, points) => {
   const total = (scores[key]?.points ?? 0) + points;
   if (total > 0) {
@@ -376,7 +380,7 @@ applecat.command("wordchain", {
     }
 
     const word = firstWord();
-    const started = { place, network: where.network.key, channel: where.name, seconds: time, chain: [{ word }], used: new Set([word]), scores: {}, allowed: new Set(), fresh: [], note: "", noted: 0, told: Date.now(), helped: 0 };
+    const started = { place, network: where.network.key, channel: where.name, seconds: time, chain: [{ word }], used: new Set([word]), scores: bare(), allowed: new Set(), fresh: [], note: "", noted: 0, told: Date.now(), helped: 0 };
     if (!channelOf(started)) {
       return "You aren't in this channel now";
     }

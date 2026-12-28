@@ -1,9 +1,10 @@
 // Play Unscramble in a channel with /unscramble. The first to find the word gets the point
-// @version 1.1.0
+// @version 1.1.1
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Games
+// @change 1.1.1 Points count for every nick, also for one such as __proto__
 // @change 1.1.0 /unscramble about has words of its own for 26 subjects, and asks no site any more, as that needs a key from February 1, 2027. Other subjects are gone, but /unscramble from takes the words of any page
 // @change 1.1.0 In every game, all words with the same letters are right, such as silent for listen
 // @change 1.1.0 Tab offers the subjects
@@ -46,17 +47,20 @@ const why = mistake => mistake?.message ?? String(mistake);
 const isWord = text => /^\p{L}{3,20}$/u.test(text) && new Set(text).size > 1;
 
 const own = store.get("own", []);
+// Without what objects bring along, since a nick can be __proto__ too.
+const bare = scores => Object.assign(Object.create(null), scores);
 let points = store.get("points", {});
 // By the network itself, whatever it is called.
 const upgrade = () => {
   points = applecat.rekey(points, (one, other) => {
-    const both = { ...one };
+    const both = bare(one);
     for (const [nick, score] of Object.entries(other)) {
       both[nick] = { nick: score.nick, points: score.points + (both[nick]?.points ?? 0) };
     }
 
     return both;
   });
+  Object.keys(points).forEach(place => { points[place] = bare(points[place]); });
 };
 upgrade();
 applecat.on("ready", upgrade);
@@ -243,7 +247,7 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPubl
   // Taken at once, so that only the first one gets the point.
   const nick = isOwn ? network.nick : sender.name;
   game.asked = null;
-  const all = points[game.place] ??= {};
+  const all = points[game.place] ??= bare();
   for (const scores of [game.scores, all]) {
     const key = network.fold(nick);
     scores[key] = { nick, points: (scores[key]?.points ?? 0) + 1 };
@@ -391,7 +395,7 @@ applecat.command("unscramble", {
 
     const left = shuffled(words).slice(0, total);
     const known = [...lists.flatMap(l => l.words), ...own, ...words.map(w => w.word)];
-    const started = { place, network: where.network.key, channel: where.name, left, known, total: left.length, seconds: time, number: 0, scores: {}, asked: null };
+    const started = { place, network: where.network.key, channel: where.name, left, known, total: left.length, seconds: time, number: 0, scores: bare(), asked: null };
     if (!channelOf(started)) {
       return "You aren't in this channel now";
     }

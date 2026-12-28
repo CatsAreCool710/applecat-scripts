@@ -27,6 +27,36 @@ public sealed partial class ScriptTests
     [InlineData("/trivia add What is this?", "^Usage")]
     public void What_trivia_cannot_do_is_told(string typed, string expected) => Commands_answer("trivia", typed, expected, isDone: false);
 
+    [Theory]
+    [InlineData("trivia", "points", "points['here']")]
+    [InlineData("unscramble", "points", "points['here']")]
+    [InlineData("wordchain", "kept", "kept['here'].points")]
+    public void Points_count_for_any_nick(string game, string all, string place) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var kept = game == "wordchain" ? """{ longest: 3, points: old }""" : "old";
+        Install(t, game, $$$"""
+            applecat.command("give", (_, where) => {
+              const old = JSON.parse('{"__proto__":{"nick":"__proto__","points":2},"ann":{"nick":"ann","points":1}}');
+              store.set("{{{all}}}", { here: {{{kept}}} });
+              {{{all}}} = store.get("{{{all}}}");
+              upgrade();
+              const scores = {{{place}}};
+              scores["__proto__"] = { nick: "__proto__", points: scores["__proto__"].points + 1 };
+              store.set("{{{all}}}", {{{all}}});
+              {{{all}}} = store.get("{{{all}}}");
+              upgrade();
+              const fresh = bare();
+              fresh["__proto__"] = { nick: "__proto__", points: 1 };
+              where.print(`${ranked({{{place}}})}; ${ranked(fresh)}`);
+            });
+            """);
+        Assert.True(await Type(t, "/give", cats));
+        Assert.Equal("__proto__ 3, ann 1; __proto__ 1", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void A_quiz_is_played() => OneThread.Run(async () =>
     {

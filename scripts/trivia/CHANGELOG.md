@@ -1,5 +1,9 @@
 # What is new in trivia
 
+## 1.0.2
+
+- Points count for every nick, also for one such as __proto__.
+
 ## 1.0.1
 
 - Takes answers only from what everyone in the channel could read.

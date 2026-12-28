@@ -1,5 +1,6 @@
 // Hold a quiz in a channel with /trivia. The first right answer gets the point
-// @version 1.0.1
+// @version 1.0.2
+// @change 1.0.2 Points count for every nick, also for one such as __proto__
 // @change 1.0.1 Takes answers only from what everyone in the channel could read
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Apple
@@ -96,17 +97,20 @@ const parse = line => {
 const simple = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/^(?:the|a|an|its|it s|it is) (?=.)/, "");
 
 const own = store.get("own", []);
+// Without what objects bring along, since a nick can be __proto__ too.
+const bare = scores => Object.assign(Object.create(null), scores);
 let points = store.get("points", {});
 // By the network itself, whatever it is called.
 const upgrade = () => {
   points = applecat.rekey(points, (one, other) => {
-    const both = { ...one };
+    const both = bare(one);
     for (const [nick, score] of Object.entries(other)) {
       both[nick] = { nick: score.nick, points: score.points + (both[nick]?.points ?? 0) };
     }
 
     return both;
   });
+  Object.keys(points).forEach(place => { points[place] = bare(points[place]); });
 };
 upgrade();
 applecat.on("ready", upgrade);
@@ -173,7 +177,7 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPubl
   const [answer] = game.asked.answers;
   const nick = isOwn ? network.nick : sender.name;
   game.asked = null;
-  const all = points[game.place] ??= {};
+  const all = points[game.place] ??= bare();
   for (const scores of [game.scores, all]) {
     const key = network.fold(nick);
     scores[key] = { nick, points: (scores[key]?.points ?? 0) + 1 };
@@ -239,7 +243,7 @@ applecat.command("trivia", {
     }
 
     const left = shuffled([...questions, ...own]).slice(0, total);
-    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, number: 0, scores: {}, asked: null };
+    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, number: 0, scores: bare(), asked: null };
     games.set(place, started);
     where.say(`Quiz time! ${count(started.total, "question")}, ${seconds.value} seconds for each. Just say the answer: the first right one gets the point.`);
     later(started, 3, there => next(there, started));

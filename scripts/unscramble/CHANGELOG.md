@@ -1,5 +1,9 @@
 # What is new in unscramble
 
+## 1.1.1
+
+- Points count for every nick, also for one such as __proto__.
+
 ## 1.1.0
 
 - /unscramble about has words of its own for 26 subjects, and asks no site any more, as that needs a key from February 1, 2027. Other subjects are gone, but /unscramble from takes the words of any page
