@@ -133,6 +133,107 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
+    public void A_message_for_later_goes_to_the_account_and_not_to_the_nick() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "later", """
+            const given = [];
+            applecat.networks[0].constructor.prototype.notice = async (nick, text) => { given.push(`${nick}: ${text.replace(/^.*?: /, "")}`); return true; };
+            applecat.command("given", (_, where) => where.print(`given ${given.join()}`));
+            """);
+        async Task Given(string expected)
+        {
+            await Type(t, "/given", cats);
+            Assert.Equal(("given " + expected).Trim(), Last(t).Trim());
+        }
+
+        // Known by the account while they are here, and after they left.
+        cats.SetPeople([new(new("me"), ""), new(new("alice", "a", "h", "AlicesAccount"), ""), new(new("bob"), "")]);
+        Assert.True(await Type(t, "/later alice one", cats));
+        Assert.EndsWith("logged in as AlicesAccount", Last(t), StringComparison.Ordinal);
+        t.Network.Handle(In("#cats", "carol", "hi") with { Account = "carols" });
+        Assert.True(await Type(t, "/later Carol two", cats));
+        Assert.EndsWith("logged in as carols", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/later bob three", cats));
+        Assert.EndsWith("whoever has the nick then gets it", Last(t), StringComparison.Ordinal);
+
+        // Someone else with the nick gets nothing, and the owner does under another one.
+        cats.SetPeople([new(new("me"), "")]);
+        t.Network.Handle(In("#cats", "alice", "hi"));
+        t.Network.Handle(In("alice", "alice", "hi") with { Account = "eve" });
+        await Given("");
+        t.Network.Handle(In("#cats", "alice2", "hi") with { Account = "alicesaccount" });
+        await Given("alice2: one");
+
+        // The first private message of someone, before there is a window for it.
+        Assert.Null(t.Network.Find("bob"));
+        t.Network.Handle(In("bob", "bob", "hello"));
+        await Given("alice2: one,bob: three");
+        Assert.True(await Type(t, "/later", cats));
+        Assert.Contains("For Carol with the account carols", Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData("translate", "translate.server", "/tr bonjour", "https://one.test", "https://two.test")]
+    [InlineData("imgpaste", "imgpaste.address", "/imgme cat.png", "https://one.test/api.php", "https://two.test/api.php")]
+    public void A_key_only_goes_to_the_site_that_it_is_for(string name, string setting, string command, string one, string two) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, name, """
+            let status = 200;
+            let sent = "";
+            globalThis.fetch = async (address, options) => {
+              sent = `${JSON.stringify(options).includes("madeUpKey") ? "key" : "none"} ${options.redirect}`;
+              const said = { translatedText: "x", detectedLanguage: { language: "ru", confidence: 9 }, upload: { file: "https://p.test/1" } };
+              return { ok: status === 200, status, text: async () => JSON.stringify(said), json: async () => said };
+            };
+            applecat.command("status", text => { status = Number(text); });
+            applecat.command("sent", (_, where) => where.print(`sent ${sent}`));
+            """);
+        async Task Sent(string expected)
+        {
+            await Type(t, command, cats);
+            await Type(t, "/sent", cats);
+            Assert.Equal("sent " + expected, Last(t));
+        }
+
+        var word = command.Split(' ')[0].Replace("me", "", StringComparison.Ordinal);
+        await Type(t, $"/set {setting} {one}", cats);
+        await Sent("none follow");
+        Assert.True(await Type(t, $"{word} signin madeUpKey1", cats));
+        await Sent("key manual");
+        await Type(t, $"/set {setting} {two}", cats);
+        await Sent("none follow");
+        await Type(t, "/status 401", cats);
+        Assert.False(await Type(t, command, cats));
+        Assert.Contains("The API key is for another", Last(t), StringComparison.Ordinal);
+
+        // A place that leads elsewhere gets no further.
+        await Type(t, $"/set {setting} {one}", cats);
+        await Type(t, "/status 302", cats);
+        Assert.False(await Type(t, command, cats));
+        Assert.Contains("leads to another address", Last(t), StringComparison.Ordinal);
+        await Type(t, "/status 200", cats);
+        await Sent("key manual");
+
+        // The same key again is for the one that is chosen now, and never goes out for others to read.
+        await Type(t, $"/set {setting} {two}", cats);
+        Assert.True(await Type(t, $"{word} signin madeUpKey1", cats));
+        await Sent("key manual");
+        foreach (var (address, expected) in new[] { ("http://two.test", "none follow"), ("http://localhost.two.test", "none follow"), ("http://localhost:5000", "key manual"), ("http://127.0.0.1/a", "key manual") })
+        {
+            await Type(t, $"/set {setting} {address}", cats);
+            await Type(t, $"{word} signin madeUpKey1", cats);
+            await Sent(expected);
+        }
+
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
     public void Who_waits_is_forgotten_in_time_and_their_text_with_the_history() => OneThread.Run(async () =>
     {
         await using var t = App();

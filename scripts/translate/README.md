@@ -21,7 +21,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 They are on a page of their own in the settings, and `/set translate.server` changes one from the message box.
 
 - **LibreTranslate server, such as https://translate.example.org** (`translate.server`)
-- **API key, if the server wants one** (`translate.api_key`): kept with your passwords
+- **API key, if the server wants one** (`translate.api_key`): kept with your passwords. Only the server that you gave it for gets it, over https or on this computer. When you choose another server, `/tr signin` takes the key for that one
 - **Your language, as a code such as en or de** (`translate.language`): `en` unless you change it
 - **Translate messages as they come** (`translate.automatic`): on unless you change it
 - **Also languages written with the letters of yours, which asks the server much more often** (`translate.same_letters`): off unless you change it

@@ -1,5 +1,7 @@
 // Translate what you can't read, through a LibreTranslate server that you choose
-// @version 1.0.2
+// @version 1.0.3
+// @change 1.0.3 The server's key only goes to the server that you gave it for, and not to one that you choose later or to where a server leads
+// @change 1.0.3 The key is only sent over https, or to this computer itself
 // @change 1.0.2 Sends nothing that still waited once you turn translating off or choose another server
 // @change 1.0.2 /tr signin asks for the server's key, if it wants one, and /tr signout deletes it
 // @change 1.0.1 Translates the first message of a new private chat too, and goes on after a failure
@@ -18,6 +20,34 @@ const key = applecat.key("LibreTranslate", { optional: true, command: "tr", abou
 const language = applecat.setting("language", { about: "Your language, as a code such as en or de", default: "en" });
 const isOn = applecat.setting("automatic", { about: "Translate messages as they come", default: true });
 const sameLetters = applecat.setting("same_letters", { about: "Also languages written with the letters of yours, which asks the server much more often", default: false });
+
+// A key belongs to the server that it was given for, and goes nowhere else: not to one that is chosen
+// later, not to where that leads, and not unencrypted, except to this computer itself.
+const siteOf = address => {
+  const [, scheme, host] = /^(https?):\/\/(?:[^\/?#\\]*@)?([^\/?#\\]+)/i.exec(address.trim()) ?? [];
+  return host ? `${scheme}://${host}`.toLowerCase() : "";
+};
+const isSafe = site => site.startsWith("https://") || /^http:\/\/(?:localhost|127(?:\.\d+){3}|\[::1\])(?::\d+)?$/.test(site);
+const bind = () => {
+  if (key.value && !store.get("key_site")) {
+    store.set("key_site", siteOf(server.value));
+  }
+};
+bind();
+applecat.on("settingChanged", e => {
+  if (e.name === "api_key") {
+    store.remove("key_site");
+  }
+
+  bind();
+});
+const keyNow = () => {
+  const site = siteOf(server.value);
+  return !key.value ? { why: key.missing }
+    : store.get("key_site") !== site ? { why: "The API key is for another server, so this one didn't get it. /tr signin takes one for this server" }
+    : !isSafe(site) ? { why: "The API key is only sent to an address with https" }
+    : { value: key.value, why: key.refused };
+};
 
 const longest = 500;
 
@@ -51,14 +81,20 @@ const isForeign = text => {
 };
 
 const translate = async text => {
+  const its = keyNow();
   const answer = await fetch(`${server.value.trim().replace(/\/+(translate\/*)?$/, "")}/translate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ q: text, source: "auto", target: language.value, format: "text", ...(key.value && { api_key: key.value }) }),
+    body: JSON.stringify({ q: text, source: "auto", target: language.value, format: "text", ...(its.value && { api_key: its.value }) }),
+    redirect: its.value ? "manual" : "follow",
   });
   if (!answer.ok) {
     if (answer.status === 401 || answer.status === 403) {
-      throw new Error(key.value ? key.refused : key.missing);
+      throw new Error(its.why);
+    }
+
+    if (answer.status >= 300 && answer.status < 400) {
+      throw new Error("the server leads to another address, which doesn't get your API key. Choose that one in the settings if you trust it");
     }
 
     let said = "";
