@@ -55,6 +55,14 @@ notes notes.on_message
 poll /poll
 quote /quotes
 rainbow /rainbow
+rather /rather
+rather rather.gross
+rather rather.helps
+rather rather.names
+rather rather.pause
+rather rather.questions
+rather rather.seconds
+rather rather.warning
 remind /remind
 replace /replace
 reverse /reverse
