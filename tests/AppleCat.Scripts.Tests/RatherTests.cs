@@ -101,6 +101,9 @@ public sealed partial class ScriptTests
         Assert.Matches(@"^Would you rather 1, fly, or 2, swim\? 2 people answered\. 30 seconds left$", Last(t));
         Assert.True(await Type(t, "2", cats));
         await says("2");
+
+        // One's own message is only counted once it is in the channel, which can be after the server has it.
+        await Said(t, server, cats);
         Assert.True(await Type(t, "/rather next", cats));
         await says(@"The answers\. 1, fly: alice and bob\. 2, swim: me\. Most chose 1, 2 of 3\.");
 
@@ -139,6 +142,27 @@ public sealed partial class ScriptTests
         }
 
         Assert.Equal("There is no game here", Last(t));
+    }));
+
+    [Fact]
+    public void Who_changes_nick_has_one_answer_in_rather() => OneThread.Run(() => WithRather(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/rather 3", cats));
+        await says(RatherStart);
+        for (var at = 1; at <= 3; at++)
+        {
+            var (old, now) = at % 2 == 1 ? ("alice", "alice2") : ("alice2", "alice");
+            await Said(t, server, cats, old + " 1", "bob 1", "carol " + (at == 2 ? "1" : "2"));
+            await server.Send($":{old}!a@h NICK {now}");
+            await Said(t, server, cats, now + " 1");
+            Assert.True(await Type(t, "/rather next", cats));
+            await says(at == 2 ? @"The answers\. .* Everyone agrees!" : $@"The answers\. 1, \w+: (bob and {now}|{now} and bob)\. 2, \w+: carol\. Most chose 1, 2 of 3\.{(at == 3 ? $@" That was the last question\. (bob and {now}|{now} and bob) are the most alike, with the same choice 3 of 3 times\." : "")}");
+            if (at < 3)
+            {
+                Assert.True(await Type(t, "/rather next", cats));
+                await says($@"Question {at + 1} of 3\. .*");
+            }
+        }
     }));
 
     [Fact]

@@ -4,6 +4,7 @@
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
 // @group Games
+// @apps gui cli
 // @file questions.txt Questions with two choices, written for this script; Apple; GPL-3.0-or-later
 // @file gross.txt Disgusting questions, written for this script; Apple; GPL-3.0-or-later
 //
@@ -221,6 +222,28 @@ applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, 
   if (choice && game.isOpen && kind === "message" && (!isFromBot || relayedBy)) {
     const nick = isOwn ? network.nick : sender.name;
     game.votes.set(network.fold(nick), { key: network.fold(nick), nick, choice: choice[1] ? 1 : 2 });
+  }
+});
+
+// Whoever changes nick is still the same person, who has one answer and the choices from before.
+applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
+  const [old, key] = [network.fold(oldNick), network.fold(newNick)];
+  for (const game of games.values()) {
+    if (game.network !== network.key || old === key) {
+      continue;
+    }
+
+    const vote = game.votes.get(old);
+    if (vote) {
+      game.votes.delete(old);
+      game.votes.set(key, { ...vote, key, nick: newNick });
+    }
+
+    const person = game.people.get(old);
+    if (person) {
+      game.people.delete(old);
+      game.people.set(key, { nick: newNick, chosen: new Map([...game.people.get(key)?.chosen ?? [], ...person.chosen]) });
+    }
   }
 });
 
