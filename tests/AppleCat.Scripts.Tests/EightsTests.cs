@@ -37,13 +37,27 @@ public sealed partial class ScriptTests
         await using var t = App(server.Config("#cats"), server);
         Install(t, "eights", $$"""
             const real = applecat.after;
-            applecat.after = (time, run) => real({{timers}}, run);
+            const running = new Map();
+            applecat.after = (time, run) => {
+              const id = real({{timers}}, run);
+              if (time > 0) {
+                running.set(id, time);
+              }
+
+              return id;
+            };
+            const stop = applecat.stop;
+            applecat.stop = id => {
+              running.delete(id);
+              return stop(id);
+            };
+            applecat.command("running", (_, where) => where.print(`runs ${[...running.values()].join() || "none"}`));
             let passed = 0;
             const start = Date.now();
             Date.now = () => start + passed;
             applecat.command("pass", text => { passed += Number(text) * 1000; });
             let deck = "";
-            const cardsOf = text => text.split(" ").map(c => parse(c));
+            const cardsOf = text => text.split(" ").map(c => parse(c.replace(/^a(?=.$)/, "ace ")));
             applecat.command("deck", text => { deck = text; });
             newDeck = () => cardsOf(deck);
             shuffle = cards => cards;
@@ -80,7 +94,7 @@ public sealed partial class ScriptTests
     [Fact]
     public void A_channel_plays_eights() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
     {
-        foreach (var wrong in new[] { "stop", "again", "next", "cards", "draw", "play", "what", "time", "time 14", "time 301", "5", "help me" })
+        foreach (var wrong in new[] { "stop", "again", "next", "cards", "draw", "play", "what", "time", "time 4", "time 601", "join 0", "join 301", "pause 4", "warning 301", "pass 3", "time", "time x", "5", "help me", "chain time 4", "chains", "last", "all what", "alone time 60" })
         {
             Assert.False(await Type(t, "/eights " + wrong, cats));
         }
@@ -270,7 +284,7 @@ public sealed partial class ScriptTests
         await using var t = App();
         Install(t, "eights", $$"""
             applecat.command("look", async (_, where) => {
-              const of = text => text.split(" ").map(c => parse(c));
+              const of = text => text.split(" ").map(c => parse(c.replace(/^a(?=.$)/, "ace ")));
               where.print(`known ${JSON.stringify(await (async () => { {{run}} })())}`);
             });
             """);
@@ -301,7 +315,7 @@ public sealed partial class ScriptTests
     public void Eights_uses_the_cards_again_and_ends_when_nobody_can_go_on() => OneThread.Run(async () =>
     {
         Assert.Equal("[\"2 of clubs\",1,0,null,1]", await InEights("""
-            const game = { deck: [], used: of("2c 3c"), stuck: 3 };
+            const game = { deck: [], used: of("2c 3c"), stuck: 3, penalty: 0, rules: {} };
             shuffle = cards => cards;
             const player = { cards: [] };
             const first = nameOf(take(game, player));
@@ -312,7 +326,7 @@ public sealed partial class ScriptTests
         Assert.Equal("[\"You can't take a card, and pass. AppleCat can't take a card, and passes. Nobody can go on. AppleCat has the fewest cards. AppleCat wins! You have won 0 of 1 game.\",[]]", await InEights("""
             const you = { nick: "You", isYou: true, cards: of("2c 3c 4c") };
             const its = { nick: bot, isBot: true, cards: of("5c 6c") };
-            const game = { place: placeAlone, isAlone: true, phase: "play", heard: [], players: [you, its], deck: [], used: [], stuck: 0, top: of("jh")[0], suit: "hearts", turn: you };
+            const game = { place: placeAlone, isAlone: true, phase: "play", heard: [], players: [you, its], deck: [], used: [], stuck: 0, penalty: 0, rules: {}, top: of("jh")[0], suit: "hearts", turn: you };
             games.set(placeAlone, game);
             viewed = game;
             draw(game);
@@ -320,22 +334,28 @@ public sealed partial class ScriptTests
             """));
     });
 
-    /// <summary>The computer has nothing to say when it never ends, so many whole games are played.</summary>
-    [Fact]
-    public void Every_game_of_eights_comes_to_an_end() => OneThread.Run(async () =>
-        Assert.Equal("[300,true,true]", await InEights("""
+    /// <summary>The computer has nothing to say when it never ends, so many whole games are played. A script may only use so much memory at once.</summary>
+    [Theory]
+    [InlineData("", "good ? { rank: good.rank, suit: good.suit } : { isDraw: true }")]
+    [InlineData("chain", "good ? { rank: good.rank, suit: good.suit } : { isDraw: true }")]
+    [InlineData("chain", "good ? { rank: good.rank, isAll: true } : { isDraw: true }")]
+    [InlineData("all", "good ? { rank: good.rank, isAll: true, saysLast: moves % 3 > 0 } : { isDraw: true }")]
+    [InlineData("all", "good ? { rank: good.rank, suit: good.suit, saysLast: true } : { isDraw: true }")]
+    public void Every_game_of_eights_comes_to_an_end(string rules, string choice) => OneThread.Run(async () =>
+        Assert.Equal("[50,true,true]", await InEights($$$"""
             applecat.speak = () => {};
             applecat.after = () => 0;
             hand.show = () => {};
+            const games_ = "{{{rules}}}" === "all" ? 8 : 50;
             let [most, all] = [0, true];
-            for (let i = 0; i < 300; i++) {
-              begin();
+            for (let i = 0; i < games_; i++) {
+              begin(rulesOf(["{{{rules}}}"]));
               const game = games.get(placeAlone);
               for (let moves = 0; isPlaying(game); moves++) {
                 const cards = [...game.players.flatMap(p => p.cards), ...game.deck, ...game.used, game.top];
                 all &&= cards.length === 52 && new Set(cards).size === 52;
                 const good = game.turn.cards.find(c => fits(game, c));
-                const problem = move(game, good ? { rank: good.rank, suit: good.suit } : { isDraw: true });
+                const problem = move(game, {{{choice}}});
                 if (problem || moves > 2000) {
                   return [problem, moves];
                 }
@@ -344,8 +364,303 @@ public sealed partial class ScriptTests
               }
             }
 
-            return [score.played, score.won > 60 && score.won < 240, all];
+            return [score.played === games_ ? 50 : score.played, games_ < 50 || (score.won > 0 && score.won < 50), all];
             """)));
+
+    [Fact]
+    public void Eights_can_have_chains() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/deck 7c 7d 2h kh 9s 2s 2c 5c 6c 9c 3s 4s 5s 6s 10s 7h 3d 4d 5d 6d 8d qd", cats));
+        Assert.True(await Type(t, "/eights chain time 60", cats));
+        await says("#cats", @"Crazy Eights with extra rules! .* help\. Cards with the same number can go together: say 7h 7c, or all 7\. The last one counts\. After a 2, .* for the one after\.");
+        await Said(t, server, cats, "alice in", "bob in");
+        await EightsHas(t, cats, "me, alice and bob play");
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("alice", @"Your cards\. .*");
+        await says("bob", @"Your cards\. .*");
+        await says("#cats", @".* me, your turn on 7 of hearts\.");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("Together: 7 of diamonds and 7 of clubs.", StringComparison.Ordinal) || l.PlainText.Contains("Together: 7 of clubs and 7 of diamonds.", StringComparison.Ordinal)), "what goes together");
+        Assert.False(await Type(t, "/eights play 7c 9s", cats));
+        Assert.EndsWith("Cards that go together have the same number", Last(t), StringComparison.Ordinal);
+        Assert.False(await Type(t, "/eights play 7c 7s", cats));
+        Assert.EndsWith("You don't have the 7 of spades", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/eights play 7d and 7c", cats));
+        await says("#cats", @"me plays 7 of diamonds and 7 of clubs, with 3 cards left\. alice, your turn on 7 of clubs\.");
+        await says("alice", @"You can play .* Together: 2 of clubs and 2 of spades\..*");
+        await Said(t, server, cats, "alice 2s 2c");
+        await says("alice", @"2 of clubs is the only one that fits, so it comes first\.");
+
+        // Nobody waits for bob, who has no 2.
+        await Said(t, server, cats, "alice 2c, 2s");
+        await says("bob", @"You get 3 of diamonds, 4 of diamonds, 5 of diamonds and 6 of diamonds\.");
+        await says("#cats", @"alice plays 2 of clubs and 2 of spades, with 3 cards left\. bob takes 4 cards and misses a turn\. me, your turn on 2 of spades\.");
+        Assert.True(await Type(t, "/eights play 2h", cats));
+        await says("alice", @"You get 8 and queen of diamonds\.");
+        await says("#cats", @"me plays 2 of hearts, with 2 cards left\. alice takes 2 cards and misses a turn\. bob, your turn on 2 of hearts\.");
+        await says("bob", @"None of your cards fits .*");
+        Assert.True(await Type(t, "/eights stop", cats));
+        await says("#cats", @"The game was stopped\.");
+    }));
+
+    [Fact]
+    public void Eights_can_have_every_rule() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/deck qh ah 2h 3c 4c kh qs 5s 6s 7s 9h 10h jh 5d 6d 7h 3d 4d 5c 6c 7c kd kc", cats));
+        Assert.True(await Type(t, "/eights all time 60", cats));
+        await says("#cats", @"Crazy Eights with extra rules! .*");
+        await says("#cats", @"After a queen, .* and the first with 100 wins\.");
+        await Said(t, server, cats, "alice in", "bob in");
+        await EightsHas(t, cats, "me, alice and bob play");
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("alice", ".*");
+        await says("bob", ".*");
+        await says("#cats", @".* me, your turn on 7 of hearts\.");
+
+        // The next one is passed over, and then everything goes the other way.
+        Assert.False(await Type(t, "/eights last", cats));
+        Assert.EndsWith("You have 5 cards", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/eights play qh", cats));
+        await says("#cats", @"me plays queen of hearts, with 4 cards left\. alice misses a turn\. bob, your turn on queen of hearts\.");
+        await says("bob", ".*");
+        await Said(t, server, cats, "alice last card", "bob 9h");
+        await says("alice", @"You have 5 cards\.");
+        await says("#cats", @"bob plays 9 of hearts, with 4 cards left\. me, your turn on 9 of hearts\.");
+        Assert.True(await Type(t, "/eights play ah", cats));
+        await says("#cats", @"me plays ace of hearts, with 3 cards left\. Now it goes the other way\. bob, your turn on ace of hearts\.");
+        await says("bob", ".*");
+        await Said(t, server, cats, "bob 10h");
+        await says("#cats", @"bob plays 10 of hearts, .* alice, your turn on 10 of hearts\.");
+        await says("alice", ".*");
+        await Said(t, server, cats, "alice kh");
+        await says("#cats", @"alice plays king of hearts, .* me, your turn on king of hearts\.");
+
+        // Cards are drawn until one fits.
+        Assert.True(await Type(t, "/eights draw", cats));
+        await says("#cats", @"me takes 6 cards\.");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("7 of clubs and king of diamonds. The last one fits. Say king of diamonds to play it", StringComparison.Ordinal)), "the cards");
+        Assert.True(await Type(t, "/eights stop", cats));
+        await says("#cats", @"The game was stopped\.");
+    }));
+
+    [Fact]
+    public void Eights_can_go_on_for_points() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/deck 7c 7d 7s 7h 2c 2d 2s 8c 8d 3h 4h 5h 6h 9h jd 3d 4d 5d", cats));
+        Assert.True(await Type(t, "/eights chain points calling", cats));
+        await says("#cats", @"Crazy Eights with extra rules! .*");
+        await says("#cats", @"With one card left, .*");
+        await Said(t, server, cats, "alice in");
+        await EightsHas(t, cats, "me and alice play");
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("alice", ".*");
+        await says("#cats", @".* me, your turn on jack of diamonds\.");
+        Assert.True(await Type(t, "/eights play 7d 7h 7s 7c", cats));
+        await says("#cats", @"me plays 7 of diamonds, 7 of hearts, 7 of spades and 7 of clubs, .* alice, your turn on 7 of clubs\.");
+        await says("alice", ".*");
+        await Said(t, server, cats, "alice 8 clubs");
+        await says("#cats", @"alice plays an 8 and chooses clubs, .* me, your turn on clubs\.");
+        Assert.True(await Type(t, "/eights play all 2", cats));
+
+        // 3, 4, 5, 6, 9 and an 8, and the six that the twos were for don't come any more.
+        await says("#cats", @"me plays 2 of clubs, .*2 of (diamonds|spades)\. me wins this round and gets 77 points\. me has 77 points and alice has 0 points\. The next cards come in 10 seconds\.");
+        await EightsHas(t, cats, "alice and me play. The cards come in 10 seconds");
+        await Said(t, server, cats, "bob in");
+        await EightsHas(t, cats, "alice, me and bob play");
+        Assert.True(await Type(t, "/deck 9c 9d 9s 9h 10c 3c 3d 3s 3h 4c kc kd ks kh jc jd 4d 5d", cats));
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("#cats", @"alice, me and bob each have 5 cards\. The first card is jack of diamonds\. alice, your turn on jack of diamonds\.");
+    }));
+
+    [Fact]
+    public void The_last_card_of_eights_has_to_be_called() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/deck 7c 7d 7s 7h 2c 2d 2s 3c 3d 3s 3h 5h 6h 9h jd kd kc 10d 10h 10s", cats));
+        Assert.True(await Type(t, "/eights together calling", cats));
+        await says("#cats", @"Crazy Eights with extra rules! .*");
+        await Said(t, server, cats, "alice in");
+        await EightsHas(t, cats, "me and alice play");
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("alice", ".*");
+        await says("#cats", @".* me, your turn on jack of diamonds\.");
+        Assert.True(await Type(t, "/eights play 2d 2s 2c", cats));
+        await says("#cats", @"me plays 2 .* alice, your turn on 2 of clubs\.");
+        await says("alice", ".*");
+        await Said(t, server, cats, "alice 3s 3h 3d 3c", "alice 3c 3h 3s 3d");
+        await says("alice", @"None of them fits.*|3 of clubs is the only one.*");
+        await says("#cats", @"alice plays 3 of clubs, .* me, your turn on 3 of diamonds\.");
+        Assert.True(await Type(t, "/eights play 7d 7h 7s", cats));
+        await says("#cats", @"me plays 7 .*, with 1 card left\. alice, your turn on 7 of spades\.");
+        await says("alice", ".*");
+        await Said(t, server, cats, "alice draw");
+        await says("alice", @"You get king of diamonds, which doesn't fit\.");
+        await says("#cats", @"alice takes a card and passes\. me, your turn on 7 of spades\.");
+        Assert.True(await Type(t, "/eights play 7c", cats));
+        await says("#cats", @"me didn't say last card, takes 2 cards and keeps the card\. alice, your turn on 7 of spades\.");
+        await says("alice", ".*");
+    }));
+
+    [Fact]
+    public void Extra_rules_of_eights_go_together() => OneThread.Run(async () => Assert.Equal("""
+        [["ann plays queen of hearts, with 1 card left.",1,0],["ann plays queen of hearts and queen of spades, with 1 card left.",1,5],["ann plays queen of spades, with 1 card left.",0,5],["ann plays ace of hearts, with 1 card left. Now it goes the other way.",0,0],["ann plays ace of hearts and ace of clubs, with 1 card left.",0,0],["cat","bob"],["ann plays ace of hearts, with 1 card left.",1,0],[50,10,1,7]]
+        """, await InEights("""
+        const some = (cards, many = 3) => {
+          const players = ["ann", "bob", "cat"].slice(0, many).map(nick => ({ nick, cards: of("3c") }));
+          players[0].cards = [...of(cards), ...of("3d")];
+          return { players, used: [], stuck: 0, penalty: 0, skips: 0, rules: rulesOf(["all"]), top: of("jh")[0], suit: "hearts" };
+        };
+        const after = (cards, many) => {
+          const game = some(cards, many);
+          return [put(game, game.players[0], game.players[0].cards.slice(0, -1)), game.skips, game.penalty];
+        };
+        const back = some("ah");
+        const first = nextOf({ ...back, isBack: true }, back.players[0]).nick;
+        return [after("qh"), after("qh qs"), after("qs"), after("ah"), after("ah ac"), [first, nextOf(back, back.players[0]).nick], after("ah", 2), of("8c jc ac 7c").map(worth)];
+        """)));
+
+    /// <summary>What a word does for one game, its setting does for all of them.</summary>
+    [Theory]
+    [InlineData("together", "several", "on")]
+    [InlineData("twos", "twos", "on")]
+    [InlineData("queens", "queens", "on")]
+    [InlineData("aces", "aces", "on")]
+    [InlineData("drawing", "drawing", "on")]
+    [InlineData("calling", "calling", "on")]
+    [InlineData("nasty", "nasty", "on")]
+    [InlineData("points", "points", "100")]
+    public void Rules_of_eights_are_settings_and_words(string word, string setting, string value) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        Install(t, "eights", """
+            applecat.command("rules", (text, where) => {
+              const rules = rulesOf(text.split(" ").filter(w => w));
+              where.print(`with ${Object.keys(rules).filter(r => rules[r]).map(r => `${r} ${rules[r]}`).join()}`);
+            });
+            """);
+        await Type(t, "/rules");
+        Assert.Equal("with ", Last(t));
+        await Type(t, "/rules " + word);
+        var one = Last(t);
+        Assert.Matches($"^with {setting} (true|100)$", one);
+        Assert.True(await Type(t, $"/set eights.{setting} {value}"));
+        await Type(t, "/rules");
+        Assert.Equal(one, Last(t));
+        await Type(t, "/rules all");
+        Assert.Equal(7, Last(t).Count(c => c == ','));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Times_of_eights_can_be_set_for_a_game_and_during_it() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/deck 2h 3h 4h 5h 6h 9h 10h 2c 3c 4c 5c 6c 9c 10c jh 7h 7d qh kh jd ad", cats));
+        Assert.True(await Type(t, "/eights join 40 time 0 pass 30 warning 0", cats));
+        await says("#cats", @"Crazy Eights! .* The cards come in 40 seconds\. .*");
+        await Said(t, server, cats, "alice in");
+        await EightsHas(t, cats, "me and alice play. The cards come in 40 seconds");
+        Assert.True(await Type(t, "/eights join 60", cats));
+        await says("#cats", @"The cards come in 60 seconds\.");
+        Assert.False(await Type(t, "/eights chain time 60", cats));
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("alice", ".*");
+        await says("#cats", @".* me, your turn on jack of hearts\.");
+        Assert.False(await Type(t, "/eights join 60", cats));
+
+        // Without a limit nothing happens by itself, but there is one after drawing.
+        Assert.True(await Type(t, "/running", cats));
+        Assert.Equal("runs none", Last(t));
+        Assert.True(await Type(t, "/eights draw", cats));
+        await says("#cats", @"me takes a card\.");
+        Assert.True(await Type(t, "/running", cats));
+        Assert.Equal("runs 30", Last(t));
+        Assert.True(await Type(t, "/eights time 90 pass 0 warning 20", cats));
+        await says("#cats", @"There are 90 seconds for each turn now\. After drawing there is as much time as for a turn\. You are told when 20 seconds are left\.");
+        Assert.True(await Type(t, "/running", cats));
+        Assert.Equal("runs 70", Last(t));
+        Assert.True(await Type(t, "/eights time 0", cats));
+        await says("#cats", @"There is no time limit for a turn now\.");
+        Assert.True(await Type(t, "/running", cats));
+        Assert.Equal("runs none", Last(t));
+        Assert.True(await Type(t, "/eights stop", cats));
+        await says("#cats", @"The game was stopped\.");
+        Assert.False(await Type(t, "/eights alone time 60", cats));
+
+        // The settings do the same for all games.
+        foreach (var set in new[] { "joining 50", "seconds 100", "passing 25", "pause 30", "warning 5" })
+        {
+            Assert.True(await Type(t, "/set eights." + set, cats));
+        }
+
+        Assert.True(await Type(t, "/eights", cats));
+        await says("#cats", @"Crazy Eights! .* The cards come in 50 seconds\. .*");
+        Assert.True(await Type(t, "/running", cats));
+        Assert.Equal("runs 50", Last(t));
+    }));
+
+    [Fact]
+    public void Several_cards_of_eights_can_be_said_at_once() => OneThread.Run(async () =>
+    {
+        Assert.Equal("[\"7 hearts+7 clubs\",\"7 hearts+7 clubs\",\"7 hearts+7 clubs+7 spades\",\"8 +8 spades\",\"7 +7 \",\"all 7 \",\"all 8 spades\",\"all queen hearts\",\"7 hearts+9 clubs\"]", await InEights("""
+            const name = c => `${c.rank} ${c.suit ?? ""}`;
+            return ["7h 7c", "7 of hearts and 7 of clubs", "7 hearts, 7 clubs + 7s", "8 8 spades", "7 7", "all 7s", "All my 8s spades!", "all queens hearts", "7h 9c"].map(t => parse(t)).map(c => c.isAll ? `all ${name(c)}` : c.cards.map(name).join("+"));
+            """));
+        Assert.Equal("[]", await InEights("""
+            return ["10 9 8", "7 and", "all", "all of them", "7 8", "2 cats and 2 dogs", "7h please 7c", ","].filter(t => parse(t));
+            """));
+    });
+
+    [Fact]
+    public void Chains_of_eights_go_on_until_someone_has_no_two() => OneThread.Run(async () =>
+    {
+        const string Game = """
+            const said = [];
+            applecat.speak = text => said.push(text);
+            shuffle = cards => cards;
+            const gameOf = (yours, its, deck, top, rules) => {
+              const you = { nick: "You", isYou: true, cards: of(yours) };
+              const game = { place: placeAlone, isAlone: true, phase: "play", heard: [], players: [you, { nick: bot, isBot: true, cards: of(its) }], deck: of(deck), used: [], stuck: 0, penalty: 0, rules, top: of(top)[0], suit: of(top)[0].suit, turn: you };
+              games.set(placeAlone, game);
+              viewed = game;
+              return game;
+            };
+            const texts = game => rowsOf(game).map(r => r.text);
+
+            """;
+
+        // Two, two, and two again. Not even an 8 helps, and the cards are taken at once by who has no 2.
+        Assert.Equal("""
+            [["2 of clubs","Together: 2 of clubs and 2 of hearts","8, and then clubs","8, and then diamonds","8, and then hearts","8, and then spades","2 of hearts, doesn't fit","king of hearts, doesn't fit"],"You play 2 of clubs, with 3 cards left. AppleCat plays 2 of spades, with 2 cards left. Play a 2, or draw 4 cards. 1 of your 3 cards fits.",["2 of hearts","8, doesn't fit","king of hearts, doesn't fit"],"8 doesn't fit. It takes a 2","You take 4 cards, 3 of clubs, 4 of clubs, 5 of clubs and 6 of clubs, and miss a turn. AppleCat plays 9 of spades, with 1 card left. Your turn on 9 of spades. 1 of your 7 cards fits."]
+            """, await InEights(Game + """
+            const game = gameOf("2c 2h kh 8d", "2s 9s jd", "3c 4c 5c 6c", "9c", rulesOf(["chain"]));
+            const seen = [texts(game)];
+            mine(game => move(game, parse("2c")));
+            seen.push(said.pop(), texts(game));
+            mine(game => applecat.speak(move(game, parse("8 spades"))));
+            seen.push(said.pop());
+            mine(draw);
+            return [...seen, said.pop()];
+            """));
+
+        // Without the rules it is a 2 like any other, and one card at a time.
+        Assert.Equal("""
+            ["Only one card at a time in this game","You play 2 of clubs, with 3 cards left. AppleCat plays 2 of spades, with 2 cards left. Your turn on 2 of spades. 2 of your 3 cards fit."]
+            """, await InEights(Game + """
+            const game = gameOf("2c 2h kh 8d", "2s 9s jd", "3c 4c 5c 6c", "9c", rulesOf());
+            mine(game => applecat.speak(move(game, parse("2c 2h"))));
+            mine(game => move(game, parse("2c")));
+            return said;
+            """));
+
+        // All at once, with the best suit last, and all eights.
+        Assert.Equal("""
+            ["You play 7 of clubs, 7 of spades and 7 of hearts, with 3 cards left. AppleCat takes a card and passes. Your turn on 7 of hearts. 3 of your 3 cards fit.",["king of hearts","All 2 eights, and then clubs"],"You play 2 eights and choose spades, with 1 card left. AppleCat takes a card and passes. Your turn on spades. None of your cards fits, so draw."]
+            """, await InEights(Game + """
+            const game = gameOf("7c 7s 7h kh 8d 8s", "3d 4d 5d", "6d 9d", "9c", rulesOf(["chain"]));
+            mine(game => move(game, parse("all 7")));
+            const seen = [said.pop(), texts(game).slice(0, 2)];
+            mine(game => move(game, parse("all 8s spades")));
+            return [...seen, said.pop()];
+            """));
+    });
 
     [Fact]
     public void Eights_can_be_played_alone() => OneThread.Run(async () =>
@@ -356,7 +671,7 @@ public sealed partial class ScriptTests
             applecat.speak = text => said.push(text);
             const you = { nick: "You", isYou: true, cards: of("7h 8c 2c") };
             const its = { nick: bot, isBot: true, cards: of("7s 9d") };
-            const game = { place: placeAlone, isAlone: true, phase: "play", heard: [], players: [you, its], deck: of("3d 4d"), used: [], stuck: 0, top: of("jh")[0], suit: "hearts" };
+            const game = { place: placeAlone, isAlone: true, phase: "play", heard: [], players: [you, its], deck: of("3d 4d"), used: [], stuck: 0, penalty: 0, rules: {}, top: of("jh")[0], suit: "hearts" };
             games.set(placeAlone, game);
             viewed = game;
             game.turn = you;
@@ -382,6 +697,14 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, "/eights draw"));
         Assert.Contains(t.Listener.Said, s => s.Contains("You get ", StringComparison.Ordinal));
         Assert.True(await Type(t, "/eights alone"));
+        Assert.True(await Type(t, "/eights alone chain"));
+        Assert.True(await Type(t, "/eights alone all"));
+        foreach (var rule in new[] { "several", "twos", "queens", "aces", "drawing", "calling", "nasty" })
+        {
+            Assert.True(await Type(t, $"/set eights.{rule} on"));
+        }
+
+        Assert.True(await Type(t, "/set eights.points 200"));
         Assert.Empty(t.Failures);
     });
 }

@@ -10,9 +10,19 @@
 // the game. The channel is told what is played, and each player gets their own cards in a notice that
 // isn't shown to you. It asks no site.
 
-const joining = applecat.setting("joining", { about: "Seconds to join before the cards are dealt", default: 20, least: 5, most: 120 });
-const seconds = applecat.setting("seconds", { about: "Seconds for each turn", default: 45, least: 15, most: 300 });
-const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 15, least: 0, most: 60 });
+const joining = applecat.setting("joining", { about: "Seconds to join before the cards are dealt", default: 20, least: 5, most: 300 });
+const seconds = applecat.setting("seconds", { about: "Seconds for each turn, or 0 for no limit", default: 45, least: 0, most: 600 });
+const passing = applecat.setting("passing", { about: "Seconds to play or pass after drawing a card that fits, or 0 for as long as a turn", default: 0, least: 0, most: 600 });
+const pause = applecat.setting("pause", { about: "Seconds between the rounds of a game for points", default: 10, least: 5, most: 300 });
+const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 15, least: 0, most: 300 });
+const several = applecat.setting("several", { about: "Let people play all their cards with the same number at once", default: false });
+const twos = applecat.setting("twos", { about: "After a 2, the next one takes 2 cards or plays a 2 too, and then the one after takes 4", default: false });
+const queens = applecat.setting("queens", { about: "After a queen, the next one misses a turn", default: false });
+const aces = applecat.setting("aces", { about: "After an ace, the game goes the other way around", default: false });
+const drawing = applecat.setting("drawing", { about: "Who draws takes cards until one fits", default: false });
+const calling = applecat.setting("calling", { about: "Who has one card left has to say last card before playing it, or takes 2 cards", default: false });
+const nasty = applecat.setting("nasty", { about: "After the queen of spades, the next one takes 5 cards", default: false });
+const points = applecat.setting("points", { about: "Play rounds until someone has this many points, or 0 for one round", default: 0, least: 0, most: 1000 });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says eights help during a game", default: true });
 
 const { count, join } = applecat.phrases;
@@ -34,13 +44,28 @@ const isWild = card => card.rank === "8";
 // The suit of an 8 makes no difference, since whoever plays it chooses one.
 const nameOf = card => isWild(card) ? "8" : `${card.rank} of ${card.suit}`;
 const sorted = cards => cards.slice().sort((a, b) => suits.indexOf(a.suit) - suits.indexOf(b.suit) || ranks.indexOf(a.rank) - ranks.indexOf(b.rank));
-const fits = (game, card) => isWild(card) || card.suit === game.suit || (card.rank === game.top.rank && !isWild(game.top));
+// While cards are waiting to be taken, only another 2 passes them on.
+const fits = (game, card) => game.penalty > 0 ? card.rank === "2" && !game.isNasty : isWild(card) || card.suit === game.suit || (card.rank === game.top.rank && !isWild(game.top));
 const topOf = game => isWild(game.top) ? game.suit : nameOf(game.top);
-const neededOf = game => isWild(game.top) ? `${game.suit} or an 8` : `${game.suit}, another ${game.top.rank}, or an 8`;
+const neededOf = game => game.penalty > 0 ? "a 2" : isWild(game.top) ? `${game.suit} or an 8` : `${game.suit}, another ${game.top.rank}, or an 8`;
 // The suit that someone has most of, for an 8 played without saying which.
 const bestSuit = cards => {
   const many = suit => cards.filter(c => c.suit === suit && !isWild(c)).length;
   return suits.reduce((best, suit) => many(suit) > many(best) ? suit : best);
+};
+// Cards with the same number go together when one that fits comes first. These can be the last one, whose suit counts.
+const endings = (game, cards) => cards.filter(c => cards.some(other => other !== c && fits(game, other)));
+const arranged = (game, cards, last) => {
+  const first = cards.find(c => c !== last && fits(game, c));
+  return [first, ...cards.filter(c => c !== first && c !== last), last];
+};
+// All that someone has of a number, with the best suit last. Nothing when they can't go together.
+const together = (game, hand, rank) => {
+  const cards = hand.filter(c => c.rank === rank);
+  const others = hand.filter(c => c.rank !== rank && !isWild(c));
+  const many = card => others.filter(c => c.suit === card.suit).length;
+  const ends = endings(game, cards);
+  return ends.length > 0 ? arranged(game, cards, ends.reduce((best, card) => many(card) > many(best) ? card : best)) : null;
 };
 // "Clubs: 3 and 9. Hearts: king." is much shorter to hear than every card with its suit.
 const bySuit = cards => {
@@ -51,16 +76,49 @@ const bySuit = cards => {
   ].filter(s => s).join(" ");
 };
 
-// What someone means with "7 of hearts", "7h", "queen", "8 spades" or "draw". Nothing when it is only talk.
+// What someone means with "7 of hearts", "7h", "queen", "8 spades", "7h 7c", "all 7" or "draw". Nothing when it is only talk.
+const suitPattern = "(clubs?|diamonds?|hearts?|spades?|[cdhs])";
+const rankPattern = "(ace|[2-9]|10|jack|queen|king)";
+const cardPattern = `(?:${rankPattern}(?: ?(?:of )?${suitPattern})?|([jqk]) ?(?:of )?${suitPattern})`;
+const rankOf = text => ranks.find(r => r === text) ?? ranks.find(r => r[0] === text);
+const suitOf = text => text && suits.find(s => s[0] === text[0]);
 const parse = text => {
   const said = text.trim().toLowerCase().replace(/^[\s"'(]+|[\s"').!]+$/g, "").replace(/\s+/g, " ").replace(/^play (the |an? )?/, "");
   if (/^(draw|pass)$/.test(said)) {
     return { isDraw: true };
   }
 
-  const suit = "(clubs?|diamonds?|hearts?|spades?|[cdhs])";
-  const found = new RegExp(`^(ace|[2-9]|10|jack|queen|king)(?: ?(?:of )?${suit})?$`).exec(said) ?? new RegExp(`^([jqk]) ?(?:of )?${suit}$`).exec(said);
-  return found ? { rank: ranks.find(r => r === found[1]) ?? ranks.find(r => r[0] === found[1]), suit: found[2] && suits.find(s => s[0] === found[2][0]) } : null;
+  if (said === "last card") {
+    return { isLast: true };
+  }
+
+  // "7h, last card" does both.
+  const both = /^(.+?)[,.!]? (?:and )?last card$/.exec(said);
+  if (both) {
+    const card = parse(both[1]);
+    return card?.rank ? { ...card, saysLast: true } : null;
+  }
+
+  const all = new RegExp(`^all (?:my |the )?${rankPattern}s?(?: (?:and |then )*${suitPattern})?$`).exec(said);
+  if (all) {
+    return { rank: rankOf(all[1]), suit: suitOf(all[2]), isAll: true };
+  }
+
+  const cards = [];
+  const row = said.replace(/ ?(?:[,+&]| and | then ) ?/g, " ").replace(/\s+/g, " ");
+  const next = new RegExp(`${cardPattern}(?: |$)`, "y");
+  while (next.lastIndex < row.length) {
+    const found = next.exec(row);
+    if (!found) {
+      return null;
+    }
+
+    cards.push({ rank: rankOf(found[1] ?? found[3]), suit: suitOf(found[2] ?? found[4]) });
+  }
+
+  // "10 9 8" is someone counting, and no cards.
+  const isTalk = cards.length === 0 || (cards.some(c => c.rank !== cards[0].rank) && cards.some(c => !c.suit));
+  return isTalk ? null : cards.length === 1 ? cards[0] : { ...cards.at(-1), cards };
 };
 
 const games = new Map();
@@ -88,8 +146,13 @@ const rowsOf = game => {
   const eights = cards.filter(isWild);
   return !isTurn ? [...cards.filter(c => !isWild(c)), ...eights].map((c, i) => ({ ...row(c, nameOf(c)), key: isWild(c) ? `8 ${i}` : nameOf(c) })) : [
     ...cards.filter(c => !isWild(c) && fits(game, c)).map(c => row(c, nameOf(c))),
-    ...eights.slice(0, 1).flatMap(c => suits.map(suit => row(c, `8, and then ${suit}${eights.length > 1 ? `. You have ${eights.length} eights` : ""}`, suit))),
-    ...cards.filter(c => !isWild(c) && !fits(game, c)).map(c => row(c, `${nameOf(c)}, doesn't fit`)),
+    ...(game.rules.several ? ranks : []).flatMap(rank => {
+      const its = cards.filter(c => c.rank === rank);
+      return rank === "8" ? its.length < 2 ? [] : suits.map(suit => ({ key: `all 8 ${suit}`, text: `All ${its.length} eights, and then ${suit}`, cards: its, suit }))
+        : endings(game, its).map(last => ({ key: `all ${nameOf(last)}`, text: `Together: ${join(arranged(game, its, last).map(nameOf))}`, cards: arranged(game, its, last), suit: last.suit }));
+    }),
+    ...eights.filter(c => fits(game, c)).slice(0, 1).flatMap(c => suits.map(suit => row(c, `8, and then ${suit}${eights.length > 1 ? `. You have ${eights.length} eights` : ""}`, suit))),
+    ...cards.filter(c => !fits(game, c)).map((c, i) => isWild(c) ? { ...row(c, "8, doesn't fit"), key: `8 no ${i}` } : row(c, `${nameOf(c)}, doesn't fit`)),
   ];
 };
 const refresh = game => {
@@ -108,6 +171,14 @@ const later = (game, time, run) => {
   applecat.stop(game.timer ?? 0);
   game.ends = Date.now() + time * 1000;
   game.timer = applecat.after(time, () => channelOf(game) ? run() : drop(game));
+};
+// The words for a time in the command, and what each may be. Nobody can play in less than 5 seconds.
+const timeWords = { time: seconds, pass: passing, join: joining, pause, warning };
+const canBeZero = ["time", "pass", "warning"];
+const timesOf = () => Object.fromEntries(Object.entries(timeWords).map(([word, setting]) => [word, setting.value > 0 && word !== "warning" ? Math.max(5, setting.value) : setting.value]));
+const wrongTime = (word, value) => {
+  const most = word === "time" || word === "pass" ? 600 : 300;
+  return value > most || (value < 5 && word !== "warning" && !(value === 0 && canBeZero.includes(word))) ? `${word} can be from ${word === "warning" ? 0 : 5} to ${most} seconds${canBeZero.includes(word) && word !== "warning" ? ", or 0" : ""}` : null;
 };
 const leftOf = game => Math.max(1, Math.ceil((game.ends - Date.now()) / 1000));
 
@@ -150,10 +221,16 @@ const speakNow = game => {
 };
 
 const youOr = (game, player, one, you) => game.isAlone && player.isYou ? `You ${you}` : `${player.nick} ${one}`;
-const nextOf = (game, player) => game.players[(game.players.indexOf(player) + 1) % game.players.length];
+const nextOf = (game, player) => game.players[(game.players.indexOf(player) + (game.isBack ? game.players.length - 1 : 1)) % game.players.length];
+const clear = game => Object.assign(game, { penalty: 0, isNasty: false, skips: 0 });
 const remove = (game, player) => {
   game.used.push(...player.cards);
   player.cards = [];
+  // What was waiting for them isn't for the next one.
+  if (game.turn === player) {
+    clear(game);
+  }
+
   game.players = game.players.filter(p => p !== player);
 };
 // A card from the deck, which is made again of what was played when it is empty. Nothing when all are in people's hands.
@@ -165,6 +242,7 @@ const take = (game, player) => {
   const card = game.deck.shift();
   if (card) {
     player.cards.push(card);
+    player.saidLast = false;
     game.stuck = 0;
   } else {
     game.stuck++;
@@ -172,40 +250,125 @@ const take = (game, player) => {
 
   return card;
 };
-const put = (game, player, card, suit) => {
-  player.cards.splice(player.cards.indexOf(card), 1);
-  game.used.push(game.top);
-  game.top = card;
-  game.suit = isWild(card) ? suit ?? bestSuit(player.cards) : card.suit;
+const put = (game, player, cards, suit) => {
+  player.cards = player.cards.filter(c => !cards.includes(c));
+  game.used.push(game.top, ...cards.slice(0, -1));
+  game.top = cards.at(-1);
+  game.suit = isWild(game.top) ? suit ?? bestSuit(player.cards) : game.top.suit;
   game.stuck = 0;
-  const what = isWild(card) ? `an 8 and ${game.isAlone && player.isYou ? "choose" : "chooses"} ${game.suit}` : nameOf(card);
-  return `${youOr(game, player, "plays", "play")} ${what}${player.cards.length > 0 ? `, with ${count(player.cards.length, "card")} left` : ""}.`;
+  if (game.rules.twos && game.top.rank === "2") {
+    game.penalty += 2 * cards.length;
+  }
+
+  const other = game.players.length;
+  const isNasty = game.rules.nasty && cards.some(c => c.rank === "queen" && c.suit === "spades");
+  let skips = game.rules.queens && game.top.rank === "queen" ? cards.length - (isNasty ? 1 : 0) : 0;
+  let turned = "";
+  if (isNasty) {
+    Object.assign(game, { penalty: 5, isNasty });
+  }
+
+  // With two players there is no other way around, so it is one's own turn again.
+  if (game.rules.aces && game.top.rank === "ace" && other === 2) {
+    skips = 1;
+  } else if (game.rules.aces && game.top.rank === "ace" && cards.length % 2 === 1) {
+    game.isBack = !game.isBack;
+    turned = " Now it goes the other way.";
+  }
+
+  game.skips = Math.min(skips, other - (isNasty ? 2 : 1));
+  const what = isWild(game.top) ? `${cards.length > 1 ? count(cards.length, "eight") : "an 8"} and ${game.isAlone && player.isYou ? "choose" : "chooses"} ${game.suit}` : join(cards.map(nameOf));
+  return `${youOr(game, player, "plays", "play")} ${what}${player.cards.length > 0 ? `, with ${count(player.cards.length, "card")} left` : ""}.${player.cards.length > 0 ? turned : ""}`;
 };
+// Takes all the cards that the twos were for, which costs the turn too.
+const pay = (game, player) => {
+  const cards = [];
+  while (cards.length < game.penalty) {
+    const card = take(game, player);
+    if (!card) {
+      break;
+    }
+
+    cards.push(card);
+  }
+
+  game.penalty = 0;
+  game.isNasty = false;
+  if (!game.isAlone && !player.isBot && cards.length > 0) {
+    whisper(game, player, [`You get ${join(cards.map(nameOf))}.`]);
+  }
+
+  const which = game.isAlone && player.isYou && cards.length > 0 ? `, ${join(cards.map(nameOf))},` : "";
+  return cards.length === 0 ? `${youOr(game, player, "can't take a card, and passes", "can't take a card, and pass")}.` : `${youOr(game, player, "takes", "take")} ${count(cards.length, "card")}${which} and ${game.isAlone && player.isYou ? "miss" : "misses"} a turn.`;
+};
+// What the cards that someone still has are worth to the winner.
+const worth = card => isWild(card) ? 50 : /^(jack|queen|king)$/.test(card.rank) ? 10 : card.rank === "ace" ? 1 : Number(card.rank);
+const pointsOf = game => `${join(game.players.map(p => `${youOr(game, p, "has", "have")} ${count(p.points, "point")}`))}.`;
 const win = (game, player, news) => {
+  // When all others left there is nobody to play another round with.
+  const isRound = game.rules.points > 0 && game.players.length > 1;
+  if (isRound) {
+    const got = game.players.filter(p => p !== player).flatMap(p => p.cards).reduce((sum, card) => sum + worth(card), 0);
+    player.points += got;
+    news.push(`${youOr(game, player, "wins", "win")} this round and ${game.isAlone && player.isYou ? "get" : "gets"} ${count(got, "point")}.`, pointsOf(game));
+    if (player.points < game.rules.points) {
+      // Another one begins each time.
+      game.players.push(game.players.shift());
+      game.phase = "join";
+      game.turn = undefined;
+      if (game.isAlone) {
+        tell(game, [...news, "New cards."]);
+        return deal(game);
+      }
+
+      refresh(game);
+      later(game, game.times.pause, () => deal(game));
+      return tell(game, [...news, `The next cards come in ${count(game.times.pause, "second")}.`]);
+    }
+  }
+
   if (game.isAlone) {
     score.played++;
     score.won += player.isYou ? 1 : 0;
   }
 
-  const told = tell(game, [...news, `${youOr(game, player, "wins", "win")}!`, game.isAlone ? `You have won ${score.won} of ${count(score.played, "game")}.` : ""]);
+  const told = tell(game, [...news, `${youOr(game, player, "wins", "win")}${isRound ? " the game" : ""}!`, game.isAlone ? `You have won ${score.won} of ${count(score.played, "game")}.` : ""]);
   drop(game);
   return told;
 };
 const score = { played: 0, won: 0 };
 
+const someCards = cards => cards.length === 1 ? "a card" : count(cards.length, "card");
+// One card, or with that rule as many as it takes to get one that fits.
+const takeUntil = (game, player) => {
+  const drawn = [];
+  do {
+    const card = take(game, player);
+    if (!card) {
+      break;
+    }
+
+    drawn.push(card);
+  } while (game.rules.drawing && !fits(game, drawn.at(-1)));
+
+  return drawn;
+};
 const botMoves = (game, player) => {
   const choose = cards => {
     const suit = bestSuit(player.cards);
     const good = cards.filter(c => fits(game, c) && !isWild(c));
-    return good.find(c => c.suit === suit) ?? good[0] ?? cards.find(isWild);
+    return good.find(c => c.suit === suit) ?? good[0] ?? cards.find(c => isWild(c) && fits(game, c));
   };
   const card = choose(player.cards);
   if (card) {
-    return put(game, player, card);
+    // The other eights are worth keeping, unless they are all that is left.
+    const all = game.rules.several && (!isWild(card) || player.cards.every(isWild)) ? together(game, player.cards, card.rank) : null;
+    return put(game, player, all ?? [card]);
   }
 
-  const drawn = take(game, player);
-  return drawn && fits(game, drawn) ? `${player.nick} takes a card. ${put(game, player, drawn)}` : `${player.nick} ${drawn ? "takes a card and passes" : "can't take a card, and passes"}.`;
+  const drawn = takeUntil(game, player);
+  const last = drawn.at(-1);
+  return last && fits(game, last) ? `${player.nick} takes ${someCards(drawn)}. ${put(game, player, [last])}` : `${player.nick} ${last ? `takes ${someCards(drawn)} and passes` : "can't take a card, and passes"}.`;
 };
 
 // Goes on with this player, past AppleCat and those who are gone.
@@ -227,34 +390,51 @@ const goOn = (game, news, next) => {
       return win(game, best, [...news, `Nobody can go on. ${youOr(game, best, "has", "have")} the fewest cards.`]);
     }
 
-    const after = nextOf(game, player);
     if (!game.isAlone && !player.isBot && !channelOf(game)?.person(player.nick)) {
+      const after = nextOf(game, player);
       news.push(`${player.nick} is gone.`);
       remove(game, player);
+      clear(game);
+      player = after;
+      continue;
+    }
+
+    if (game.penalty > 0 && !player.cards.some(c => fits(game, c))) {
+      news.push(pay(game, player));
+    } else if (game.skips > 0) {
+      game.skips--;
+      news.push(`${youOr(game, player, "misses", "miss")} a turn.`);
     } else if (player.isBot) {
       news.push(botMoves(game, player));
       if (player.cards.length === 0) {
         return win(game, player, news);
       }
+
+      if (game.rules.calling && player.cards.length === 1) {
+        news.push(`${player.nick} says last card.`);
+      }
     } else {
       return ask(game, player, news);
     }
 
-    player = after;
+    player = nextOf(game, player);
   }
 };
 const ask = (game, player, news) => {
   game.turn = player;
   player.hasDrawn = false;
   wait(game);
-  const told = tell(game, [...news, game.isAlone ? `Your turn on ${topOf(game)}.` : `${player.nick}, your turn on ${topOf(game)}.`]);
+  const told = tell(game, [...news, turnOf(game, player)]);
   whisper(game, player, handOf(game, player));
   refresh(game);
   return told;
 };
+const turnOf = (game, player) => game.penalty > 0 ? `${game.isAlone ? "Play" : `${player.nick}, play`} a 2, or draw ${count(game.penalty, "card")}.`
+  : game.isAlone ? `Your turn on ${topOf(game)}.` : `${player.nick}, your turn on ${topOf(game)}.`;
 const handOf = (game, player) => {
   const good = sorted(player.cards.filter(c => fits(game, c) && !isWild(c)));
-  const eights = player.cards.filter(isWild);
+  const eights = player.cards.filter(c => isWild(c) && fits(game, c));
+  const groups = game.rules.several ? ranks.map(rank => rank === "8" ? null : together(game, player.cards, rank)).filter(g => g) : [];
   const many = good.length + eights.length;
   if (game.isAlone) {
     return [many === 0 ? "None of your cards fits, so draw." : player.cards.length === 1 ? "Your last card fits." : `${many} of your ${count(player.cards.length, "card")} ${many === 1 ? "fits" : "fit"}.`];
@@ -262,6 +442,7 @@ const handOf = (game, player) => {
 
   return many === 0 ? [`None of your cards fits ${topOf(game)}. Say draw.`, bySuit(player.cards)] : [
     `You can play ${join([...good.map(nameOf), ...eights.map(nameOf)])}.`,
+    ...groups.map(g => `Together: ${join(g.map(nameOf))}.`),
     many < player.cards.length ? `The others don't fit. ${bySuit(player.cards.filter(c => !fits(game, c)))}` : "",
   ];
 };
@@ -271,14 +452,20 @@ const wait = game => {
   }
 
   const end = () => missed(game);
-  if (warning.value > 0 && warning.value < game.seconds) {
-    const left = warning.value;
-    later(game, game.seconds - left, () => {
+  const { time, pass, warning: left } = game.times;
+  const all = game.turn.hasDrawn && pass > 0 ? pass : time;
+  applecat.stop(game.timer ?? 0);
+  if (all === 0) {
+    return;
+  }
+
+  if (left > 0 && left < all) {
+    later(game, all - left, () => {
       tell(game, [`${game.turn.nick}, ${count(left, "second")} left. Play a card, or say ${game.turn.hasDrawn ? "pass" : "draw"}.`]);
       later(game, left, end);
     });
   } else {
-    later(game, game.seconds, end);
+    later(game, all, end);
   }
 };
 // Who doesn't answer takes a card like everyone who can't play, and is out the second time.
@@ -289,6 +476,10 @@ const missed = game => {
   if (player.missed > 1) {
     remove(game, player);
     return goOn(game, [`${player.nick} didn't answer again, and leaves the game.`], after);
+  }
+
+  if (game.penalty > 0) {
+    return goOn(game, [`${player.nick} didn't answer.`, pay(game, player)], after);
   }
 
   const card = player.hasDrawn ? null : take(game, player);
@@ -306,36 +497,74 @@ const draw = game => {
     return goOn(game, [`${youOr(game, player, "passes", "pass")}.`], nextOf(game, player));
   }
 
-  const card = take(game, player);
+  if (game.penalty > 0) {
+    return goOn(game, [pay(game, player)], nextOf(game, player));
+  }
+
+  const drawn = takeUntil(game, player);
+  const card = drawn.at(-1);
   if (!card) {
     return goOn(game, [`${youOr(game, player, "can't take a card, and passes", "can't take a card, and pass")}.`], nextOf(game, player));
   }
 
+  const names = join(drawn.map(nameOf));
   if (fits(game, card)) {
     player.hasDrawn = true;
     wait(game);
-    const told = game.isAlone || tell(game, [`${player.nick} takes a card.`]);
-    whisper(game, player, [`You get ${nameOf(card)}, which fits. ${game.isAlone ? "Play it or another one, or choose Draw or pass to keep it." : `Say ${isWild(card) ? "8 and a suit" : nameOf(card)} to play it, or pass to keep it.`}`]);
+    const told = game.isAlone || tell(game, [`${player.nick} takes ${someCards(drawn)}.`]);
+    whisper(game, player, [`You get ${names}${drawn.length > 1 ? ". The last one fits" : ", which fits"}. ${game.isAlone ? "Play it or another one, or choose Draw or pass to keep it." : `Say ${isWild(card) ? "8 and a suit" : nameOf(card)} to play it, or pass to keep it.`}`]);
     refresh(game);
     return told;
   }
 
+  const none = drawn.length > 1 ? `${names}. None of them fits` : `${names}, which doesn't fit`;
   if (!game.isAlone) {
-    whisper(game, player, [`You get ${nameOf(card)}, which doesn't fit.`]);
+    whisper(game, player, [`You get ${none}.`]);
   }
 
-  return goOn(game, [game.isAlone ? `You get ${nameOf(card)}, which doesn't fit, so you pass.` : `${player.nick} takes a card and passes.`], nextOf(game, player));
+  return goOn(game, [game.isAlone ? `You get ${none}, so you pass.` : `${player.nick} takes ${someCards(drawn)} and passes.`], nextOf(game, player));
 };
-const play = (game, card, suit) => {
+const play = (game, cards, suit) => {
   const player = game.turn;
   player.missed = 0;
-  const news = [put(game, player, card, suit)];
+  if (game.rules.calling && player.cards.length === 1 && !player.saidLast) {
+    const taken = [take(game, player), take(game, player)].filter(c => c);
+    if (!game.isAlone && taken.length > 0) {
+      whisper(game, player, [`You get ${join(taken.map(nameOf))}.`]);
+    }
+
+    const got = taken.length === 0 ? "" : game.isAlone ? `, take ${join(taken.map(nameOf))}` : `, takes ${someCards(taken)}`;
+    return goOn(game, [`${youOr(game, player, "didn't say last card", "didn't say last card")}${got} and ${game.isAlone ? "keep" : "keeps"} the card.`], nextOf(game, player));
+  }
+
+  const news = [put(game, player, cards, suit)];
+  player.saidLast = player.saysLast && player.cards.length === 1;
   return player.cards.length === 0 ? win(game, player, news) : goOn(game, news, nextOf(game, player));
 };
+// Someone has one card left and says so, which can be at any time.
+const callLast = (game, player, isHeard) => {
+  if (!game.rules.calling || player.cards.length !== 1 || player.saidLast) {
+    return !game.rules.calling ? "Nobody has to say that in this game" : player.saidLast ? "You said it already" : `You have ${count(player.cards.length, "card")}`;
+  }
+
+  player.saidLast = true;
+  if (!isHeard) {
+    tell(game, [`${youOr(game, player, "says", "say")} last card.`]);
+  }
+};
 // Does what the one whose turn it is said. Gives a text when it can't be done.
-const move = (game, { isDraw, rank, suit }) => {
+const move = (game, { isDraw, isLast, saysLast, rank, suit, cards, isAll }) => {
+  if (isLast) {
+    return callLast(game, game.turn, false);
+  }
+
+  game.turn.saysLast = saysLast === true;
   if (isDraw) {
     return void draw(game);
+  }
+
+  if (cards || (isAll && game.turn.cards.filter(c => c.rank === rank).length > 1)) {
+    return moveAll(game, { rank, suit, cards });
   }
 
   const its = game.turn.cards.filter(c => c.rank === rank && (rank === "8" || !suit || c.suit === suit));
@@ -347,7 +576,42 @@ const move = (game, { isDraw, rank, suit }) => {
   const good = its.filter(c => fits(game, c));
   return good.length === 0 ? `${join(its.map(nameOf))} ${its.length === 1 ? "doesn't" : "don't"} fit. It takes ${neededOf(game)}`
     : good.length > 1 && rank !== "8" ? `Which one, ${good.map(nameOf).join(" or ")}?`
-    : void play(game, good[0], suit);
+    : void play(game, [good[0]], suit);
+};
+// Several cards with the same number. The last one said is the last one played.
+const moveAll = (game, { rank, suit, cards }) => {
+  if (!game.rules.several) {
+    return "Only one card at a time in this game";
+  }
+
+  if (cards?.some(c => c.rank !== rank)) {
+    return "Cards that go together have the same number";
+  }
+
+  const its = game.turn.cards.filter(c => c.rank === rank).sort((a, b) => fits(game, b) - fits(game, a));
+  const picked = [];
+  for (const asked of cards ?? []) {
+    const card = its.find(c => !picked.includes(c) && (rank === "8" || !asked.suit || c.suit === asked.suit));
+    if (!card) {
+      return `You don't have ${cards.every(c => c.suit) && rank !== "8" ? `the ${rank} of ${asked.suit}` : `that many cards with ${rank}`}`;
+    }
+
+    picked.push(card);
+  }
+
+  const played = cards ? picked : its;
+  if (!played.some(c => fits(game, c))) {
+    return `None of them fits. It takes ${neededOf(game)}`;
+  }
+
+  if (!cards && rank !== "8" && !suit) {
+    return void play(game, together(game, game.turn.cards, rank));
+  }
+
+  const last = cards || rank === "8" ? played.at(-1) : played.find(c => c.suit === suit);
+  return !last ? `You don't have the ${rank} of ${suit}`
+    : !endings(game, played).includes(last) ? `${nameOf(last)} is the only one that fits, so it comes first`
+    : void play(game, arranged(game, played, last), suit);
 };
 
 const seat = (game, key, nick, more) => {
@@ -356,7 +620,7 @@ const seat = (game, key, nick, more) => {
       return false;
     }
 
-    game.players.push({ key, nick, cards: [], missed: 0, hasDrawn: false, isYou: false, isBot: false, ...more });
+    game.players.push({ key, nick, cards: [], missed: 0, points: 0, hasDrawn: false, saidLast: false, isYou: false, isBot: false, ...more });
   }
 
   return true;
@@ -364,10 +628,10 @@ const seat = (game, key, nick, more) => {
 const deal = game => {
   const news = [];
   if (!game.isAlone) {
-    game.players = game.players.filter(p => channelOf(game)?.person(p.nick));
+    game.players = game.players.filter(p => p.isBot || channelOf(game)?.person(p.nick));
   }
 
-  if (game.players.length === 0) {
+  if (game.players.every(p => p.isBot)) {
     const told = tell(game, ["Nobody plays, so the game is over."]);
     drop(game);
     return told;
@@ -380,15 +644,17 @@ const deal = game => {
 
   game.phase = "play";
   game.deck = newDeck();
+  clear(game);
+  Object.assign(game, { used: [], stuck: 0, isBack: false });
   const many = game.players.length === 2 ? 7 : 5;
   for (const player of game.players) {
-    player.cards = game.deck.splice(0, many);
+    Object.assign(player, { cards: game.deck.splice(0, many), missed: 0, saidLast: false });
   }
 
   // The first card isn't an 8, since nobody would have chosen its suit.
   [game.top] = game.deck.splice(game.deck.findIndex(c => !isWild(c)), 1);
   game.suit = game.top.suit;
-  const others = game.players.filter(p => !p.isBot && p !== game.players[0]);
+  const others = game.players.filter(p => !game.isAlone && !p.isBot && p !== game.players[0]);
   news.push(`${game.isAlone ? "You and AppleCat each have" : `${join(game.players.map(p => p.nick))} each have`} ${count(many, "card")}. The first card is ${nameOf(game.top)}.`);
   // Everyone can think already while the first one plays.
   others.forEach(p => whisper(game, p, ["Your cards.", bySuit(p.cards)]));
@@ -399,18 +665,28 @@ const hand = applecat.list("Crazy Eights, your cards", {
   empty: "There is no game now. New game starts one against AppleCat",
   buttons: {
     "_Play": { run: row => mine(game => {
-      const problem = move(game, { rank: row.card.rank, suit: row.suit ?? row.card.suit });
+      const problem = move(game, row.cards ? { rank: row.cards[0].rank, suit: row.suit, cards: row.cards } : { rank: row.card.rank, suit: row.suit ?? row.card.suit });
       if (problem) {
         applecat.speak(problem);
       }
     }) },
     "_Draw or pass": { needsRow: false, run: () => mine(draw) },
+    "Say _last card": { needsRow: false, run() {
+      const game = viewed && isPlaying(viewed) ? viewed : null;
+      const problem = game && youIn(game) ? callLast(game, youIn(game), false) : "There is no game now";
+      if (problem) {
+        applecat.speak(problem);
+      } else {
+        speakNow(game);
+      }
+    } },
     "_What is going on": { needsRow: false, run: () => applecat.speak(viewed && isPlaying(viewed) ? stateOf(viewed) : "There is no game now") },
     "_New game": { needsRow: false, run() {
       if (viewed && !viewed.isAlone && isPlaying(viewed)) {
         applecat.speak("The game in the channel isn't over");
       } else {
-        begin();
+        // With the same rules as the last one.
+        begin(viewed?.rules);
       }
     } },
   },
@@ -430,8 +706,23 @@ const view = game => {
   viewed = game;
   hand.show(rowsOf(game));
 };
-const begin = () => {
-  const game = { place: placeAlone, isAlone: true, heard: [], players: [], used: [], stuck: 0 };
+// The words that ask for a rule in one game. The settings have them for all games.
+const ruleWords = ["chain", "together", "twos", "queens", "aces", "drawing", "calling", "nasty", "points", "all"];
+const rulesOf = (words = []) => {
+  const has = (word, setting) => setting.value || words.includes(word) || words.includes("all");
+  return {
+    several: has("together", several) || words.includes("chain"),
+    twos: has("twos", twos) || words.includes("chain"),
+    queens: has("queens", queens),
+    aces: has("aces", aces),
+    drawing: has("drawing", drawing),
+    calling: has("calling", calling),
+    nasty: has("nasty", nasty),
+    points: points.value || (words.includes("points") || words.includes("all") ? 100 : 0),
+  };
+};
+const begin = (rules = rulesOf()) => {
+  const game = { place: placeAlone, isAlone: true, heard: [], players: [], used: [], stuck: 0, penalty: 0, rules };
   games.set(placeAlone, game);
   seat(game, "you", "You", { isYou: true });
   deal(game);
@@ -440,6 +731,25 @@ const begin = () => {
   applecat.after(1, () => speakNow(game));
 };
 
+// Other times for a game that is on. Everyone hears of it, and what runs now begins again with the new time.
+const changeTimes = (game, times) => {
+  const isBetween = game.players.some(p => p.points > 0);
+  Object.assign(game.times, times);
+  const until = game.phase === "play" ? null : times[isBetween ? "pause" : "join"];
+  if (game.phase === "play" && ["time", "pass", "warning"].some(w => times[w] !== undefined)) {
+    wait(game);
+  } else if (until) {
+    later(game, until, () => deal(game));
+  }
+
+  return tell(game, [
+    times.time === undefined ? "" : times.time === 0 ? "There is no time limit for a turn now." : `There are ${count(times.time, "second")} for each turn now.`,
+    times.pass === undefined ? "" : times.pass === 0 ? "After drawing there is as much time as for a turn." : `After drawing there are ${count(times.pass, "second")} to play or pass.`,
+    until ? `The cards come in ${count(until, "second")}.` : "",
+    !until && times.pause !== undefined ? `There are ${count(times.pause, "second")} between rounds.` : "",
+    times.warning === undefined ? "" : times.warning === 0 ? "Nobody is told when the time is nearly up." : `You are told when ${count(times.warning, "second")} are left.`,
+  ]) || "The cards came already, so that makes no difference now";
+};
 const stateOf = game => {
   if (game.phase !== "play") {
     return `${game.players.length === 0 ? "Nobody has joined yet" : `${join(game.players.map(p => p.nick))} ${game.players.length === 1 ? "plays" : "play"}`}. The cards come in ${count(leftOf(game), "second")}`;
@@ -449,13 +759,26 @@ const stateOf = game => {
   return [
     `${isWild(game.top) ? `An 8 is on top, and it takes ${game.suit}` : `${nameOf(game.top)} is on top`}.`,
     `${join(game.players.map(p => `${youOr(game, p, "has", "have")} ${count(p.cards.length, "card")}`))}.`,
+    game.penalty > 0 ? `It takes a 2 now, or drawing ${count(game.penalty, "card")}.` : "",
     game.turn === you ? "It's your turn." : `It is ${game.turn.nick}'s turn.`,
+    game.rules.points > 0 ? `${pointsOf(game)} The first with ${game.rules.points} wins.` : "",
     you ? `Your cards. ${bySuit(you.cards)}` : "",
   ].filter(s => s).join(" ");
 };
 
-// For everyone in the channel, in one message.
-const howToPlay = time => `How to play Crazy Eights: get rid of all your cards. You get them in a private notice. On your turn, say a card with the suit or the number of the last one, such as 7 of hearts or 7h. An 8 always fits, and chooses the suit: 8 spades. If nothing fits, say draw. You have ${count(time, "second")}. Say in to join before the cards come, or out to leave.`;
+// What is different with the extra rules, for those who don't know them.
+const extrasOf = rules => [
+  rules.several ? "Cards with the same number can go together: say 7h 7c, or all 7. The last one counts." : "",
+  rules.twos ? "After a 2, the next one takes 2 cards and misses a turn, or plays a 2 too, and then it is 4 for the one after." : "",
+  rules.queens ? "After a queen, the next one misses a turn." : "",
+  rules.aces ? "An ace turns the game around." : "",
+  rules.nasty ? "After the queen of spades, the next one takes 5 cards." : "",
+  rules.drawing ? "With draw, you take cards until one fits." : "",
+  rules.calling ? "With one card left, say last card before you play it, or you take 2." : "",
+  rules.points > 0 ? `The winner of a round gets points for what the others still have, and the first with ${rules.points} wins.` : "",
+];
+// For everyone in the channel.
+const howToPlay = (time, rules) => pack([`How to play Crazy Eights: get rid of all your cards. You get them in a private notice. On your turn, say a card with the suit or the number of the last one, such as 7 of hearts or 7h. An 8 always fits, and chooses the suit: 8 spades. If nothing fits, say draw. ${time > 0 ? `You have ${count(time, "second")}. ` : ""}Say in to join before the cards come, or out to leave.`, ...extrasOf(rules)]);
 const helpPage = () => `# How to play Crazy Eights
 
 Be the first to get rid of all your cards.
@@ -466,6 +789,22 @@ Be the first to get rid of all your cards.
 - When you can't play, or don't want to, take a card. If it fits you can play it at once, or pass.
 - Whoever has no cards left wins.
 
+## Extra rules
+
+These are only used when you ask for them, by their words. \`/eights all\` starts a game with every one, and \`/eights queens aces\` with those two. \`/eights alone all\` does so against AppleCat. The settings have each of them, for all games.
+
+- together: cards with the same number can be played at once, such as the 7 of hearts and the 7 of clubs. One that fits comes first, and the suit of the last one counts
+- twos: after a 2, the next one takes 2 cards and misses a turn. With a 2 of their own they can pass it on, and then the one after takes 4, or 6, or 8. Nothing else fits then, not even an 8
+- chain: both of those
+- queens: after a queen, the next one misses a turn
+- aces: after an ace, the game goes the other way around. With two players, it is your turn again
+- nasty: after the queen of spades, the next one takes 5 cards and misses a turn
+- drawing: who draws takes cards until one fits
+- calling: with one card left, say last card before you play it. Who forgets keeps the card, takes 2 more, and misses the turn. You can say it at any time, also with the card before: 7h, last card
+- points: the winner of a round gets 50 points for each 8 that the others still have, 10 for a jack, queen or king, 1 for an ace, and the number of the others. The first with 100 wins. People can join and leave between rounds
+
+In your window, cards that can go together are there as one row that begins with Together, and Say last card is a button.
+
 ## Against AppleCat
 
 - \`/eights alone\`: opens a window with your cards. Nobody else sees it, and it works anywhere
@@ -475,22 +814,34 @@ The cards that fit come first. Enter plays the one you are at. An 8 is there fou
 ## In a channel
 
 - \`/eights\`: starts a game in this channel. You are in it. When nobody else joins, AppleCat plays too
-- \`/eights time 60\`: gives 60 seconds for each turn
+- \`/eights time 60\`: gives 60 seconds for each turn. The times are below
 - \`/eights cards\`: opens the window with your cards for this game too, so that you can play with Enter
 
 People say these as ordinary messages, with nothing else in them. You can too.
 
 - in: join, before the cards come. There is room for ${mostPlayers}
-- 7 of hearts, 7 hearts or 7h: play that card. 7 is enough when only one of yours fits
+- 7 of hearts, 7 hearts or 7h: play that card. 7 is enough when only one of yours fits. For an ace say ace hearts, since ah is also a word
 - 8 spades: play an 8, and choose spades. With only 8, AppleCat chooses what you have most of
+- 7h 7c, or all 7: play them together, in a game with that rule. all 7 clubs plays the clubs last
 - draw: take a card. pass: keep the card you took
 - out: leave the game
 
-Who doesn't answer in ${count(seconds.value, "second")} takes a card, and the second time leaves the game. The others get their cards in a private notice, and AppleCat doesn't show you those.
+${seconds.value > 0 ? `Who doesn't answer in ${count(timesOf().time, "second")} takes a card, and the second time leaves the game.` : "There is no limit for a turn, so \`/eights next\` goes on without someone."} The others get their cards in a private notice, and AppleCat doesn't show you those.
+
+## Times
+
+Put these after \`/eights\`, one or more, to start a game with them. While a game is on, the same changes them for it, such as \`/eights time 90\`. The settings have them for all games. Alone there is no limit.
+
+- time 60: seconds for each turn. time 0 is no limit
+- pass 20: seconds to play or pass after drawing a card that fits. pass 0 is as long as a turn
+- join 40: seconds to join before the cards come
+- pause 20: seconds between rounds, in a game for points
+- warning 10: how many seconds before the end people are told. warning 0 is no warning
 
 ## During a game
 
 - \`/eights play 7 of hearts\` and \`/eights draw\`: the same as saying it
+- \`/eights last\`: says last card for you, in a game with that rule
 - \`/eights next\`: deals the cards now, or goes on when someone doesn't answer
 - \`/eights again\`: tells only you the last card, your cards, and whose turn it is
 - \`/eights stop\`: ends the game
@@ -513,7 +864,7 @@ applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, 
   if (/^\W*eights\s+help\W*$/i.test(said)) {
     if (helps.value && Date.now() - game.helped >= 30_000) {
       game.helped = Date.now();
-      applecat.after(0, () => tell(game, [howToPlay(game.seconds)]));
+      applecat.after(0, () => howToPlay(game.times.time, game.rules).forEach(m => tell(game, [m])));
     }
 
     return;
@@ -552,6 +903,11 @@ const act = (game, word, wanted, { key, nick, isYou }) => {
     }
 
     refresh(game);
+  } else if (wanted?.isLast) {
+    const problem = player && game.phase === "play" && game.rules.calling ? callLast(game, player, true) : null;
+    if (problem) {
+      whisper(game, player, [`${problem}.`]);
+    }
   } else if (wanted && player && player === game.turn) {
     const problem = move(game, wanted);
     if (problem) {
@@ -572,9 +928,9 @@ applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
 });
 
 applecat.command("eights", {
-  usage: "[time SECONDS], or alone, cards, play CARD, draw, next, again, stop, help, or help channel",
-  about: "Plays the card game Crazy Eights in this channel. People say in to join, and get their cards in a private notice. On their turn they say a card with the suit or number of the last one, or draw. Whoever has no cards left wins. alone plays it against AppleCat, in a window. cards opens your cards in that window, play and draw are your own turn, next deals now or goes on without an answer, again tells only you how it stands, and stop ends the game. help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["alone", "cards", "play", "draw", "next", "again", "stop", "time", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  usage: "[all, or RULES] [time, pass, join, pause or warning SECONDS], or alone [all, or RULES], cards, play CARD, draw, last, next, again, stop, help, or help channel",
+  about: "Plays the card game Crazy Eights in this channel. People say in to join, and get their cards in a private notice. On their turn they say a card with the suit or number of the last one, or draw. Whoever has no cards left wins. all plays with every extra rule, and chain, together, twos, queens, aces, nasty, drawing, calling and points with only those. alone plays it against AppleCat, in a window. cards opens your cards in that window, time, pass, join, pause and warning set the seconds for those, also during a game. play and draw are your own turn, last says last card, next deals now or goes on without an answer, again tells only you how it stands, and stop ends the game. help tells you how to play, or everyone here with help channel",
+  complete: ws => ws.length === 1 ? ["alone", "all", "cards", "play", "draw", "last", "next", "again", "stop", "time", "pass", "join", "pause", "warning", "help", ...ruleWords.filter(w => w !== "all")] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : ws.length === 2 && ws[0].toLowerCase() === "alone" ? ruleWords : null,
   async run(text, where) {
     const what = text.trim().toLowerCase().replace(/\s+/g, " ");
     if (what === "help") {
@@ -582,9 +938,25 @@ applecat.command("eights", {
       return;
     }
 
-    if (what === "alone") {
+    // Words of rules can be there in any order, with alone or a time.
+    const times = [...what.matchAll(/\b(time|pass|join|pause|warning) (\d{1,4})(?= |$)/g)].map(([, word, value]) => [word, Number(value)]);
+    const words = what.replace(/\b(time|pass|join|pause|warning) \d{1,4}(?= |$)/g, "").split(" ").filter(w => w);
+    const isAlone = words[0] === "alone";
+    if (isAlone) {
+      words.shift();
+    }
+
+    const isStart = words.every(w => ruleWords.includes(w));
+    if (isStart && isAlone && times.length > 0) {
+      return "There is no time limit when you play alone";
+    }
+
+    if (isStart && isAlone) {
       const game = games.get(placeAlone);
-      if (game) {
+      const rules = rulesOf(words);
+      if (words.length > 0 && JSON.stringify(game?.rules) !== JSON.stringify(rules)) {
+        begin(rules);
+      } else if (game) {
         view(game);
         applecat.after(1, () => applecat.speak(stateOf(game)));
       } else {
@@ -596,10 +968,21 @@ applecat.command("eights", {
 
     const place = where.key;
     const game = games.get(place);
+    if (/^last( card)?$/.test(what)) {
+      const its = game && youIn(game) ? game : games.get(placeAlone);
+      const problem = its ? callLast(its, youIn(its), false) : "There is no game here";
+      if (its) {
+        speakNow(its);
+      }
+
+      return problem;
+    }
+
     if (/^(play .*|draw|pass)$/.test(what)) {
       const its = game && youIn(game) ? game : games.get(placeAlone);
-      const wanted = parse(what);
-      const problem = !its ? "There is no game here" : !wanted ? "Usage: /eights play 7 of hearts, or /eights play 8 spades" : !its.turn?.isYou ? "It isn't your turn" : move(its, wanted);
+      // In the channel "ah" is something people say, and here it is a card.
+      const wanted = parse(what.replace(/\ba([cdhs])\b/g, "ace $1"));
+      const problem = !its ? "There is no game here" : !wanted ? "Usage: /eights play 7 of hearts, /eights play 8 spades, or /eights play all 7" : !its.turn?.isYou ? "It isn't your turn" : move(its, wanted);
       if (its) {
         speakNow(its);
       }
@@ -618,7 +1001,7 @@ applecat.command("eights", {
     switch (what) {
       case "help channel":
       case "help chan":
-        return where.say(howToPlay(game?.seconds ?? seconds.value));
+        return howToPlay(game?.times.time ?? timesOf().time, game?.rules ?? rulesOf()).map(m => where.say(m))[0];
       case "stop":
         drop(game);
         return where.say("The game was stopped.");
@@ -636,30 +1019,34 @@ applecat.command("eights", {
         return game.phase === "play" ? missed(game) : deal(game);
     }
 
-    const found = /^(?:time (\d{1,4}))?$/.exec(what);
-    if (!found) {
-      return "Usage: /eights, /eights time 60, or /eights alone. /eights help tells more";
+    if (!isStart) {
+      return "Usage: /eights, /eights all, /eights time 60, or /eights alone. /eights help tells more";
     }
 
-    const time = Number(found[1] ?? seconds.value);
-    if (time < 15 || time > 300) {
-      return "The time for each turn can be from 15 to 300 seconds, such as /eights time 60";
+    const problem = times.map(([word, value]) => wrongTime(word, value)).find(p => p);
+    if (problem) {
+      return problem;
+    }
+
+    if (game && times.length > 0 && words.length === 0) {
+      return changeTimes(game, Object.fromEntries(times));
     }
 
     if (game) {
-      return "There is a game here already. /eights stop ends it";
+      return "There is a game here already. /eights stop ends it, and /eights time 60 changes its time";
     }
 
     const { network } = where;
-    const started = { place, network: network.key, channel: where.name, seconds: time, phase: "join", players: [], used: [], stuck: 0, helped: 0, toldFull: false, ends: 0 };
+    const started = { place, network: network.key, channel: where.name, times: { ...timesOf(), ...Object.fromEntries(times) }, phase: "join", players: [], used: [], stuck: 0, penalty: 0, rules: rulesOf(words), helped: 0, toldFull: false, ends: 0 };
     if (!channelOf(started)) {
       return "You aren't in this channel now";
     }
 
     seat(started, network.fold(network.nick), network.nick, { isYou: true });
     games.set(place, started);
-    later(started, joining.value, () => deal(started));
-    const isSent = await where.say(`Crazy Eights! Be the first to get rid of all your cards. Say in to join ${network.nick}. The cards come in ${count(joining.value, "second")}.${helps.value ? " For help, say: eights help." : ""}`);
+    later(started, started.times.join, () => deal(started));
+    const extras = extrasOf(started.rules).filter(s => s);
+    const isSent = await tell(started, [`Crazy Eights${extras.length > 0 ? " with extra rules" : ""}! Be the first to get rid of all your cards. Say in to join ${network.nick}. The cards come in ${count(started.times.join, "second")}.${helps.value ? " For help, say: eights help." : ""}`, ...extras]);
     // Nobody can play what they didn't hear of, such as in a channel where you may not speak.
     if (isSent === false && games.get(place) === started) {
       drop(started);
