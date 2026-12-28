@@ -2,7 +2,7 @@
 
 Read a reply with everything it answers, with `/thread`.
 
-It works on servers that pass on which message a reply is for, and for replies that came while this script was loaded. Read the thread, in the menu of a message, does it for that one.
+It works on servers that pass on which message a reply is for. When the thread began further back, older messages are loaded. Read the thread, in the menu of a message, does it for that one.
 
 ## Installing
 

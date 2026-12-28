@@ -1,5 +1,9 @@
 # What is new in thread
 
+## 1.1.0
+
+- Works for replies that came before the script was loaded, and gets older messages when the thread began further back.
+
 ## 1.0.1
 
 - Doesn't mix up messages of two networks that have the same number.

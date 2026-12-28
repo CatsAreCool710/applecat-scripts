@@ -1,35 +1,32 @@
 // Read a reply with everything it answers, with /thread
-// @version 1.0.1
-// @change 1.0.1 Doesn't mix up messages of two networks that have the same number
+// @version 1.1.0
+// @change 1.1.0 Works for replies that came before the script was loaded, and gets older messages when the thread began further back
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 6
 // @group Useful
 //
-// It works on servers that pass on which message a reply is for, and for replies that came while this
-// script was loaded. Read the thread, in the menu of a message, does it for that one.
+// It works on servers that pass on which message a reply is for. Read the thread, in the menu of a
+// message, does it for that one.
 
-const most = 3000;
-// Which message each reply answers. What they say is taken from the list.
-const answers = new Map();
+// How often to look further back for what a reply answers.
+const mostLoads = 5;
 
-// The same id can be another message elsewhere.
-const keyOf = (where, id) => `${where.key} ${id}`;
-
-applecat.on("message", ({ where, messageId, replyTo }) => {
-  if (where && messageId && replyTo) {
-    answers.set(keyOf(where, messageId), replyTo);
-    if (answers.size > most) {
-      answers.delete(answers.keys().next().value);
-    }
-  }
-});
-
-const read = (where, id) => {
-  const lines = new Map(where.lines(5000).filter(l => l.id).map(l => [l.id, l]));
+// What is there of a thread, the oldest first, with the lines by their ids.
+const threadOf = (where, id) => {
+  const lines = new Map(where.lines(20000).filter(l => l.id).map(l => [l.id, l]));
   const ids = [];
-  for (let at = id; at && !ids.includes(at); at = answers.get(keyOf(where, at))) {
+  for (let at = id; at && !ids.includes(at); at = lines.get(at)?.replyTo) {
     ids.unshift(at);
+  }
+
+  return { lines, ids };
+};
+
+const read = async (where, id) => {
+  let { lines, ids } = threadOf(where, id);
+  for (let i = 0; i < mostLoads && !lines.has(ids[0]) && await where.loadOlder() > 0; i++) {
+    ({ lines, ids } = threadOf(where, id));
   }
 
   const known = ids.filter(i => lines.has(i));
@@ -45,25 +42,25 @@ applecat.command("thread", {
       return "Usage: /thread, or /thread 2 for the reply before the last";
     }
 
-    const replies = where.lines(5000).filter(l => l.id && answers.has(keyOf(where, l.id)));
+    const replies = where.lines(20000).filter(l => l.id && l.replyTo);
     const reply = replies.at(-(Number(text) || 1));
     if (!reply) {
       return replies.length === 0 ? "There are no replies here yet" : `There ${replies.length === 1 ? "is only 1 reply" : `are only ${replies.length} replies`} here`;
     }
 
-    read(where, reply.id);
+    return read(where, reply.id);
   },
 });
 
 applecat.action("read_thread", {
   title: "Read the thread",
   menu: "message",
-  isFor: ({ conversation, message }) => Boolean(conversation && message?.id && answers.has(keyOf(conversation, message.id))),
+  isFor: ({ conversation, message }) => Boolean(conversation && message?.id && message.replyTo),
   run({ conversation, message }) {
-    if (message?.id && answers.has(keyOf(conversation, message.id))) {
-      read(conversation, message.id);
-    } else {
-      applecat.speak("That message isn't a reply");
+    if (message?.id && message.replyTo) {
+      return read(conversation, message.id);
     }
+
+    applecat.speak("That message isn't a reply");
   },
 });

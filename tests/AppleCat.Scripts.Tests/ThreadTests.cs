@@ -52,4 +52,25 @@ public sealed partial class ScriptTests
         Assert.Empty(t.App.Extensions.ActionsFor(ActionPlace.Message, On("1")));
         t.App.Extensions.Unload(it);
     });
+
+    [Fact]
+    public void A_thread_that_began_further_back_is_loaded() => OneThread.Run(async () =>
+    {
+        await using var history = new HistoryStore(null);
+        await using var t = new TestApp(folder: _folder, history: history);
+        for (var i = 0; i < 450; i++)
+        {
+            var answers = i switch { 449 => "m1", 1 => "m0", _ => null };
+            history.Add(t.Network.Config.Id, "#cats", new StoredLine(DateTimeOffset.UnixEpoch.AddYears(50).AddMinutes(i), LineKind.Message, "ann", $"text {i}", $"m{i}", answers));
+        }
+
+        Install(t, "thread");
+        var cats = Cats(t);
+        await cats.Loading;
+        t.App.Current = cats;
+        Assert.DoesNotContain(cats.Lines, l => l.MessageId == "m1");
+        Assert.True(await Type(t, "/thread", cats));
+        await t.Until(() => cats.Lines[^1].PlainText == "ann: text 449", "the thread");
+        Assert.Equal(["Thread of 3 messages", "ann: text 0", "ann: text 1", "ann: text 449"], cats.Lines.TakeLast(4).Select(l => l.PlainText));
+    });
 }
