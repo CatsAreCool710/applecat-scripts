@@ -24,6 +24,8 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Fixed
 
+- later keeps a message for the account of whoever it is for, translate and imgpaste send your key only to the site that it is for, the games count points for every nick, calc keeps the end of large numbers, and corrections looks only at the last message with the word.
+- The checks before a push look at exactly what is pushed.
 - What an outside audit found: seen, trivia, hangman, poll and karma leave private replies out, slashguard asks about every password for NickServ, later, remind and waiting neither lose nor keep things they shouldn't, notes aren't shown for a stranger with the same nick, and calc never gives a wrong whole number. Each script's changelog has its part.
 - Networks are told apart by themselves, so another one with the same name gets nothing that was for the first.
 - The list in the README is sorted by the groups of the scripts, and a test keeps it so.
