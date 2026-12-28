@@ -8,12 +8,14 @@
 // Anyone in the channel can add a word, by just saying it. Points and the longest chain are kept for
 // each channel of each network, on this computer only.
 //
-// It asks no site, and so can't tell whether a word is a real one. /wordchain undo takes the last
-// one away again. What people say is never sent anywhere.
+// During a game, a word that could be the next one is sent to api.datamuse.com, which knows English
+// words and how they are spelled. Only the word is sent, not who said it or where, and nothing else
+// that people say. /set wordchain.checks off turns that off, and then no site is asked.
 
 const seconds = applecat.setting("seconds", { about: "Seconds to find the next word", default: 30, least: 10, most: 300 });
 const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 10, least: 0, most: 60 });
 const letters = applecat.setting("letters", { about: "How many letters a word needs at least", default: 3, least: 2, most: 8 });
+const checks = applecat.setting("checks", { about: "Send each word to datamuse.com, to find out whether it is a real one and how it is spelled", default: true });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says wordchain help during a game", default: true });
 // A chain starts with one of these. They end in letters that many words begin with.
 const starts = "apple kitten rabbit garden planet summer window basket dragon rocket pencil sandal turtle carpet river castle forest tiger button lemon parrot island blanket kettle candle mountain guitar pumpkin thunder market bottle ocean pepper dolphin trumpet winter saddle lantern elephant jacket".split(" ");
@@ -24,6 +26,70 @@ const { count } = applecat.phrases;
 // The same word, however it is written: "Café!" is cafe.
 const simple = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const lastOf = word => [...simple(word)].at(-1);
+
+const ask = async query => {
+  const answer = await fetch(`https://api.datamuse.com/${query}`);
+  if (!answer.ok) {
+    throw new Error(`the site answered ${answer.status}`);
+  }
+
+  return answer.json();
+};
+// How often a word is found in a million.
+const often = found => Number(found.tags?.find(t => t.startsWith("f:"))?.slice(2) ?? 0);
+const known = new Map();
+// Whether it is a word. The site also has names, and mistakes that people often make, and says so of those.
+const look = async word => {
+  if (known.has(word)) {
+    return known.get(word);
+  }
+
+  const [found = {}] = await ask(`words?sp=${word}&max=1&md=df`);
+  const about = found.word?.toLowerCase() === word ? { often: often(found), means: (found.defs ?? []).map(d => d.slice(d.indexOf("\t") + 1)), of: found.defHeadword ?? "" } : { often: 0, means: [], of: "" };
+  const right = /^(?:\([^)]*\) )?(?:misspelling|archaic spelling|obsolete spelling|nonstandard spelling|eye dialect spelling) of ([a-z]+)/i.exec(about.means[0] ?? "")?.[1].toLowerCase();
+  // Of many forms, such as unicorns, it only tells about a name that is the same.
+  const isName = /^[A-Z]/.test(about.of);
+  const isReal = about.often >= 1 || !right && about.means.length > 0 && (isName ? about.often >= 0.1 && word.endsWith("s") : !about.of || about.often >= 0.003);
+  const answer = { word, often: about.often, isReal, right: isReal ? null : right, isRude: about.means.slice(0, 2).some(m => /\b(vulgar|offensive|derogatory|pejorative|slur|taboo)\b/i.test(m)) };
+  if (known.size >= 2_000) {
+    known.clear();
+  }
+
+  known.set(word, answer);
+  return answer;
+};
+// How many letters are wrong, missing, too many, or have changed places with the next one.
+const mistakes = (one, other) => {
+  let [before, last] = [[], Array.from({ length: other.length + 1 }, (_, i) => i)];
+  for (let i = 1; i <= one.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= other.length; j++) {
+      row[j] = Math.min(last[j] + 1, row[j - 1] + 1, last[j - 1] + (one[i - 1] === other[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && one[i - 1] === other[j - 2] && one[i - 2] === other[j - 1]) {
+        row[j] = Math.min(row[j], before[j - 2] + 1);
+      }
+    }
+
+    [before, last] = [last, row];
+  }
+
+  return last[other.length];
+};
+// What was meant, one or two common words, or none. Nothing rude, as the channel is told.
+const meant = async ({ word, right }) => {
+  let choices = [right];
+  if (!right) {
+    const found = (await Promise.all([ask(`words?sl=${word}&max=20`), ask(`sug?s=${word}&max=10`), ask(`words?sp=${word}&max=1`)])).flat().map(f => f.word);
+    const near = [...new Set(found)].filter(w => /^[a-z]{3,30}$/.test(w) && w !== word && w[0] === word[0]).map(w => ({ word: w, wrong: mistakes(w, word) })).filter(n => n.wrong <= 2);
+    const least = Math.min(...near.map(n => n.wrong));
+    choices = near.filter(n => n.wrong === least).slice(0, 4).map(n => n.word);
+  }
+
+  const real = (await Promise.all(choices.map(look))).filter(l => l.isReal && !l.isRude && l.often >= 0.5);
+  return real.sort((a, b) => b.often - a.often).slice(0, 2).map(l => l.word);
+};
+// The game doesn't wait long for the site.
+const soon = (answer, otherwise) => Promise.race([answer, new Promise(done => applecat.after(3, () => done(otherwise)))]);
 const games = new Map();
 
 // For each channel, the longest chain and who has how many points.
@@ -61,6 +127,7 @@ const channelOf = game => {
 const drop = game => {
   applecat.stop(game.timer ?? 0);
   applecat.stop(game.telling ?? 0);
+  applecat.stop(game.noting ?? 0);
   games.delete(game.place);
 };
 const later = (game, time, run) => {
@@ -88,6 +155,7 @@ const tell = (where, game) => {
 
   if (game.note) {
     news.push(game.note);
+    game.noted = Date.now();
   }
 
   game.fresh = [];
@@ -97,25 +165,23 @@ const tell = (where, game) => {
     where.say(news.join(". "));
   }
 };
-const tellSoon = game => {
-  // At the soonest after what they said is in the list.
-  game.telling ??= applecat.after(Math.max(0, game.told + gap - Date.now()) / 1000, () => {
-    game.telling = null;
+// At the soonest after what they said is in the list.
+const after = (game, name, time, run) => {
+  game[name] ??= applecat.after(Math.max(0, time - Date.now()) / 1000, () => {
+    game[name] = null;
     const where = channelOf(game);
     if (where) {
-      tell(where, game);
+      run(where, game);
     } else {
       drop(game);
     }
   });
 };
-// Not again and again, so that nobody can make you flood the channel.
+const tellSoon = game => after(game, "telling", game.told + gap, tell);
+// Why a word didn't count. Not again and again, so that nobody can make you flood the channel.
 const note = (game, text) => {
-  if (Date.now() - game.noted >= 10_000) {
-    game.noted = Date.now();
-    game.note = text;
-    tellSoon(game);
-  }
+  game.note = text;
+  after(game, "noting", Math.max(game.told + gap, game.noted + 5_000), tell);
 };
 const end = (where, game, start) => {
   tell(where, game);
@@ -137,7 +203,8 @@ const end = (where, game, start) => {
 const wait = game => {
   const time = game.seconds;
   game.ends = Date.now() + time * 1000;
-  const timeUp = where => end(where, game, "Time's up.");
+  // What was said in time still counts when the site takes a moment.
+  const timeUp = where => game.isBusy ? later(game, 0.2, timeUp) : end(where, game, "Time's up.");
   if (warning.value > 0 && warning.value < time) {
     const left = warning.value;
     later(game, time - left, where => {
@@ -149,15 +216,91 @@ const wait = game => {
   }
 };
 
+// Whether the word counts. When the site can't be reached, all do.
+const isRight = async (game, { word, written }) => {
+  // The site only knows English.
+  if (!checks.value || !/^[a-z]+$/.test(written) || game.allowed.has(word) || Date.now() < game.alone) {
+    return true;
+  }
+
+  try {
+    const found = await soon(look(word), null);
+    if (found?.isReal ?? true) {
+      return true;
+    }
+
+    const words = await soon(meant(found).catch(() => []), []);
+    game.wrong = `${word} isn't in the dictionary${words.length > 0 ? `. Did you mean ${words.join(" or ")}?` : ""}`;
+    return false;
+  } catch (mistake) {
+    game.alone = Date.now() + 60_000;
+    channelOf(game)?.print(`Words can't be checked now, so all of them count: ${mistake?.message ?? mistake}`);
+    return true;
+  }
+};
+const add = async (game, heard) => {
+  const { word, written, nick, key, at } = heard;
+  const fits = () => games.get(game.place) === game && at <= game.ends && [...word][0] === lastOf(game.chain.at(-1).word);
+  if (!fits()) {
+    return;
+  }
+
+  if (game.used.has(word)) {
+    note(game, `${word} was used already`);
+    return;
+  }
+
+  if (game.chain.at(-1).key === key && Object.keys(game.scores).length > 1 && game.ends - at > game.seconds * 500) {
+    note(game, "Let someone else go first");
+    return;
+  }
+
+  // The game can have been stopped in the meantime, or the last word taken away.
+  const counts = await isRight(game, heard);
+  if (!fits()) {
+    return;
+  }
+
+  if (!counts) {
+    note(game, game.wrong);
+    return;
+  }
+
+  game.used.add(word);
+  game.chain.push({ word: written, key, nick });
+  game.fresh.push(written);
+  game.note = "";
+  give(game.scores, key, nick, 1);
+  give(keptOf(game.place).points, key, nick, 1);
+  store.set("kept", kept);
+  wait(game);
+  tellSoon(game);
+};
+// One after the other, in the order that they were said, so that only the first one gets the point.
+const work = async game => {
+  if (game.isBusy) {
+    return;
+  }
+
+  game.isBusy = true;
+  try {
+    while (game.heard.length > 0) {
+      await add(game, game.heard.shift());
+    }
+  } finally {
+    game.isBusy = false;
+  }
+};
+
 // For everyone in the channel, in one message.
-const howToPlay = time => `How to play Word Chain: say one word that begins with the last letter of the word before, such as cat, tiger, rabbit. Each word gives a point, and counts only once. It needs ${letters.value} letters or more. Let someone else go after you. The chain ends when nobody finds a word for ${count(time, "second")}.`;
+const howToPlay = time => `How to play Word Chain: say one word that begins with the last letter of the word before, such as cat, tiger, rabbit. Each word gives a point, and counts only once. It needs ${letters.value} letters or more${checks.value ? ", and has to be a real one in English" : ""}. Let someone else go after you. The chain ends when nobody finds a word for ${count(time, "second")}.`;
 const helpPage = () => `# How to play Word Chain
 
 Say one word as an ordinary message. It has to begin with the last letter of the word before, such as cat, tiger, rabbit. Everyone in the channel can play, you too.
 
 - Each word gives a point.
 - A word counts only once in a chain, and needs ${letters.value} letters or more.
-- When others play too, nobody goes twice in a row. When half the time is over, anyone can go.
+${checks.value ? "- It has to be an English word with the right spelling. A site, datamuse.com, is asked for that\n" : ""}- When others play too, nobody goes twice in a row. When half the time is over, anyone can go.
 - The chain ends when nobody finds a word for ${count(seconds.value, "second")}.
 
 ## Start a game in a channel
@@ -168,7 +311,8 @@ Say one word as an ordinary message. It has to begin with the last letter of the
 ## During a game
 
 - \`/wordchain again\`: tells only you the last word, the next letter, and how much time is left
-- \`/wordchain undo\`: takes the last word away, when it isn't a real one
+- \`/wordchain undo\`: takes the last word away, when it shouldn't count
+- \`/wordchain allow wifi\`: lets a word count in this game that isn't in the dictionary
 - \`/wordchain stop\`: ends the game
 - \`/wordchain help channel\`: tells the channel how to play${helps.value ? ". So does anyone there who says: wordchain help" : ""}
 
@@ -195,40 +339,19 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPubl
     return;
   }
 
-  // Everything else that people say is left alone, also words with another letter.
+  // Everything else that people say is left alone.
   const word = simple(said);
-  if (!/^\p{L}{2,30}$/u.test(word) || [...word].length < letters.value || new Set(word).size === 1 || [...word][0] !== lastOf(game.chain.at(-1).word)) {
-    return;
+  if (/^\p{L}{2,30}$/u.test(word) && [...word].length >= letters.value && new Set(word).size > 1 && game.heard.length < 20) {
+    const nick = isOwn ? network.nick : sender.name;
+    game.heard.push({ word, written: said.toLowerCase().normalize("NFC").replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ""), nick, key: network.fold(nick), at: Date.now() });
+    work(game);
   }
-
-  if (game.used.has(word)) {
-    note(game, `${word} was used already`);
-    return;
-  }
-
-  const nick = isOwn ? network.nick : sender.name;
-  const key = network.fold(nick);
-  if (game.chain.at(-1).key === key && Object.keys(game.scores).length > 1 && game.ends - Date.now() > game.seconds * 500) {
-    note(game, "Let someone else go first");
-    return;
-  }
-
-  // Taken at once, so that only the first one gets the point.
-  const written = said.toLowerCase().normalize("NFC").replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
-  game.used.add(word);
-  game.chain.push({ word: written, key, nick });
-  game.fresh.push(written);
-  give(game.scores, key, nick, 1);
-  give(keptOf(game.place).points, key, nick, 1);
-  store.set("kept", kept);
-  wait(game);
-  tellSoon(game);
 });
 
 applecat.command("wordchain", {
-  usage: "[time SECONDS], or stop, again, undo, scores, help, or help channel",
-  about: "Starts a chain of words here, where each word begins with the last letter of the one before. time is how long there is for each word. stop ends it, again tells only you the last word and the next letter, undo takes the last word away, scores tells the longest chain and who has the most points here, and help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["time", "stop", "again", "undo", "scores", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  usage: "[time SECONDS], or stop, again, undo, allow WORD, scores, help, or help channel",
+  about: "Starts a chain of words here, where each word begins with the last letter of the one before. time is how long there is for each word. stop ends it, again tells only you the last word and the next letter, undo takes the last word away, allow lets a word count in this game that isn't in the dictionary, scores tells the longest chain and who has the most points here, and help tells you how to play, or everyone here with help channel",
+  complete: ws => ws.length === 1 ? ["time", "stop", "again", "undo", "allow", "scores", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
   run(text, where) {
     const what = text.trim().toLowerCase().replace(/\s+/g, " ");
     if (what === "help") {
@@ -242,7 +365,7 @@ applecat.command("wordchain", {
 
     const place = where.key;
     const game = games.get(place);
-    if (["stop", "again", "undo"].includes(what) && !game) {
+    if (/^(stop|again|undo|allow( .*)?)$/.test(what) && !game) {
       return "There is no game here";
     }
 
@@ -283,6 +406,17 @@ applecat.command("wordchain", {
       }
     }
 
+    if (/^allow( |$)/.test(what)) {
+      const word = simple(what.slice(5));
+      if (!/^\p{L}{2,30}$/u.test(word)) {
+        return "Usage: /wordchain allow wifi, with one word";
+      }
+
+      game.allowed.add(word);
+      where.print(`${word} counts in this game now, when someone says it`);
+      return;
+    }
+
     const [, , limit] = /^(time (\d{1,4}))?$/.exec(what) ?? [, , "wrong"];
     if (limit === "wrong") {
       return "Usage: /wordchain, or /wordchain time 45. /wordchain help tells more";
@@ -298,13 +432,13 @@ applecat.command("wordchain", {
     }
 
     const word = starts[Math.floor(Math.random() * starts.length)];
-    const started = { place, network: where.network.key, channel: where.name, seconds: time, chain: [{ word }], used: new Set([word]), scores: {}, fresh: [], note: "", noted: 0, told: Date.now(), helped: 0 };
+    const started = { place, network: where.network.key, channel: where.name, seconds: time, chain: [{ word }], used: new Set([word]), scores: {}, heard: [], allowed: new Set(), fresh: [], note: "", noted: 0, told: Date.now(), helped: 0, alone: 0 };
     if (!channelOf(started)) {
       return "You aren't in this channel now";
     }
 
     games.set(place, started);
-    where.say(`Word Chain! Say one word that begins with the last letter of the word before, such as cat, tiger, rabbit. There are ${count(time, "second")} for each.${helps.value ? " For help, say: wordchain help." : ""} The first word is ${word}. Next letter: ${letterOf(started)}`);
+    where.say(`Word Chain! Say one word that begins with the last letter of the word before, such as cat, tiger, rabbit. There are ${count(time, "second")} for each.${checks.value ? " Words are checked at datamuse.com." : ""}${helps.value ? " For help, say: wordchain help." : ""} The first word is ${word}. Next letter: ${letterOf(started)}`);
     wait(started);
   },
 });
