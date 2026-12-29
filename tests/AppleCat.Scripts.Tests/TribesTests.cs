@@ -137,7 +137,9 @@ public sealed partial class ScriptTests
             Assert.False(await Type(t, "/tribes " + wrong));
         }
 
+        // Without a window, there is the same to choose from.
         Assert.True(await Type(t, "/tribes new"));
+        Assert.True(await Type(t, "/tribes new mixed"));
         await Until(t, () => t.App.Conversations.SelectMany(c => c.Lines).Any(l => l.PlainText.Contains("Your people settle in Windmere, in the year 4000 BC. ", StringComparison.Ordinal)), "the window");
         Assert.True(await Type(t, "/tribes status"));
         Assert.Equal("Turn 1 of 80, the year 4000 BC, in the Stone Age. You have 4 people with room for 4, 2 soldiers, and 1 town: Windmere. Food 12, 2 more each turn. Wood 10, 2 more each turn. Gold 5, 1 more each turn. Knowledge 0, 2 more each turn. Buildings: 1 farm. 11 points.", Last(t));
@@ -406,7 +408,7 @@ public sealed partial class ScriptTests
         }
 
         Assert.True(await Type(t, "/tribes vote 5 time 60 farmers", cats));
-        await says("#cats", @"Tribes! This channel leads the farmers of Windmere together, for 5 turns\. There are 60 seconds for each choice, and most votes win\. .* live nearby\. For help, say: tribes help\. 12 food, 10 wood, 5 gold and 0 knowledge\. Turn 1 of 5\.");
+        await says("#cats", @"Tribes! This channel leads the farmers of Windmere together, for 5 turns\. There are 60 seconds for each choice, and most votes win\. .* live nearby\. For help, say ""tribes help""\. 12 food, 10 wood, 5 gold and 0 knowledge\. Turn 1 of 5\.");
         await says("#cats", @"1: .+\. 2: .+\. 3: .+\. Say 1, 2 or 3\.");
         Assert.False(await Type(t, "/tribes vote", cats));
 
@@ -447,7 +449,7 @@ public sealed partial class ScriptTests
     public void Everyone_leads_their_own_people_in_tribes() => OneThread.Run(() => WithTribes(async (t, server, cats, says) =>
     {
         Assert.True(await Type(t, "/tribes together 5", cats));
-        await says("#cats", @"Tribes! Everyone leads their own people, for 5 turns\. Say in to join me\. It starts in 30 seconds\. For help, say: tribes help\.");
+        await says("#cats", @"Tribes! Everyone leads their own people, for 5 turns\. Say ""in"" to join me\. It starts in 30 seconds\. For help, say ""tribes help""\.");
         await Said(t, server, cats, "alice in", "bob In!", "alice in", "carol I'm in");
         Assert.True(await Type(t, "/tribes again", cats));
         Assert.StartsWith("me, alice and bob play. It starts in 30 seconds.", Last(t), StringComparison.Ordinal);
@@ -678,6 +680,186 @@ public sealed partial class ScriptTests
             isAt.push(view.rows.find(r => r.choice?.key === "food").key === food.key);
             return [...isAt, twice];
             """, "tribes.events off")));
+
+    /// <summary>What a big people loses when a few soldiers come, and what whoever wins against one gets.</summary>
+    [Fact]
+    public void Fights_in_tribes_are_as_big_as_who_takes_part() => OneThread.Run(async () =>
+    {
+        Assert.Equal("[true,true,true]", await InTribes("""
+            store.set = () => {};
+            random = () => 0.5;
+            const after = soldiers => {
+              game = newGame();
+              game.soldiers = soldiers;
+              const [them] = game.rivals;
+              Object.assign(them, { power: 100, towns: 5 });
+              choicesOf(game).find(c => c.key === `attack ${them.name}`).run();
+              return them.power;
+            };
+            const [few, many] = [after(2), after(40)];
+            return [few > 98, many < few, many >= 90];
+            """));
+        Assert.Equal("[\"*\",true,true]", await InTribes("""
+            store.set = () => {};
+            random = () => 0.5;
+            game = newGame();
+            const [them] = game.rivals;
+            Object.assign(them, { power: 1, towns: 1 });
+            game.soldiers = 50;
+            game.works["the Great Library"] = them.name;
+            const before = incomeOf(game).knowledge;
+            const news = choicesOf(game).find(c => c.key === `attack ${them.name}`).run();
+            return [game.works["the Great Library"], news.includes("The Great Library is yours now."), incomeOf(game).knowledge > before];
+            """));
+    });
+
+    /// <summary>What is missing is told before the user tries, and what is kept has to be whole.</summary>
+    [Fact]
+    public void Tribes_tells_what_something_needs_and_leaves_out_broken_games() => OneThread.Run(async () =>
+        Assert.Equal("[true,true,true,[null,null,null],0]", await InTribes("""
+            store.set = () => {};
+            random = () => 0.5;
+            game = newGame();
+            Object.assign(game, { people: 3, soldiers: 1, wood: 90, food: 90 });
+            const text = key => rowsOf(game).find(r => r.key.startsWith(key)).text;
+            const needs = [text("town").endsWith(". Needs 4 people"), text("attack").endsWith(". Needs 2 soldiers")];
+            const whole = JSON.parse(JSON.stringify(newGame()));
+            return [...needs, fitting(whole) !== null, [{ ...whole, towns: [] }, { ...whole, food: null }, { ...whole, rivals: 3 }].map(fitting), kept.length];
+            """)));
+
+    /// <summary>In a short game nobody can do much, and that goes for the other peoples too.</summary>
+    [Fact]
+    public void Other_peoples_in_tribes_are_no_further_in_a_short_game() => OneThread.Run(async () =>
+        Assert.Equal("[true,true]", await InTribes("""
+            store.set = () => {};
+            const points = turns => {
+              let all = 0;
+              for (let i = 0; i < 40; i++) {
+                const g = Object.assign(newGame("mixed", "hard"), { turns, food: 9999, soldiers: 9999 });
+                while (g.turn <= 25) {
+                  endTurn(g);
+                }
+
+                all += Math.max(...g.rivals.map(theirScore));
+              }
+
+              return all / 40;
+            };
+            const [short, usual] = [points(25), points(80)];
+            return [short > 20, Math.abs(short - usual) < usual * 0.35];
+            """)));
+
+    /// <summary>All choose at the same time, so nobody may be better off for who joined first.</summary>
+    [Fact]
+    public void Everyone_in_tribes_has_the_same_chances() => OneThread.Run(async () =>
+    {
+        const string Together = """
+            const said = [];
+            applecat.after = () => 0;
+            applecat.stop = () => {};
+            const place = { name: "#cats", key: "cats", person: () => ({}), say: m => { said.push(m); return true; }, print: () => {}, network: { send: (_, to, m) => said.push(m) } };
+            applecat.network = () => ({ isConnected: true, nick: "me", find: () => place });
+            const group = { place: "cats", network: "n", channel: "#cats", seconds: 30, turns: 25, folk: "mixed", level: "normal", votes: new Map(), offers: [], players: [], news: [], missed: 0, helped: 0, kind: "together", phase: "join" };
+            groups.set("cats", group);
+            ["ann", "bob"].forEach(n => seat(group, n, n, false));
+            begin(group);
+            const [ann, bob] = group.players;
+            const choose = (player, key) => { player.offers = [choicesOf(player.game).find(c => c.key === key)]; player.vote = 0; };
+
+            """;
+
+        // Both build the same great work, and it isn't always the same one who gets it.
+        Assert.Equal("[true,true,true]", await InTribes(Together + """
+            const work = "the Great Library";
+            const first = new Set();
+            let isTold = true;
+            for (let i = 0; i < 60; i++) {
+              for (const p of [ann, bob]) {
+                Object.assign(p.game, { skills: ["writing"], wood: 200, gold: 200, food: 200, works: {}, turn: 2, question: null });
+                choose(p, `work ${work}`);
+              }
+
+              said.length = 0;
+              endRound(group);
+              const [winner, other] = has(ann.game, work) ? [ann, bob] : [bob, ann];
+              first.add(winner.nick);
+              isTold &&= !has(other.game, work) && said.some(m => m.includes(`The people of ${winner.nick} were faster with ${work}.`));
+            }
+
+            return [first.size === 2, isTold, isOn(group)];
+            """));
+
+        // Two ships in the same turn are two winners.
+        Assert.Equal("[true,false]", await InTribes(Together + """
+            [ann, bob].forEach(p => { p.game.ship = shipParts; choose(p, "food"); });
+            endRound(group);
+            return [/The ships of ann and bob fly to the stars\. The game is over\. ann and bob win!/.test(said.at(-1)), isOn(group)];
+            """));
+
+        // Every town has a name of its own, whoever builds it.
+        Assert.Equal("[true]", await InTribes(Together + """
+            for (let i = 0; i < 12; i++) {
+              for (const p of [ann, bob]) {
+                Object.assign(p.game, { people: 9, wood: 300, food: 300, question: null });
+                step(p.game, choicesOf(p.game).find(c => c.key === "town"), true);
+              }
+            }
+
+            const all = [...ann.game.towns, ...bob.game.towns];
+            return [all.length > 20 && new Set(all).size === all.length];
+            """));
+
+        // Someone who left can't be traded with any more, and their choice is told.
+        Assert.Equal("[true]", await InTribes(Together + """
+            seat(group, "cid", "cid", false);
+            const cid = group.players.at(-1);
+            cid.game.turn = ann.game.turn;
+            Object.assign(ann.game, { wood: 50 });
+            ann.offers = [withOthers(group, ann).find(c => c.other === cid)];
+            ann.vote = 0;
+            choose(bob, "food");
+            group.players = [ann, bob];
+            endRound(group);
+            return [said.some(m => m.includes("cid isn't in the game any more."))];
+            """));
+    });
+
+    /// <summary>A connection that is gone for a moment doesn't end a game, and one that stays away does so with a word.</summary>
+    [Fact]
+    public void Tribes_waits_for_the_connection() => OneThread.Run(async () =>
+        Assert.Equal("[true,0,true,\"I was away for a moment, and the game goes on. There are 30 seconds from now.\",30,false,\"The game of tribes in #cats is over, since you aren't there any more.\"]", await InTribes("""
+            const [said, printed, timers] = [[], [], []];
+            applecat.after = (time, run) => timers.push({ time, run });
+            applecat.stop = () => {};
+            let isConnected = true;
+            const place = { name: "#cats", key: "cats", person: () => ({}), say: m => { said.push(m); return true; }, print: m => printed.push(m) };
+            applecat.network = () => ({ isConnected, nick: "me", find: () => place });
+            const group = { place: "cats", network: "n", channel: "#cats", seconds: 30, turns: 25, folk: "mixed", level: "normal", votes: new Map(), offers: [], players: [], news: [], missed: 0, helped: 0, kind: "vote", game: newGame() };
+            groups.set("cats", group);
+            askAll(group, []);
+            const next = () => timers.pop().run();
+            isConnected = false;
+            said.length = 0;
+            next();
+            next();
+            const seen = [isOn(group), said.length];
+            isConnected = true;
+            next();
+            seen.push(isOn(group), said[0], timers.at(-1).time);
+            isConnected = false;
+            for (let i = 0; i < 20 && timers.length > 0 && isOn(group); i++) {
+              next();
+            }
+
+            return [...seen, isOn(group), printed[0]];
+            """)));
+
+    /// <summary>The notices to the players are hidden from the user, and nothing else that begins like them.</summary>
+    [Fact]
+    public void Only_the_notices_of_a_game_of_tribes_are_hidden() => OneThread.Run(async () =>
+        Assert.Equal("[true,true,false,false]", await InTribes("""
+            return ["Tribes in #cats: 1: Gather food.", "Tribes in ##my-cats: hello", "Tribes in general are nice", "Tribes in the north: who knows?"].map(text => isWhisper.test(text));
+            """)));
 
     /// <summary>A program with windows, which answers every question the same way.</summary>
     private sealed class Windows : IClientActions
