@@ -106,6 +106,15 @@ translate translate.automatic
 translate translate.language
 translate translate.same_letters
 translate translate.server
+tribes /tribes
+tribes tribes.events
+tribes tribes.level
+tribes tribes.level = easy
+tribes tribes.level = hard
+tribes tribes.level = normal
+tribes tribes.rivals
+tribes tribes.totals
+tribes tribes.turns
 trivia /trivia
 trivia trivia.seconds
 trout /trout
