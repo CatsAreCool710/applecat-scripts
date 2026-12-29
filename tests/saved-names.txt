@@ -4,6 +4,14 @@
 autowhois autowhois.again_after
 autowhois autowhois.known
 banhammer /banhammer
+blackjack /blackjack
+blackjack blackjack.helps
+blackjack blackjack.joining
+blackjack blackjack.pause
+blackjack blackjack.rounds
+blackjack blackjack.seconds
+blackjack blackjack.suits
+blackjack blackjack.warning
 blanks /blanks
 blanks blanks.helps
 blanks blanks.seconds
