@@ -6,7 +6,7 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Added
 
-- tribes, a game for one in which you lead a people from the Stone Age to the stars.
+- tribes, a game in which you lead a people from the Stone Age to the stars, alone or with a channel.
 - blackjack, the card game, for a channel or by yourself.
 - eights, the card game Crazy Eights, for a channel or against AppleCat.
 - rather, a game where a channel chooses between two things and hears who chose what.
