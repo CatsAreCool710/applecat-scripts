@@ -4,7 +4,9 @@ Tells others how warm your rooms are, from the Sensibo controllers of your air c
 
 ## Installing
 
-In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script install roomtemps`. If you have the plugin RoomTemps, remove it first, then install this and sign in again.
+In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script install roomtemps`.
+
+If you had the plugin RoomTemps, type `/roomtemp signout` while you still have it, so that its key is deleted. Then remove it with `/plugin remove RoomTemps`, install this script and sign in again. Nothing comes along from the plugin: before you announce anything, hide the rooms again that nobody should hear about.
 
 ## Before the first time
 
