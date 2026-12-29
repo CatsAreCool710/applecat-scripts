@@ -1,5 +1,6 @@
 // Play Would You Rather in a channel with /rather. Everyone says 1 or 2, and hears what the others chose
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 With the names turned off, the end of a game doesn't tell who chose the same most often either
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
@@ -100,7 +101,7 @@ const ask = (where, game, start) => {
 // Those who chose the same more often than any other two. It takes three people to be more alike than others.
 const alike = game => {
   const people = [...game.people].filter(([, p]) => p.chosen.size >= 3);
-  if (people.length < 3) {
+  if (!names.value || people.length < 3) {
     return "";
   }
 

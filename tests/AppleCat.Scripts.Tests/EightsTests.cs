@@ -723,6 +723,15 @@ public sealed partial class ScriptTests
             return said;
             """));
 
+        // Many eights together don't help either.
+        Assert.Equal("""
+            ["2 of clubs","8, doesn't fit","8, doesn't fit"]
+            """, await InEights(Game + """
+            const game = gameOf("2c 8d 8s", "9s jd", "3c", "2h", rulesOf(["chain"]));
+            game.penalty = 2;
+            return texts(game);
+            """));
+
         // All at once, with the best suit last, and all eights.
         Assert.Equal("""
             ["You play 7 of clubs, 7 of spades and 7 of hearts, with 3 cards left. AppleCat takes a card and passes. Your turn on 7 of hearts. 3 of your 3 cards fit.",["king of hearts","All 2 eights, and then clubs"],"You play 2 eights and choose spades, with 1 card left. AppleCat takes a card and passes. Your turn on spades. None of your cards fits, so draw."]

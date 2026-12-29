@@ -145,6 +145,25 @@ public sealed partial class ScriptTests
     }));
 
     [Fact]
+    public void Rather_names_nobody_at_the_end_with_the_names_off() => OneThread.Run(() => WithRather(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set rather.names off", cats));
+        Assert.True(await Type(t, "/rather 3", cats));
+        await says(RatherStart);
+        for (var at = 1; at <= 3; at++)
+        {
+            await Said(t, server, cats, "alice 1", "bob 1", "carol 2");
+            Assert.True(await Type(t, "/rather next", cats));
+            await says($@"The answers\. 1, \w+: 2 people\. 2, \w+: 1 person\. Most chose 1, 2 of 3\.{(at == 3 ? @" That was the last question\." : "")}");
+            if (at < 3)
+            {
+                Assert.True(await Type(t, "/rather next", cats));
+                await says($@"Question {at + 1} of 3\. .*");
+            }
+        }
+    }));
+
+    [Fact]
     public void Who_changes_nick_has_one_answer_in_rather() => OneThread.Run(() => WithRather(async (t, server, cats, says) =>
     {
         Assert.True(await Type(t, "/rather 3", cats));

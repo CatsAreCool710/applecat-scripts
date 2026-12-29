@@ -1,6 +1,7 @@
 // Play the card game Crazy Eights in a channel with /eights, or against AppleCat with /eights alone
 // @version 1.0.1
 // @change 1.0.1 Whoever writes one wrong move after another gets an answer every four seconds at most
+// @change 1.0.1 The list of your cards no longer offers all eights together when only a 2 can be played
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
@@ -150,7 +151,7 @@ const rowsOf = game => {
     ...cards.filter(c => !isWild(c) && fits(game, c)).map(c => row(c, nameOf(c))),
     ...(game.rules.several ? ranks : []).flatMap(rank => {
       const its = cards.filter(c => c.rank === rank);
-      return rank === "8" ? its.length < 2 ? [] : suits.map(suit => ({ key: `all 8 ${suit}`, text: `All ${its.length} eights, and then ${suit}`, cards: its, suit }))
+      return rank === "8" ? its.length < 2 || !fits(game, its[0]) ? [] : suits.map(suit => ({ key: `all 8 ${suit}`, text: `All ${its.length} eights, and then ${suit}`, cards: its, suit }))
         : endings(game, its).map(last => ({ key: `all ${nameOf(last)}`, text: `Together: ${join(arranged(game, its, last).map(nameOf))}`, cards: arranged(game, its, last), suit: last.suit }));
     }),
     ...eights.filter(c => fits(game, c)).slice(0, 1).flatMap(c => suits.map(suit => row(c, `8, and then ${suit}${eights.length > 1 ? `. You have ${eights.length} eights` : ""}`, suit))),
