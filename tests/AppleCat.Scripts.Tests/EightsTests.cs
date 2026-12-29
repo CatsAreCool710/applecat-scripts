@@ -283,6 +283,25 @@ public sealed partial class ScriptTests
         await says("#cats", @"bob leaves the game\. me wins!");
     }));
 
+    /// <summary>Otherwise anyone could have AppleCat send notices until the server throws it out.</summary>
+    [Fact]
+    public void Wrong_moves_of_eights_get_few_answers() => OneThread.Run(async () =>
+        Assert.Equal("[1,2,\"d.\"]", await InEights("""
+            const said = [];
+            const player = { nick: "alice", cards: [] };
+            const network = { nick: "me", isConnected: true, find: () => where, send: (...what) => said.push(what[2]) };
+            const where = { name: "#cats", network, person: () => player };
+            applecat.network = () => network;
+            const game = { place: "x", players: [player] };
+            games.set("x", game);
+            const waiting = [];
+            applecat.after = (time, run) => waiting.push(run);
+            ["a", "b", "c", "d"].forEach(p => correct(game, player, p));
+            const first = said.length;
+            waiting.forEach(run => run());
+            return [first, said.length, player.problem ?? said[1].split(": ")[1]];
+            """)));
+
     [Fact]
     public void Eights_has_room_for_six() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
     {

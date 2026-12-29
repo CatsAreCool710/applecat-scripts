@@ -1,6 +1,6 @@
 # Scripts for AppleCat
 
-Scripts for [AppleCat](https://github.com/CatsAreCool710/applecat.windows), an IRC client. Each comes as one file that ends in `.applecat`. Press Enter on it in File Explorer: AppleCat shows what it does, who made it and its license, and asks before installing it. `/script install FILE` does the same without asking.
+Scripts for [AppleCat](https://github.com/CatsAreCool710/applecat.windows), an IRC client. Each comes as one file that ends in `.applecat`. Open it in File Explorer, the Finder or the like: AppleCat shows what it does, who made it and its license, and asks before installing it. `/script install FILE` does the same without asking.
 
 What a script can be told is on a page of its own in AppleCat's settings. `/help COMMAND` tells how each command is used.
 

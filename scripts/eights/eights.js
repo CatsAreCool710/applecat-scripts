@@ -1,5 +1,6 @@
 // Play the card game Crazy Eights in a channel with /eights, or against AppleCat with /eights alone
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Whoever writes one wrong move after another gets an answer every four seconds at most
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 2
@@ -238,6 +239,30 @@ const whisper = (game, player, sentences) => {
     const start = `${startOf}${where.name}: `;
     pack(sentences, 360 - start.length).forEach(m => where.network.send("NOTICE", player.nick, `${start}${m}`));
   }
+};
+// What someone did wrong. Not again and again, so that nobody can make you flood the network with answers.
+const correct = (game, player, problem) => {
+  const text = `${problem}${/\?$/.test(problem) ? "" : "."}`;
+  const wait = (player.told ?? 0) + 4_000 - Date.now();
+  if (game.isAlone || player.isYou || wait <= 0) {
+    player.told = Date.now();
+    whisper(game, player, [text]);
+    return;
+  }
+
+  // Only the last one is told when it is time.
+  if (!player.problem) {
+    applecat.after(wait / 1000, () => {
+      const last = player.problem;
+      player.problem = null;
+      if (last && games.get(game.place) === game && game.players.includes(player)) {
+        player.told = Date.now();
+        whisper(game, player, [last]);
+      }
+    });
+  }
+
+  player.problem = text;
 };
 const speakNow = game => {
   if (game.heard?.length > 0) {
@@ -937,12 +962,12 @@ const act = (game, word, wanted, { key, nick, isYou, isTurn }) => {
   } else if (wanted?.isLast) {
     const problem = player && game.phase === "play" && game.rules.calling ? callLast(game, player, true) : null;
     if (problem) {
-      whisper(game, player, [`${problem}.`]);
+      correct(game, player, problem);
     }
   } else if (wanted && isTurn && player && player === game.turn) {
     const problem = move(game, wanted);
     if (problem) {
-      whisper(game, player, [`${problem}${/\?$/.test(problem) ? "" : "."}`]);
+      correct(game, player, problem);
     }
   }
 };
