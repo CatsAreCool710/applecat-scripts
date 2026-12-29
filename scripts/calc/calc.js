@@ -1,5 +1,6 @@
 // Work out sums with /calc 2 + 3 * 4
-// @version 1.0.4
+// @version 1.0.5
+// @change 1.0.5 The remainder with % is exact for numbers with a point too, so 0.3 % 0.1 is 0
 // @change 1.0.4 Says so when something is divided by zero, also inside brackets, instead of giving a wrong answer
 // @change 1.0.4 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.3 Large numbers keep what is after the point, instead of becoming a wrong whole number
@@ -12,6 +13,23 @@
 
 // What can't be worked out, with what to say about it.
 const wrong = said => Object.assign(new RangeError(said), { said });
+
+// What is left of one number divided by another, with their digits as whole numbers. The computer has 0.3 as a
+// little less than that, which would leave 0.1 of 0.3 % 0.1.
+const remainder = (one, other) => {
+  // An answer such as 0.1 + 0.2 isn't exact in its last digits. Whole numbers and large ones have none too many.
+  const [a, b] = [one, other].map(number => {
+    const near = Number(number.toPrecision(15));
+    const isNear = !Number.isInteger(number) && Math.abs(number) < 1e14 && Math.abs(number - near) <= Math.abs(number) * 2 * Number.EPSILON;
+    const [, sign, whole, part = "", power = 0] = /^(-?)(\d+)(?:\.(\d+))?(?:e(.+))?$/.exec(String(isNear ? near : number));
+    return { digits: BigInt(sign + whole + part), places: part.length - Number(power) };
+  });
+
+  // No number has more than about 340 places.
+  const places = Math.max(a.places, b.places);
+  const [left, by] = [a, b].map(n => n.digits * 10n ** BigInt(places - n.places));
+  return Number(`${left % by}e${-places}`);
+};
 
 // sum = product [+ product]..., product = value [* value]..., value = a number, (sum) or -value.
 const work = text => {
@@ -50,7 +68,7 @@ const work = text => {
         throw wrong("Nothing can be divided by zero");
       }
 
-      result = checked(sign === "*" ? result * next : sign === "/" ? result / next : result % next);
+      result = checked(sign === "*" ? result * next : sign === "/" ? result / next : remainder(result, next));
     }
 
     return result;

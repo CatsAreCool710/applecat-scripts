@@ -1,5 +1,9 @@
 # What is new in calc
 
+## 1.0.5
+
+- The remainder with % is exact for numbers with a point too, so 0.3 % 0.1 is 0.
+
 ## 1.0.4
 
 - Says so when something is divided by zero, also inside brackets, instead of giving a wrong answer.
