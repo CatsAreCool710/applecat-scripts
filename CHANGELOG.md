@@ -6,6 +6,7 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Added
 
+- roomtemps, which tells how warm your rooms are. It was the plugin RoomTemps before. Music and computer is a category now.
 - fuu, shorten, lookup, onthisday, smileys, wiki and rules.
 - game_functions and common_functions, two libraries that other scripts use. All games here use them now.
 - Categories that say what is in them, such as Channel games, Look things up, and Notes and reminders. `/script find -category` lists them.

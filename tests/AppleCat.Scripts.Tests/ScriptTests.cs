@@ -36,7 +36,7 @@ public sealed partial class ScriptTests : IDisposable
     /// <summary>The headings that the website sorts scripts under.</summary>
     private static readonly string[] Groups =
     [
-        "Channel games", "Games for yourself", "Fun", "Text and faces", "Channel tools", "People", "Look things up", "Notes and reminders", "Writing and sending", "For script writers",
+        "Channel games", "Games for yourself", "Fun", "Text and faces", "Channel tools", "People", "Look things up", "Notes and reminders", "Writing and sending", "Music and computer", "For script writers",
     ];
 
     public static TheoryData<string> All => [.. Directory.EnumerateDirectories(Scripts).Select(f => Path.GetFileName(f))];

@@ -98,6 +98,10 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[textart](scripts/textart/README.md)**: Say text art instead of reading out lines of signs.
 - **[thread](scripts/thread/README.md)**: Read a reply with everything it answers, with /thread.
 
+## Music and computer
+
+- **[roomtemps](scripts/roomtemps/README.md)**: Tell others how warm your rooms are with /roomtemp, from your Sensibo air conditioner controllers.
+
 ## For script writers
 
 These two are libraries. They come along by themselves with the scripts that need them, and do nothing alone.
@@ -112,6 +116,7 @@ These two are libraries. They come along by themselves with the scripts that nee
 - **unscramble** asks a site only for `/unscramble from` a page, and then only that page.
 - **translate** sends nothing until you choose a LibreTranslate server. Then it sends messages in letters that your language doesn't use. Whoever runs the server can read them, so choose one you trust. What is encrypted is never sent.
 - **shorten** sends the link that you name to is.gd, which keeps it, and **onthisday** asks Wikipedia only for the day.
+- **roomtemps** asks home.sensibo.com with your key, and only once you have signed in there. It asks for the names of your rooms and what is measured in them.
 - **slap** goes before AppleCat's own `/slap`, which always takes a large trout.
 
 Everything else stays on your computer, apart from what you say with it.

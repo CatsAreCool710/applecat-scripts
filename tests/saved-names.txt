@@ -120,6 +120,46 @@ rather rather.warning
 remind /remind
 replace /replace
 reverse /reverse
+roomtemps $roomtemp.ac
+roomtemps $roomtemp.acs
+roomtemps $roomtemp.average
+roomtemps $roomtemp.climate
+roomtemps $roomtemp.climates
+roomtemps $roomtemp.coldest
+roomtemps $roomtemp.count
+roomtemps $roomtemp.fan
+roomtemps $roomtemp.feel
+roomtemps $roomtemp.feels
+roomtemps $roomtemp.high
+roomtemps $roomtemp.humidities
+roomtemps $roomtemp.humidity
+roomtemps $roomtemp.low
+roomtemps $roomtemp.measured
+roomtemps $roomtemp.mode
+roomtemps $roomtemp.names
+roomtemps $roomtemp.room
+roomtemps $roomtemp.rooms
+roomtemps $roomtemp.target
+roomtemps $roomtemp.temp
+roomtemps $roomtemp.temps
+roomtemps $roomtemp.today
+roomtemps $roomtemp.warmest
+roomtemps /roomtemp
+roomtemps roomtemps.announce
+roomtemps roomtemps.announce_every
+roomtemps roomtemps.api_key
+roomtemps roomtemps.between
+roomtemps roomtemps.format
+roomtemps roomtemps.hidden
+roomtemps roomtemps.room_format
+roomtemps roomtemps.statusbar
+roomtemps roomtemps.statusbar_format
+roomtemps roomtemps.today_always
+roomtemps roomtemps.unit
+roomtemps roomtemps.unit = C
+roomtemps roomtemps.unit = F
+roomtemps roomtemps.unit = auto
+roomtemps roomtemps.unit = both
 rot13 /rot13
 roulette /roulette
 rps /rps
