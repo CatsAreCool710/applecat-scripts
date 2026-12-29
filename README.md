@@ -45,6 +45,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[blanks](scripts/blanks/README.md)**: Make a silly story with your channel with /blanks. Everyone fills in words without knowing the story.
 - **[blackjack](scripts/blackjack/README.md)**: Play Blackjack in a channel with /blackjack, or by yourself with /blackjack alone.
 - **[choose](scripts/choose/README.md)**: Let AppleCat choose for you with /choose pizza, curry or noodles.
+- **[eights](scripts/eights/README.md)**: Play Crazy Eights in a channel with /eights, or against AppleCat with /eights alone.
 - **[hangman](scripts/hangman/README.md)**: Hangman for a whole channel, with /hangman.
 - **[rather](scripts/rather/README.md)**: Play Would You Rather in a channel with /rather. Everyone says 1 or 2, and hears what the others chose.
 - **[roulette](scripts/roulette/README.md)**: Six chambers and one bullet, with /roulette. Nobody is kicked.
