@@ -7,6 +7,7 @@ Lead a small people from the Stone Age to the stars with `/tribes`. Find food, b
 - The first letter goes to a row faster: B for build, L for learn, T for train and trade, G for gather and gifts, A for attack.
 - Alt+R does the row you are at for several turns. It stops as soon as something happens, such as a warning, a question, or enough knowledge to learn something new. Alt+U takes all of it back at once.
 - Alt+A tells what would be good to do now, and why.
+- If you have never played, choose "First lesson" at the end of the list for a new game. It explains one thing at a time, and nothing bad happens in it.
 - The last rows tell how you are doing, what the other peoples do, and what happened last, for who reads and doesn't only hear it.
 
 It goes on where you were, also after AppleCat was closed. Alt+U takes back the last thing you did, up to 20 times, and up to 10 times after a restart. A new game keeps the one you had, so you can have up to 10 of them. Only one in which you did nothing yet isn't kept.
@@ -30,7 +31,7 @@ You choose this when you start a new game.
 - Win against all other peoples.
 - Have the most points when the last turn is over. People, towns, buildings and what you know give points.
 
-Your best points are kept for each length of a game and how hard it is.
+Your best points are kept for each length of a game and how hard it is. Alt+B shows your 10 best games: who you led, how hard it was, and how it ended.
 
 You lose when your last people leave their last town.
 
@@ -68,10 +69,16 @@ There are 12 goals, such as reaching the stars or winning without ever attacking
 
 ## If you want more
 
-Both are off until you turn them on, in the settings or in the list for a new game.
+All of these are off until you turn them on. Alt+X in the window lists them. Enter turns one on or off, Alt+A turns all on, and Alt+F turns all off. The settings have them too, on the tab More for a new game. They stay on until you turn them off, and a game that you began stays as it is.
 
 - **Happy and unhappy people**: hunger and lost fights make your people unhappy, and a large people is harder to please. Unhappy people work less, and happy ones more. Festivals, great works and won fights cheer them up.
 - **Archers and riders**: besides soldiers. Archers are best at guarding your towns, and riders at attacking.
+- **Seasons**: 3 turns each. Farms bring 1 more food in summer and autumn, and 2 less in winter. You hear when winter is near, so you can save food.
+- **Disasters**: a drought, a plague or a volcano. You hear of it 4 turns before, and can get ready with wood, gold or food. Then there is little harm.
+- **Trade routes**: a people who like you can get one, up to 3 at a time. Each brings 3 gold each turn, or 5 once you know sailing, until they are angry with you.
+- **Great people**: now and then someone joins you for 20 turns, up to 2 at a time. A wise farmer, an inventor or a merchant brings 3 more food, knowledge or gold each turn. With a master builder you need less wood, with a general your soldiers fight better, and with a healer nobody dies of sickness.
+- **Ways to rule**: a council brings knowledge, everyone together brings gold, and with a king or queen your soldiers fight better. You can change it after 10 turns.
+- **Your own names**: you are asked for a name for your people, and for each new town. Without this, Alt+M gives them names at any time.
 
 ## With a channel
 
@@ -80,15 +87,15 @@ There are two ways, and neither touches your own game.
 - **The channel leads one people**, with `/tribes vote`. Each turn there are three choices, everyone says 1, 2 or 3, and the one with the most votes is done. When nobody chooses in two turns, the game is over.
 - **Everyone leads their own people**, with `/tribes together`. Up to 6 people say "in" to join. Each turn everyone gets their own three choices in a private notice, and says 1, 2 or 3 in the channel. All choose at the same time, so nobody waits for a turn. They can trade with each other, and attack from turn 6 on. The most points win, or whoever flies to the stars first. Who goes first in a turn is drawn each time. Say "out" to leave. Who doesn't choose in two turns leaves too.
 
-After either, you can say how many turns, how many seconds to choose, and who is led: `/tribes vote 20 time 60 farmers`. You can add `happiness` and `army`.
+After either, you can say how many turns, how many seconds to choose, and who is led: `/tribes vote 20 time 60 farmers`. You can add what else the game has, such as `seasons` or `disasters`.
 
 The game is kept after every turn. When AppleCat was closed, or after `/tribes pause`, `/tribes resume` goes on with it. Nothing goes on by itself. When everyone leads their own people, all of them have to be there again.
 
-When your connection is gone, the game waits 2 minutes for it. Then everyone has the whole time again.
+When your connection is gone, the game waits 2 minutes for it. Then everyone has the whole time again. When it stays away longer, or you leave the channel, the game stops there and is kept, and `/tribes resume` goes on with it.
 
 ## What it sends
 
-- Alone: nothing. The games, your goals and your best points are kept on this computer. `/tribes tell` says how you are doing in the channel or private chat you are in, only when you type it.
+- Alone: nothing. The games, your goals, your best points and your 10 best games are kept on this computer. `/tribes tell` says how you are doing in the channel or private chat you are in, only when you type it.
 - With a channel: the game, once you start it. Messages that are only 1, 2, 3, in or out are taken as choices, and everything else is left alone.
 - To each player of `/tribes together`: their choices, in a notice. AppleCat doesn't show you those of the others, since you play too. They can still be seen in the raw lines.
 - During a game with a channel, whoever says "tribes help" there gets told how to play, at most twice in a minute. A setting turns that off.
@@ -105,9 +112,15 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/tribes`: Opens the window, with the game you had or a new one.
 - `/tribes new`: Lists who you can lead, and how hard it will be. Enter on one starts a new game. The one you had is kept.
-- `/tribes new farmers hard`: Starts it without the list. You can leave out either word, and add `happiness` and `army`.
+- `/tribes new farmers hard`: Starts it without the list. You can leave out either word, and add what else it has, such as `seasons`.
+- `/tribes lesson`: Starts the first lesson.
 - `/tribes level hard`: Changes how hard your next game is, to `easy`, `normal` or `hard`. Without the word it goes to the next one.
-- `/tribes happiness on` and `/tribes army on`: Turn these on for your next game, or `off`.
+- `/tribes extras`: Lists what else your next game can have, to turn it on or off.
+- `/tribes seasons on`: Turns one of them on for your next game, or `off`. The others are `happiness`, `army`, `disasters`, `routes`, `leaders`, `rule` and `names`.
+- `/tribes settings`: Opens all settings of Tribes.
+- `/tribes name`: Asks for the names of your people and towns.
+- `/tribes name people Cat Folk`: Gives your people a name.
+- `/tribes name windmere Catville`: Gives a town another name.
 - `/tribes do WHAT`: Does what a row says, without the window. The first words are enough.
 - `/tribes do gather food 5 times`: Does it for 5 turns, or until something happens. It can be up to 20.
 - `/tribes advice`: Tells what would be good to do now, and why.
@@ -116,6 +129,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 - `/tribes last`: Tells what happened last.
 - `/tribes story`: Shows the story of your people.
 - `/tribes goals`: Shows which goals you have reached, and which not yet.
+- `/tribes best`: Shows your 10 best games.
 - `/tribes undo`: Takes back the last thing you did.
 - `/tribes games`: Shows your games. Enter goes on with one, and Alt+D deletes it.
 - `/tribes play windmere`: Goes on with the game of that town.
@@ -147,6 +161,10 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 - Alt+E: how hard your next game is
 - Alt+P: happy and unhappy people in your next game, on or off
 - Alt+I: archers and riders in your next game, on or off
+- Alt+X: all that your next game can have, such as seasons
+- Alt+M: names for your people and towns
+- Alt+B: your best games
+- Alt+T: all settings of Tribes
 
 ## Examples
 
@@ -156,23 +174,44 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 ## Settings
 
-They are on a page of their own in the settings, and `/set tribes.level hard` changes one from the message box. The first four, and happiness and army, count from the next new game on. When you choose something else in the list for a new game, that counts for your own games until you change the setting.
+They are on a page of their own in the settings, on four tabs. Alt+T in the window or `/tribes settings` opens it, and `/set tribes.level hard` changes one from the message box. What is on the first two tabs counts from the next new game on. The keys and lists in the window change these settings too, so both always tell the same.
+
+For numbers there is a list to choose from. Where there are many, the list has some of them, and any other can be typed in the box after it.
+
+### New game
 
 - **Turns in a new game** (`tribes.turns`): 80 unless you change it, from 30 to 300. Learning costs more in a longer game, and less in a shorter one. The other peoples don't grow faster in a short one.
 - **Other peoples in a new game** (`tribes.rivals`): 3 unless you change it, from 1 to 5
 - **How hard a new game is** (`tribes.level`): normal unless you change it. The others are easy and hard. The other peoples grow and attack more on hard, have more towns, and learning costs you more.
 - **Who you lead in a new game** (`tribes.folk`): a bit of everything unless you change it. The others are farmers, traders, builders, scholars and fighters.
-- **Let things happen by chance, such as a good harvest or a storm** (`tribes.events`): on unless you change it
-- **Let things happen in which you decide, such as strangers who ask to stay** (`tribes.choices`): on unless you change it
+
+### More for a new game
+
 - **In a new game, let your people be happy or unhappy** (`tribes.happiness`): off unless you change it
 - **In a new game, have archers and riders besides soldiers** (`tribes.army`): off unless you change it
+- **In a new game, have seasons** (`tribes.seasons`): off unless you change it
+- **In a new game, have droughts, plagues and volcanoes** (`tribes.disasters`): off unless you change it
+- **In a new game, have trade routes with friends** (`tribes.routes`): off unless you change it
+- **In a new game, let great people join you for some time** (`tribes.leaders`): off unless you change it
+- **In a new game, choose who rules** (`tribes.rule`): off unless you change it
+- **In a new game, ask for the names of your people and towns** (`tribes.names`): off unless you change it
+
+### While you play
+
+- **Let things happen by chance, such as a good harvest or a storm** (`tribes.events`): on unless you change it
+- **Let things happen in which you decide, such as strangers who ask to stay** (`tribes.choices`): on unless you change it
 - **How many times Repeat it does something, if nothing happens** (`tribes.repeats`): 5 unless you change it, from 2 to 20
+- **Say after each turn how much food, wood, gold and knowledge there is** (`tribes.totals`): on unless you change it
 - **Play a sound when something is built or learned, for a warning, and at the end** (`tribes.sounds`): off unless you change it
+- **Offer the first lesson in the list for a new game** (`tribes.lesson`): on unless you change it
+- **Keep a list of your 10 best games** (`tribes.records`): on unless you change it
+
+### With a channel
+
 - **With a channel: seconds to choose in each turn** (`tribes.seconds`): 40 unless you change it, from 10 to 300
 - **With a channel: seconds to join a game where everyone leads their own people** (`tribes.joining`): 30 unless you change it, from 5 to 300
 - **With a channel: turns in a game** (`tribes.rounds`): 25 unless you change it, from 5 to 100
 - **Tell the channel how to play when someone there says tribes help during a game** (`tribes.helps`): on unless you change it
-- **Say after each turn how much food, wood, gold and knowledge there is** (`tribes.totals`): on unless you change it
 
 ## License
 

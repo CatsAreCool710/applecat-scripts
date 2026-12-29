@@ -145,6 +145,7 @@ translate translate.server
 tribes /tribes
 tribes tribes.army
 tribes tribes.choices
+tribes tribes.disasters
 tribes tribes.events
 tribes tribes.folk
 tribes tribes.folk = builders
@@ -156,13 +157,25 @@ tribes tribes.folk = traders
 tribes tribes.happiness
 tribes tribes.helps
 tribes tribes.joining
+tribes tribes.leaders
+tribes tribes.lesson
 tribes tribes.level
 tribes tribes.level = easy
 tribes tribes.level = hard
 tribes tribes.level = normal
+tribes tribes.names
+tribes tribes.records
 tribes tribes.repeats
 tribes tribes.rivals
+tribes tribes.rivals = 1
+tribes tribes.rivals = 2
+tribes tribes.rivals = 3
+tribes tribes.rivals = 4
+tribes tribes.rivals = 5
 tribes tribes.rounds
+tribes tribes.routes
+tribes tribes.rule
+tribes tribes.seasons
 tribes tribes.seconds
 tribes tribes.sounds
 tribes tribes.totals

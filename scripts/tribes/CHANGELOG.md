@@ -2,7 +2,13 @@
 
 ## 1.1.0
 
-- Repeat a thing for several turns with Alt+R, ask for advice with Alt+A, take turns back after a restart, send out scouts who meet others, make peace and allies, reach goals, read the story of your people, and go on later with a game with a channel. Happiness, and archers and riders, are off until you turn them on
+- Alt+R repeats a thing for several turns, and Alt+A gives advice
+- Turns can be taken back after a restart too
+- Scouts explore and meet others, angry peoples can be asked for peace, and good friends can become allies
+- There are goals, the story of your people, a list of your best games, and a first lesson
+- Alt+X has more to turn on for a new game: seasons, disasters, trade routes, great people, ways to rule, your own names, happiness, and archers and riders
+- The settings are on four tabs, and Alt+T opens them. What you choose in the game changes them too
+- A game with a channel can be paused and go on later
 
 ## 1.0.1
 
