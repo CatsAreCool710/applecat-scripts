@@ -54,6 +54,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[dice](scripts/dice/README.md)**: Roll dice with /roll 2d6.
 - **[rps](scripts/rps/README.md)**: Play rock, paper, scissors against AppleCat with /rps.
 - **[slots](scripts/slots/README.md)**: A fruit machine with pretend coins, with /slots.
+- **[tribes](scripts/tribes/README.md)**: Lead a people from the Stone Age to the stars with /tribes, alone in a window or with a channel.
 - **[trivia](scripts/trivia/README.md)**: Hold a quiz in a channel with /trivia. The first right answer gets the point.
 - **[unscramble](scripts/unscramble/README.md)**: Play Unscramble in a channel with /unscramble. The first to find the word gets the point.
 - **[wordchain](scripts/wordchain/README.md)**: Play Word Chain in a channel with /wordchain. Each word begins with the last letter of the one before.
