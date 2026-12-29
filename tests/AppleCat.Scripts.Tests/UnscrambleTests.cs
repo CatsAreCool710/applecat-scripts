@@ -195,6 +195,7 @@ public sealed partial class ScriptTests
         // Nobody else gets an answer while there is no game.
         const string Help = @"How to play Unscramble: .* There are 30 seconds for each word, and a hint at half time\.";
         await server.Send(":bob!b@h PRIVMSG #cats :unscramble help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "unscramble help"), "the request before the game");
         Assert.True(await Type(t, "/unscramble help channel", cats));
         await Says(Help);
 
@@ -202,8 +203,11 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, "/unscramble 1 time 45", cats));
         await Says("Unscramble! .* For help, say: unscramble help");
         await Says("Word 1 of 1, .*");
-        await server.Send(":bob!b@h PRIVMSG @#cats :unscramble help", ":bob!b@h PRIVMSG #cats :!Unscramble  help?", ":alice!a@h PRIVMSG #cats :unscramble help");
+        await server.Send(":bob!b@h PRIVMSG @#cats :unscramble help", ":bob!b@h PRIVMSG #cats :!Unscramble  help?");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "!Unscramble  help?"), "Bob's request for help");
         await Says(Help.Replace("30", "45", StringComparison.Ordinal));
+        await server.Send(":alice!a@h PRIVMSG #cats :unscramble help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "alice" && l.Text == "unscramble help"), "Alice's request for help");
         Assert.False(await Type(t, "/unscramble scores", cats));
         Assert.True(await Type(t, "/pass", cats));
         await server.Send(":alice!a@h PRIVMSG #cats :unscramble help me", ":alice!a@h PRIVMSG #cats :unscramble help");

@@ -177,13 +177,16 @@ public sealed partial class ScriptTests
         // Nobody else gets an answer while there is no game.
         const string Help = @"How to play Blanks: .* 30 seconds for each\. .*";
         await server.Send(":bob!b@h PRIVMSG #cats :blanks help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "blanks help"), "the request before the game");
         Assert.True(await Type(t, "/blanks help channel", cats));
         await says(Help);
         Assert.True(await Type(t, "/blanks", cats));
         await says(BlanksStart);
         await answers("bob", "Blanks  help?");
-        await server.Send(":alice!a@h PRIVMSG #cats :blanks help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "Blanks  help?"), "Bob's request for help");
         await says(Help);
+        await server.Send(":alice!a@h PRIVMSG #cats :blanks help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "alice" && l.Text == "blanks help"), "Alice's request for help");
         Assert.True(await Type(t, "/set blanks.helps off", cats));
         Assert.True(await Type(t, "/pass 31", cats));
         await server.Send(":bob!b@h PRIVMSG #cats :blanks help", ":bob!b@h PRIVMSG #cats :this is the last one");

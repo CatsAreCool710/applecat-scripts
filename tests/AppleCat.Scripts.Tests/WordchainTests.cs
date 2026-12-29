@@ -180,12 +180,16 @@ public sealed partial class ScriptTests
         // Nobody else gets an answer while there is no game.
         const string Help = @"How to play Word Chain: .* for 30 seconds\.";
         await server.Send(":bob!b@h PRIVMSG #cats :wordchain help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "wordchain help"), "the request before the game");
         Assert.True(await Type(t, "/wordchain help channel", cats));
         await says(Help);
         Assert.True(await Type(t, "/wordchain time 45", cats));
         await says("Word Chain! .*");
-        await server.Send(":bob!b@h PRIVMSG @#cats :wordchain help", ":bob!b@h PRIVMSG #cats :!Word chain  help?", ":alice!a@h PRIVMSG #cats :wordchain help");
+        await server.Send(":bob!b@h PRIVMSG @#cats :wordchain help", ":bob!b@h PRIVMSG #cats :!Word chain  help?");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "!Word chain  help?"), "Bob's request for help");
         await says(Help.Replace("30", "45", StringComparison.Ordinal));
+        await server.Send(":alice!a@h PRIVMSG #cats :wordchain help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "alice" && l.Text == "wordchain help"), "Alice's request for help");
         Assert.True(await Type(t, "/pass 31", cats));
         await server.Send(":alice!a@h PRIVMSG #cats :wordchain help");
         await says(Help.Replace("30", "45", StringComparison.Ordinal));
