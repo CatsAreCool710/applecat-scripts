@@ -143,6 +143,7 @@ translate translate.language
 translate translate.same_letters
 translate translate.server
 tribes /tribes
+tribes tribes.army
 tribes tribes.choices
 tribes tribes.events
 tribes tribes.folk
@@ -152,12 +153,14 @@ tribes tribes.folk = fighters
 tribes tribes.folk = mixed
 tribes tribes.folk = scholars
 tribes tribes.folk = traders
+tribes tribes.happiness
 tribes tribes.helps
 tribes tribes.joining
 tribes tribes.level
 tribes tribes.level = easy
 tribes tribes.level = hard
 tribes tribes.level = normal
+tribes tribes.repeats
 tribes tribes.rivals
 tribes tribes.rounds
 tribes tribes.seconds

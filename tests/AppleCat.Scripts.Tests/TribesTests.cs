@@ -69,9 +69,9 @@ public sealed partial class ScriptTests
             ?? (weak ? can(`attack ${weak.name}`) : null)
             ?? (incomeOf(game).food < 2 ? can("farm") : null) ?? can("soldiers") ?? (game.workshop < 2 ? can("workshop") : null) ?? can(game.food < game.wood ? "food" : "wood");
         };
-        const anything = () => pick(choicesOf(game).filter(c => missing(game, c.costs).length === 0 && (c.key !== "town" || game.people >= 4) && (!c.key.startsWith("attack") || game.soldiers >= 2)));
-        const play = how => {
-          game = Object.assign(newGame(), { level: LEVEL });
+        const anything = () => pick(choicesOf(game).filter(c => problemOf(game, c) === ""));
+        const play = (how, first = newGame()) => {
+          game = Object.assign(first, { level: LEVEL });
           for (let i = 0; i < 3000 && !game.over; i++) {
             const problem = act(how());
             if (problem || goods.some(kind => game[kind] < 0) || game.people < 0 || game.soldiers < 0) {
@@ -92,6 +92,7 @@ public sealed partial class ScriptTests
     [InlineData("normal", "anything")]
     [InlineData("hard", "anything")]
     [InlineData("normal", "fights")]
+    [InlineData("hard", "() => adviceOf(game).choice")]
     [InlineData("hard", "() => can(\"food\") ?? choicesOf(game).at(-1)")]
     public void Every_game_of_tribes_comes_to_an_end(string level, string how) => OneThread.Run(async () =>
     {
@@ -101,7 +102,7 @@ public sealed partial class ScriptTests
             return [
               ["stars", "alone", "time", "lost"].includes(g.over),
               g.turn <= g.turns + 1,
-              rowsOf(g).length === 9 && rowsOf(g).every(r => !r.choice),
+              rowsOf(g).length === 11 && rowsOf(g).every(r => !r.choice),
               /point/.test(g.news),
             ];
             """));
@@ -186,9 +187,38 @@ public sealed partial class ScriptTests
 
         // It is still there when the script is loaded again.
         Assert.Null(t.App.Extensions.Load("tribes", isPlugin: false));
-        Assert.False(await Type(t, "/tribes undo"));
         Assert.True(await Type(t, "/tribes status"));
         Assert.StartsWith("Turn 3 of 80,", Last(t), StringComparison.Ordinal);
+
+        // So is what can be taken back.
+        Assert.True(await Type(t, "/tribes do gather food 4 times"));
+        Assert.StartsWith("Gather food, 4 times. 70 food, ", Last(t), StringComparison.Ordinal);
+        Assert.False(await Type(t, "/tribes do gather food 21 times"));
+        Assert.Null(t.App.Extensions.Load("tribes", isPlugin: false));
+        Assert.True(await Type(t, "/tribes status"));
+        Assert.StartsWith("Turn 7 of 80,", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/tribes undo"));
+        Assert.StartsWith("You take that back. Turn 3 of 80. ", Last(t), StringComparison.Ordinal);
+        Assert.False(await Type(t, "/tribes undo"));
+        Assert.True(await Type(t, "/tribes advice"));
+        Assert.Matches("^[A-Z].+, because .+[a-z]\\.$", Last(t));
+
+        // What is chosen for the next game stays after a restart, until the setting is another one.
+        Assert.True(await Type(t, "/tribes level hard"));
+        Assert.EndsWith("How hard your next game is: hard", Last(t), StringComparison.Ordinal);
+        Assert.False(await Type(t, "/tribes level harder"));
+        Assert.Null(t.App.Extensions.Load("tribes", isPlugin: false));
+        Assert.True(await Type(t, "/tribes level"));
+        Assert.EndsWith("How hard your next game is: easy", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/set tribes.level hard"));
+        Assert.True(await Type(t, "/tribes level"));
+        Assert.EndsWith("How hard your next game is: easy", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/tribes happiness on"));
+        Assert.True(await Type(t, "/tribes army"));
+        Assert.EndsWith("Archers and riders in your next game: on", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/set tribes.level normal"));
+        Assert.True(await Type(t, "/tribes story"));
+        Assert.True(await Type(t, "/tribes goals"));
         Assert.True(await Type(t, "/set tribes.totals off"));
         Assert.True(await Type(t, "/tribes do gather food"));
         Assert.StartsWith("You gather 7 food.", Last(t), StringComparison.Ordinal);
@@ -276,7 +306,7 @@ public sealed partial class ScriptTests
     [Fact]
     public void Tribes_asks_what_to_do_and_every_answer_works() => OneThread.Run(async () =>
         // Only the answers are there then, one of them is free, and none leaves anything below 0. After it, the turn goes on.
-        Assert.Equal("[8,[],0]", await InTribes("""
+        Assert.Equal("[15,[],0]", await InTribes("""
             store.set = () => {};
             const wrong = [];
             let below = 0;
@@ -562,7 +592,7 @@ public sealed partial class ScriptTests
 
     [Fact]
     public void After_a_game_of_tribes_the_window_tells_how_it_ended_and_what_to_do() => OneThread.Run(async () =>
-        Assert.Equal("[[\"new mixed\",\"new farmers\",\"new traders\",\"new builders\",\"new scholars\",\"new fighters\",\"level\",\"undo\",\"ended\"],true,true,true,true,false,false,true,80]", await InTribes("""
+        Assert.Equal("[[\"new mixed\",\"new farmers\",\"new traders\",\"new builders\",\"new scholars\",\"new fighters\",\"level\",\"happiness\",\"army\",\"undo\",\"ended\"],true,true,true,true,false,false,true,80]", await InTribes("""
             store.set = () => {};
             random = () => 0.5;
             game = newGame();
@@ -604,6 +634,9 @@ public sealed partial class ScriptTests
             applecat.command("finish", () => { game.turn = game.turns; });
             """);
 
+        // A script can only say ten things in ten seconds, and nobody plays as fast as this.
+        Assert.True(await Type(t, "/set speech_scripts_limit 0"));
+
         // As after a restart, with a game from before there were peoples to choose.
         t.App.Extensions.Unload(t.App.Extensions.Find("tribes")!);
         Assert.Null(t.App.Extensions.Load("tribes", isPlugin: false));
@@ -612,19 +645,39 @@ public sealed partial class ScriptTests
         var list = program.Shown!;
         ListEntry Row(string key) => list.Rows.First(r => r.Key == key);
         void Enter(string key) => list.Use(list.Buttons[0], [Row(key)]);
-        Assert.Equal(["new mixed", "new farmers", "new traders", "new builders", "new scholars", "new fighters", "level", "ended"], list.Rows.Select(r => r.Key));
+        Assert.Equal(["new mixed", "new farmers", "new traders", "new builders", "new scholars", "new fighters", "level", "happiness", "army", "undo", "ended"], list.Rows.Select(r => r.Key));
         await Until(t, () => t.Listener.Said.Count > 0 && Last(t).StartsWith("The game is over. Choose who you lead next", StringComparison.Ordinal), "what to do");
 
         // How hard it is changes in its row, and Enter on a people starts at once.
         Enter("level");
-        Assert.Equal("How hard it will be: hard. Enter changes it", Row("level").Text);
+        Assert.Equal("How hard your next game is: hard. Enter or Alt+E changes it", Row("level").Text);
         Enter("level");
-        Assert.Equal("How hard it will be: easy. Enter changes it", Row("level").Text);
+        Assert.Equal("How hard your next game is: easy. Enter or Alt+E changes it", Row("level").Text);
+        Assert.Equal("Happy and unhappy people in your next game: off. Enter or Alt+P changes it", Row("happiness").Text);
+        Enter("happiness");
+        Enter("army");
+        Assert.Equal("Archers and riders in your next game: on. Enter or Alt+I changes it", Row("army").Text);
         Enter("new farmers");
         await Until(t, () => list.IsOpen && list.Rows.Any(r => r.Key == "food"), "the new game");
         Assert.True(await Type(t, "/tribes status"));
         Assert.Contains("You lead farmers", Last(t), StringComparison.Ordinal);
+        Assert.Contains("Your people are content.", Last(t), StringComparison.Ordinal);
+        Assert.Contains(list.Rows, r => r.Key == "riders");
         Enter("food");
+
+        // Every button works, and has a key of its own.
+        var keys = list.Buttons.Select(b => char.ToUpperInvariant(b.Title[b.Title.IndexOf('_', StringComparison.Ordinal) + 1])).ToList();
+        Assert.Equal("DRAHOWUSLGNEPI", string.Concat(keys));
+        list.Use(list.Buttons[1], [Row("food")]);
+        Assert.Matches("^Gather food, ([2-5] times|once)\\. ", Last(t));
+        list.Use(list.Buttons[11], []);
+        Assert.Equal("How hard your next game is: normal", Last(t));
+        list.Use(list.Buttons[12], []);
+        Assert.Equal("Happy and unhappy people in your next game: off", Last(t));
+        list.Use(list.Buttons[13], []);
+        Assert.Equal("Archers and riders in your next game: off", Last(t));
+        list.Use(list.Buttons[2], []);
+        Assert.Contains(", because ", Last(t), StringComparison.Ordinal);
 
         // Another one can be chosen in the middle of a game, or not after all.
         Assert.True(await Type(t, "/tribes new"));
@@ -680,6 +733,225 @@ public sealed partial class ScriptTests
             isAt.push(view.rows.find(r => r.choice?.key === "food").key === food.key);
             return [...isAt, twice];
             """, "tribes.events off")));
+
+    [Fact]
+    public void Doing_it_again_in_tribes_stops_when_something_happens() => OneThread.Run(async () =>
+        Assert.Equal("[6,true,1,1,true,true,1,\"You need 5 more wood\"]", await InTribes("""
+            store.set = () => {};
+            random = () => 0.5;
+            const find = key => choicesOf(game).find(c => c.key === key);
+            game = newGame();
+            game.knowledge = -100;
+            repeat(find("wood"), 5);
+            const after = game.turn;
+            // Soldiers on their way, and enough knowledge for something new.
+            Object.assign(game.rivals[0], { mood: -5, power: 1, coming: 3 });
+            repeat(find("wood"), 5);
+            const isTold = game.news.startsWith("Gather wood, once. The soldiers of ") && game.turn === after + 1;
+            const back = history.length;
+            undo();
+            const left = history.length;
+            game.rivals[0].coming = 0;
+            game.knowledge = 13;
+            repeat(find("wood"), 5);
+            const canLearn = / You can learn \w+/.test(game.news) && game.turn === after + 1;
+            // It ends too when it can't be done any more.
+            Object.assign(game, { wood: 9, knowledge: 0, farm: 1, workshop: 0, people: 1 });
+            const problem = repeat(find("workshop"), 5);
+            const isShort = problem === "" && / You need \d+ more wood\. /.test(game.news);
+            game.wood = 0;
+            return [after, isTold, back - 1, left, canLearn, isShort, game.workshop, repeat({ ...find("food"), costs: { wood: 5 + game.wood } }, 5)];
+            """, "tribes.events off")));
+
+    [Fact]
+    public void Scouts_in_tribes_find_something_or_meet_someone() => OneThread.Run(async () =>
+    {
+        Assert.Equal("[[],true,true,[4,4,4],[]]", await InTribes("""
+            store.set = () => {};
+            const [wrong, met, found] = [[], new Set(), new Set()];
+            game = newGame();
+            for (let i = 0; i < 400; i++) {
+              const place = pick(Object.keys(places));
+              Object.assign(game, { question: null, soldiers: pick([0, 3]), seen: { hills: 0, forest: 0, sea: 0 }, food: 20 });
+              const said = explore(game, place);
+              if (game.question) {
+                met.add(game.question.name);
+                if (!questions[game.question.name].at.includes(place)) {
+                  wrong.push([place, game.question.name]);
+                }
+              } else {
+                found.add(said.replace(/\d+/g, ""));
+              }
+
+              if (/undefined|NaN|\.\./.test(said) || game.soldiers < 0) {
+                wrong.push(said);
+              }
+            }
+
+            const all = Object.keys(questions).filter(q => questions[q].at);
+            // After four times there is nothing new, and the sea needs sailing.
+            game = Object.assign(newGame(), { skills: ["sailing"], food: 500, soldiers: 50 });
+            for (let i = 0; i < 12; i++) {
+              game.question = null;
+              step(game, choicesOf(game).find(c => c.key.startsWith("scout ")), false);
+            }
+
+            game.question = null;
+            return [wrong, all.every(q => met.has(q)), found.size > 8, Object.values(game.seen), choicesOf(game).filter(c => c.key.startsWith("scout "))];
+            """));
+    });
+
+    [Fact]
+    public void Peace_and_allies_in_tribes_keep_enemies_away() => OneThread.Run(async () =>
+        Assert.Equal("[true,0,17,0,false,true,true,false,true,true]", await InTribes("""
+            store.set = () => {};
+            random = () => 0.5;
+            game = newGame();
+            const [fox, owl] = game.rivals;
+            Object.assign(game, { turn: 5, soldiers: 30, gold: 100 });
+            Object.assign(fox, { mood: -5, coming: 2, character: "loyal" });
+            const find = key => choicesOf(game).find(c => c.key === key);
+            const canAsk = Boolean(find(`peace ${fox.name}`));
+            step(game, find(`peace ${fox.name}`), false);
+            const [mood, truce] = [fox.mood, fox.truce];
+            Object.assign(fox, { mood: -5, power: 500 });
+            random = () => 0.13;
+            endTurn(game);
+            const { coming } = fox;
+            random = () => 0.5;
+            const again = Boolean(find(`peace ${fox.name}`));
+            Object.assign(owl, { mood: 5, power: 100 });
+            const alone = defenseOf(game);
+            step(game, find(`ally ${owl.name}`), false);
+            const helps = defenseOf(game) > alone + 20;
+            const isListed = peoplesOf(game).includes("your allies");
+            const canAttack = Boolean(find(`attack ${owl.name}`));
+            Object.assign(fox, { power: 1, truce: 0, coming: 1 });
+            const isHelped = endTurn(game).some(n => n.includes(`with the help of ${owl.name}`));
+            owl.mood = 1;
+            const isOver = endTurn(game).some(n => n.includes("aren't your allies any more")) && !owl.isAlly;
+            return [canAsk, mood, truce, coming, again, helps, isListed, canAttack, isHelped, isOver];
+            """, "tribes.events off")));
+
+    [Fact]
+    public void Happiness_and_an_army_in_tribes_are_there_when_the_user_wants_them() => OneThread.Run(async () =>
+    {
+        const string Look = """
+            store.set = () => {};
+            random = () => 0.5;
+            game = newGame();
+            Object.assign(game, { food: 90, wood: 90, gold: 90 });
+            const find = key => choicesOf(game).find(c => c.key === key);
+            """;
+        Assert.Equal("[null,false,false,false]", await InTribes(Look + "return [game.joy, ...[\"festival\", \"archers\", \"riders\"].map(k => Boolean(find(k)))];"));
+        Assert.Equal("[5,9,true,true,\"2 soldiers, 2 archers and 2 riders\",true,true,4]", await InTribes(Look + """
+            game.joy = 6;
+            const usual = incomeOf(Object.assign(game, { people: 10 })).wood;
+            game.joy = 2;
+            const bad = incomeOf(game).wood;
+            step(game, find("festival"), false);
+            step(game, find("festival"), false);
+            step(game, find("festival"), false);
+            const isHappy = game.joy === 10 && incomeOf(game).wood > usual;
+            const [home, away] = [defenseOf(game), strengthOf(game)];
+            step(game, find("archers"), false);
+            const byArchers = [defenseOf(game) - home, strengthOf(game) - away];
+            step(game, find("riders"), false);
+            const byRiders = strengthOf(game) - away - byArchers[1];
+            const all = troopsOf(game);
+            const lost = lose(game, 4);
+            return [usual, game.joy - 1, isHappy, byArchers[0] > byArchers[1], all, byRiders > 3, lost === 4 && armyOf(game) === 2, bad];
+            """, "tribes.army on"));
+    });
+
+    [Fact]
+    public void Whole_games_of_tribes_with_every_rule_come_to_an_end() => OneThread.Run(async () =>
+    {
+        foreach (var how in new[] { "() => adviceOf(game).choice", "anything" })
+        {
+            Assert.Equal("[true,true,[]]", await InTribes(Players("normal") + $$"""
+                store.set = () => {};
+                const wrong = [];
+                const how = {{how}};
+                const g = play(() => {
+                  const text = `${game.news} ${adviceText(game)} ${statusOf(game)} ${peoplesOf(game)}`;
+                  if (/undefined|NaN|\.\./.test(text) || game.joy < 0 || game.joy > 10 || game.archers < 0 || game.riders < 0) {
+                    wrong.push(text);
+                  }
+
+                  return how();
+                }, newGame("mixed", LEVEL, [], true, true));
+                return [g.over !== "", g.joy !== null && g.hasArmy, wrong.slice(0, 2)];
+                """));
+        }
+    });
+
+    /// <summary>Goals are told of once, and the story has what mattered. Both go back with a turn that is taken back.</summary>
+    [Fact]
+    public void Tribes_has_goals_and_a_story() => OneThread.Run(async () =>
+        Assert.Equal("[true,false,1,true,0,true,true,false]", await InTribes("""
+            const kept = {};
+            store.set = (name, value) => { kept[name] = value; };
+            store.get = (name, usual) => kept[name] ?? usual;
+            random = () => 0.5;
+            start("mixed", "normal");
+            Object.assign(game, { food: 200, wood: 200, people: 9 });
+            const town = () => act(choicesOf(game).find(c => c.key === "town"));
+            town();
+            const isTold = game.news.includes("You reach a goal: start a second town!");
+            town();
+            const isTwice = game.news.includes("You reach a goal");
+            const many = kept.goals.length;
+            const isWritten = /4000 BC, turn 1: Your people settled in .+\n- .+ You started the town of /.test(storyPage(game)) && goalsPage().includes("## Reached\n\n- Start a second town");
+            undo();
+            undo();
+            const first = storyPage(game);
+            town();
+            return [isTold, isTwice, many, isWritten, first.includes("You started") ? 1 : 0, game.news.includes("You reach a goal"), Object.keys(goals).every(g => goalsPage().includes(goals[g].are)), /undefined|NaN/.test(first + goalsPage())];
+            """, "tribes.events off")));
+
+    [Fact]
+    public void A_game_of_tribes_with_a_channel_goes_on_after_a_restart() => OneThread.Run(() => WithTribes(async (t, server, cats, says) =>
+    {
+        Assert.False(await Type(t, "/tribes resume", cats));
+        Assert.False(await Type(t, "/tribes pause", cats));
+        Assert.True(await Type(t, "/tribes vote 9 happiness", cats));
+        await says("#cats", "Tribes! .* for 9 turns");
+        await says("#cats", "1: ");
+        await Said(t, server, cats, "alice 1");
+        Assert.True(await Type(t, "/tribes next", cats));
+        await says("#cats", @"1 wins with 1 vote\. .*Turn 2 of 9\.");
+
+        // Nothing is said by itself, and no other game takes its place.
+        Assert.Null(t.App.Extensions.Load("tribes", isPlugin: false));
+        Assert.False(await Type(t, "/tribes next", cats));
+        Assert.False(await Type(t, "/tribes vote", cats));
+        Assert.True(await Type(t, "/tribes resume", cats));
+        await says("#cats", @"Tribes goes on! .*Turn 2 of 9\.");
+        Assert.False(await Type(t, "/tribes resume", cats));
+        Assert.True(await Type(t, "/tribes pause", cats));
+        await says("#cats", @"(1: |The game stops for now)");
+        Assert.True(await Type(t, "/tribes stop", cats));
+        Assert.False(await Type(t, "/tribes resume", cats));
+
+        // When everyone leads their own, it needs everyone.
+        Assert.True(await Type(t, "/tribes together 9", cats));
+        await says("#cats", ".*Tribes! Everyone leads their own people|The game stops for now");
+        await Said(t, server, cats, "alice in");
+        Assert.True(await Type(t, "/tribes next", cats));
+        await says("alice", "Tribes in #cats: You lead the people of ");
+        Assert.True(await Type(t, "/tribes pause", cats));
+        await server.Send(":alice!a@h PART #cats");
+        await Until(t, () => cats.People.Count == 3, "alice to leave");
+        Assert.False(await Type(t, "/tribes resume", cats));
+        Assert.Contains("alice isn't here now", Last(t), StringComparison.Ordinal);
+        await server.Send(":alice!a@h JOIN #cats");
+        await Until(t, () => cats.People.Count == 4, "alice to come back");
+        Assert.True(await Type(t, "/tribes resume", cats));
+        await says("alice", @"Tribes in #cats: .*1: ");
+        Assert.True(await Type(t, "/tribes stop", cats));
+        Assert.False(await Type(t, "/tribes resume", cats));
+    }));
 
     /// <summary>What a big people loses when a few soldiers come, and what whoever wins against one gets.</summary>
     [Fact]
@@ -853,6 +1125,49 @@ public sealed partial class ScriptTests
 
             return [...seen, isOn(group), printed[0]];
             """)));
+
+    /// <summary>Games from the first version, and a game with a channel that goes on under another nick.</summary>
+    [Fact]
+    public void Tribes_goes_on_with_what_was_kept_before() => OneThread.Run(async () =>
+    {
+        Assert.Equal("[true,\"foxes\",[],false,0]", await InTribes("""
+            const { story, joy, hasArmy, archers, riders, land, seen, wars, ...old } = newGame();
+            const g = fitting({ ...old, works: { "the Great Library": "you", "the Lighthouse": "foxes" } });
+            return [has(g, "the Great Library"), g.works["the Lighthouse"], g.story, g.hasArmy, g.riders];
+            """));
+        Assert.Equal("[true,\"the people of you\",\"*\",true,true,30]", await InTribes("""
+            const kept = {};
+            store.set = (key, value) => { kept[key] = JSON.stringify(value); };
+            store.get = (key, usual) => key in kept ? JSON.parse(kept[key]) : usual;
+            applecat.after = () => 0;
+            applecat.stop = () => {};
+            const network = { key: "n", nick: "me", isConnected: true, fold: n => n.toLowerCase(), same: (one, other) => one === other, whisper: async () => true, find: () => place };
+            const place = { key: "cats", name: "#cats", kind: "channel", network, person: () => ({}), say: () => true, print: () => {} };
+            applecat.network = () => network;
+            const group = { place: "cats", network: "n", channel: "#cats", seconds: 30, turns: 25, folk: "mixed", level: "normal", votes: new Map(), offers: [], players: [], news: [], missed: 0, helped: 0, kind: "together", phase: "join" };
+            groups.set("cats", group);
+            seat(group, "me", "me", true);
+            seat(group, "ann", "ann", false);
+            begin(group);
+            const work = "the Great Library";
+            group.players[0].game.works[work] = mine;
+            group.players[1].game.works[work] = peopleOf("me");
+            keepGroup(group);
+            drop(group, true);
+            network.nick = "you";
+            resume(place);
+            const [you, ann] = groups.get("cats").players;
+            // Every town still gets a name of its own.
+            for (let i = 0; i < 14; i++) {
+              for (const p of [you, ann]) {
+                p.game.towns.push(freeName(p.game));
+              }
+            }
+
+            const towns = [...you.game.towns, ...ann.game.towns];
+            return [you.nick === "you", ann.game.works[work], you.game.works[work], has(you.game, work), new Set(towns).size === towns.length, towns.length];
+            """));
+    });
 
     /// <summary>A program with windows, which answers every question the same way.</summary>
     private sealed class Windows : IClientActions
