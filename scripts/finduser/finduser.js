@@ -1,13 +1,31 @@
 // Find people by any part of their nick, host, account or real name, with /find_user, and those who are here twice, with /clones
-// @version 1.1.0
+// @version 1.2.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group For channels
 // @apps gui cli
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
+// @change 1.2.0 /help script finduser tells how to use it, with examples of its commands
 // @change 1.1.0 /clones lists the nicks here that share a host or an account
 // @change 1.0.2 With -all, counts everyone once, and tells all the channels that you share with someone, also when only one of them knows their host
 // @change 1.0.1 Says that it needs a newer AppleCat, in place of not loading in an older one
+
+applecat.help(`
+Only you see what is found, and nobody is told. It looks in the nick lists that AppleCat has. The host of some people isn't in there until you type /who in the channel, which asks the server for all.
+- \`/find_user example.org\`: lists the people here from that host
+- \`/clones -all\`: lists who could be the same person, in all your channels of this network
+See: who, whois, masks, common
+
+## /find_user
+- \`/find_user ann\`: lists the people here with ann in their nick, host, account or real name
+- \`/find_user ann*\`: a mask without ! or @ is for the nick, so this lists the nicks that begin with ann
+- \`/find_user *!*@192.0.2.* -all\`: looks for a host in all your channels, and says which ones they are in
+
+## /clones
+Sharing a host can also mean the same web chat, bouncer or school.
+- \`/clones\`: lists the nicks here with the same host or account
+- \`/clones -all\`: in all your channels of this network
+`);
 
 const { count } = applecat.phrases;
 const addressOf = p => p.host ? `${p.nick}!${p.user ?? "*"}@${p.host}` : p.nick;

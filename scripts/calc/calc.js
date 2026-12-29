@@ -1,5 +1,6 @@
 // Work out sums with /calc 2 + 3 * 4
-// @version 1.0.5
+// @version 1.1.0
+// @change 1.1.0 /help script calc tells how to use it, with examples
 // @change 1.0.5 The remainder with % is exact for numbers with a point too, so 0.3 % 0.1 is 0
 // @change 1.0.4 Says so when something is divided by zero, also inside brackets, instead of giving a wrong answer
 // @change 1.0.4 An alias or other command that uses it stops when the message couldn't be sent
@@ -8,8 +9,21 @@
 // @change 1.0.1 Says so when a number in the sum is too large to work with
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
+
+applecat.help(`
+When a number is too large to be exact, it says so instead of giving a wrong answer.
+- \`/alias sum /calc -s $*\`: makes /sum, which always says it here
+See: convert, alias
+
+## /calc
+Write numbers with a point, as in 19.99, and without anything between the thousands.
+- \`/calc (2 + 3) * 4\`: shows you that it is 20
+- \`/calc -s 19.99 * 3\`: says it here, with the answer
+- \`/calc 17 % 5\`: what is left after dividing 17 by 5, which is 2
+`);
 
 // What can't be worked out, with what to say about it.
 const wrong = said => Object.assign(new RangeError(said), { said });

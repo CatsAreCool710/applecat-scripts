@@ -1,5 +1,9 @@
 # What is new in finduser
 
+## 1.2.0
+
+- /help script finduser tells how to use it, with examples of its commands.
+
 ## 1.1.0
 
 - /clones lists the nicks here that share a host or an account.

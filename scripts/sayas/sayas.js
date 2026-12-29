@@ -1,12 +1,28 @@
 // Say names and words your way, with /sayas xX_d4rk_Xx dark
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script sayas tells how to use it, with examples
 // @author Apple
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // It changes what AppleCat speaks by itself, such as new messages. What a screen reader reads in the
 // list, and what others see, stays as it is. Links are left alone.
+
+applecat.help(`
+It is for what AppleCat speaks by itself, such as new messages. The text in the message list stays as it is, and others notice nothing. Only whole words count, in capitals or not. Links are left alone.
+- \`/sayas xX_d4rk_Xx dark\`: speaks that nick as dark
+- \`/sayas\`: lists them all
+See: speech, speechfilter
+
+## /sayas
+It changes only what AppleCat speaks. The text in the message list stays as it is.
+- \`/sayas xX_d4rk_Xx dark\`: speaks that nick as dark
+- \`/sayas brb be right back\`: can be more than one word
+- \`/sayas -remove brb\`: speaks it as it is again
+- \`/sayas\`: lists them all
+`);
 
 const words = store.get("words", {});
 const letter = "[\\p{L}\\p{N}_\\-\\[\\]\\\\`^{}|]";

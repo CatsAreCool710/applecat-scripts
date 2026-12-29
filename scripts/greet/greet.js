@@ -1,5 +1,6 @@
 // Welcome everyone who joins a channel of yours, with /greet
-// @version 1.0.4
+// @version 1.1.0
+// @change 1.1.0 /help script greet tells how to use it, with examples
 // @change 1.0.4 A greeting from the first versions, kept by the name of its network, is never used by itself any more, since another network can have that name. /greet lists it as not used, and /greet take uses it on this network
 // @change 1.0.4 /greet #CHANNEL off deletes only the greeting of this network, and what is listed as not used only when there is no other for that channel
 // @change 1.0.4 Forgets whom it greeted after 10 minutes, instead of keeping everyone until AppleCat is closed
@@ -9,12 +10,24 @@
 // @change 1.0.1 Greets nobody who only comes back after a netsplit, and one channel no longer holds back another
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group For channels
 // @apps gui cli
 //
 // So that nobody can make you flood, a channel gets one greeting in 3 seconds at most, and each person
 // one in 10 minutes. Those who come back after a netsplit aren't greeted.
+
+applecat.help(`
+When two people join at once, only the first is greeted. Those who come back after a netsplit aren't.
+See: notice, topic
+
+## /greet
+Only the person who joins gets the notice, from you, while you are in the channel. A channel has one greeting, for the network where you typed it.
+- \`/greet #cats Welcome, {nick}!\`: ann gets Welcome, ann! when they join #cats. The same again with another text changes it
+- \`/greet #cats off\`: ends that
+- \`/greet\`: lists your greetings on this network, and those that aren't used
+- \`/greet take Work\`: uses greetings here that the first versions of greet kept for a network called Work. Only those that are listed as not used need this
+`);
 
 const { count, join } = applecat.phrases;
 

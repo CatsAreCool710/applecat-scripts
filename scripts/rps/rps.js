@@ -1,10 +1,24 @@
 // Play rock, paper, scissors against AppleCat with /rps
-// @version 1.0.1
+// @version 1.1.0
+// @change 1.1.0 /help script rps tells how to use it, with examples
 // @change 1.0.1 An alias or other command that uses it stops when the message couldn't be sent
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
+
+applecat.help(`
+Your score counts all games together, wherever you played them, and is kept on this computer only.
+- \`/rps rock\`: plays rock
+See: roulette, slots
+
+## /rps
+Everyone here hears what you and AppleCat chose.
+- \`/rps rock\`: plays rock. \`/rps r\` does too
+- \`/rps score\`: says here how many games you won, lost and drew
+- \`/rps reset\`: starts your score again, and tells only you
+`);
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const names = ["rock", "paper", "scissors"];

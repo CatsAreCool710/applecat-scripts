@@ -1,5 +1,9 @@
 # What is new in calc
 
+## 1.1.0
+
+- /help script calc tells how to use it, with examples.
+
 ## 1.0.5
 
 - The remainder with % is exact for numbers with a point too, so 0.3 % 0.1 is 0.

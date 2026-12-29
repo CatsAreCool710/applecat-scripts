@@ -1,5 +1,9 @@
 # What is new in rather
 
+## 1.1.0
+
+- /help script rather tells how to use it, with examples of its commands and settings.
+
 ## 1.0.1
 
 - With the names turned off, the end of a game doesn't tell who chose the same most often either.

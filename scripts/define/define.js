@@ -1,13 +1,26 @@
 // Look up what an English word means with /define
-// @version 1.0.2
+// @version 1.1.0
+// @change 1.1.0 /help script define tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Takes what was pasted from several lines
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // The word is sent to dictionaryapi.dev, which answers.
+
+applecat.help(`
+It sends nothing until you use its command.
+- \`/alias meaning /define -s $*\`: makes /meaning, which always says the meaning here
+See: translate, alias
+
+## /define
+The word is sent to dictionaryapi.dev, a website. You get the first meaning that it has.
+- \`/define serendipity\`: shows only you what it means
+- \`/define -s serendipity\`: says it here
+`);
 
 const why = mistake => mistake?.message ?? String(mistake);
 

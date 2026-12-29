@@ -1,10 +1,30 @@
 // Tell others what time it is where you are, with /mytime
-// @version 1.0.1
+// @version 1.1.0
+// @change 1.1.0 /help script mytime tells how to use it, with examples of its commands and settings
 // @change 1.0.1 An alias or other command that uses it stops when the message couldn't be sent
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
+
+applecat.help(`
+It is the time of this computer. With how far you are from UTC, others can tell roughly where in the world you are.
+- \`/mytime\`: tells this channel or chat what time it is where you are
+- \`/set mytime.says It is $clock here\`: only tells the time
+- \`/set mytime.has_24_hours off\`: says 2:05 PM, not 14:05
+See: time
+
+## /mytime
+Others can tell from it roughly where in the world you are, unless you change what it says.
+- \`/mytime\`: tells this channel or chat what time it is where you are
+- \`/set mytime.says It is $clock here\`: has it tell only the time from now on
+
+## says
+- \`/set mytime.says It is $clock here\`: only the time, such as It is 14:05 here
+- \`/set mytime.says /me has $clock on $day\`: as an action, with the day and date
+- \`/set -default mytime.says\`: as it came
+`);
 
 const says = applecat.setting("says", {
   about: "What /mytime says. $clock is the time, $day the day and date, and $zone how far you are from UTC",

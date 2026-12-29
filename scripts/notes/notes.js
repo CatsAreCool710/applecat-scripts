@@ -1,5 +1,6 @@
 // Keep notes on people, and see them in /whois
-// @version 1.0.4
+// @version 1.1.0
+// @change 1.1.0 /help script notes tells how to use it, with examples of its commands and settings
 // @change 1.0.4 The note on someone's account goes before one on a stranger who had the same nick, when you read, change or delete it, and it says when a note has no account
 // @change 1.0.3 A note on someone with an account isn't shown as if it were on a stranger who has the nick now, and isn't overwritten by a note on them
 // @change 1.0.3 Keeps networks apart by themselves and not by their names
@@ -7,12 +8,33 @@
 // @change 1.0.1 Its name for keys has an underscore: edit_note
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // Notes are kept on this computer only. When someone is logged in, the note goes with their account
 // too, so you find it under another nick, and not under theirs when it is somebody else.
+
+applecat.help(`
+Nobody else sees them, and they are kept on this computer only.
+When someone is logged in, the note goes with their account, so you find it under another nick too. When someone has the nick but isn't logged in, AppleCat says which account the note is on.
+- \`/note ann Likes cats and chess\`: keeps a note on ann
+- \`/edit_note ann\`: lets you change it{desktop:, as Note in the menu of a nick does}
+- \`/notes\`: lists them all
+- \`/set notes.on_message on\`: reads you the note on someone who writes to you in private
+See: whois
+
+## /note
+Nobody else sees your notes.
+- \`/note ann Likes cats and chess\`: keeps a note on ann, in place of the one before
+- \`/note ann\`: tells you the note
+- \`/note ann -delete\`: deletes it
+
+## /notes
+There you can search, change and delete them.
+- \`/notes\`: lists them all
+- \`/note ann Likes cats and chess\`: makes a new one
+`);
 
 let notes = store.get("notes", []).map(n => {
   const network = applecat.network(n.network);

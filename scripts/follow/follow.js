@@ -1,14 +1,27 @@
 // Hear only the people you choose in a busy channel, with /follow
-// @version 1.0.1
+// @version 1.1.0
+// @change 1.1.0 /help script follow tells how to use it, with examples
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // Messages of the others are shown, but not spoken. Mentions of you still are. It ends when you type
 // /follow off, or when AppleCat closes, so that no channel stays silent because of something forgotten.
+
+applecat.help(`
+It changes only what is spoken for you, and nobody is told. Someone who changes nick is still followed.
+See: speech, speechignore, hilight, ftts
+
+## /follow
+What the others say is still shown. It is for each channel by itself, and lasts until /follow off or until AppleCat closes.
+- \`/follow ann\`: speaks only ann here, and mentions of you
+- \`/follow bob\`: adds bob. The same once more leaves bob out again
+- \`/follow\`: says who is followed here
+- \`/follow off\`: speaks everyone again
+`);
 
 // The nicks for each channel of each network.
 const followed = new Map();

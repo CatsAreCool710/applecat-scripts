@@ -1,14 +1,27 @@
 // A fruit machine with pretend coins, with /slots
-// @version 1.0.2
+// @version 1.1.0
+// @change 1.1.0 /help script slots tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Says numbers as the rest of AppleCat does
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
 //
 // Three of a kind win: sevens 100, stars 50, bells 30, lemons 20, cherries 15. Two cherries win 5.
+
+applecat.help(`
+You have the same coins everywhere, and they are kept on this computer only.
+- \`/slots\`: pulls the lever for 5 coins
+See: rps, roulette
+
+## /slots
+Three of a kind win: sevens 100, stars 50, bells 30, lemons 20, cherries 15. Two cherries win 5. Everyone here hears how it went.
+- \`/slots\`: pulls the lever for 5 coins
+- \`/slots coins\`: says here how many coins you have
+- \`/slots reset\`: gives you 100 coins again, and tells only you
+`);
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const { count } = applecat.phrases;

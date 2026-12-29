@@ -1,5 +1,6 @@
 // Leave someone a message for when they are back, with /later
-// @version 1.1.2
+// @version 1.2.0
+// @change 1.2.0 /help script later tells how to use it, with examples
 // @change 1.1.2 A message from the first version, kept by the name of its network, is never sent by itself any more, since another network can have that name. /later lists it as not sent, and /later -take sends it on this network
 // @change 1.1.2 /later NICK -delete deletes only what is for this network, and what is listed as not sent only when there is nothing else for that nick
 // @change 1.1.1 A message from an old version, kept by the name of its network, never goes to another network that gets that name later. /later lists it as not sent, and /later NICK -delete deletes it
@@ -11,9 +12,24 @@
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
+
+applecat.help(`
+They get it as a notice from you, so AppleCat has to be connected then. Messages wait on this computer, up to 10 for each nick.
+When the server tells which account someone is logged in to, only that account gets the message, under any nick. Otherwise whoever has the nick then gets it, which could be someone else.
+- \`/later ann The build is fixed\`: leaves ann a message
+- \`/later\`: lists the messages that wait
+See: remind, notes
+
+## /later
+They get it as a notice from you, so AppleCat has to be connected then. When their account isn't known, whoever has the nick then gets it, and AppleCat says so when you leave the message.
+- \`/later ann The build is fixed\`: leaves ann a message
+- \`/later\`: lists the messages that wait
+- \`/later ann -delete\`: deletes those for ann
+- \`/later -take Work\`: sends those here that the first version kept for a network called Work. /later lists them as not sent until then
+`);
 
 const { ago, count } = applecat.phrases;
 const most = 10;

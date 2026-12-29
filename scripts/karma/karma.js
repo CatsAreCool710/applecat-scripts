@@ -1,16 +1,28 @@
 // Count nick++ and nick-- in your channels, and tell with /karma
-// @version 1.0.2
+// @version 1.1.0
+// @change 1.1.0 /help script karma tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Counts only what everyone in the channel could read
 // @change 1.0.1 Keeps networks apart by themselves and not by their names, and counts [ann] and {ann} as one where the server does
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group For channels
 // @apps gui cli
 //
 // A line that is only NICK++ or NICK-- counts, for someone who is in the channel. Nobody can give
 // themselves karma.
+
+applecat.help(`
+Say only ann++ in a channel to give ann a point, or ann-- to take one. Anyone there can do that while ann is in the channel, but nobody can change their own points.
+All channels of a network count together. The points are kept on this computer only.
+- \`/karma ann\`: says how many points ann has
+
+## /karma
+Points come from messages in your channels that are only ann++ or ann--.
+- \`/karma ann\`: says here how many points ann has
+- \`/karma\`: says how many you have
+`);
 
 const { count } = applecat.phrases;
 let karma = store.get("karma", {});

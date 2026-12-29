@@ -1,12 +1,23 @@
 // Hangman for a whole channel, with /hangman
-// @version 1.0.2
+// @version 1.1.0
+// @change 1.1.0 /help script hangman tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Takes guesses only from what everyone in the channel could read
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
+
+applecat.help(`
+The word is one of 40 English words.
+See: unscramble, wordchain, trivia
+
+## /hangman
+Everyone in the channel but you guesses, by writing one letter or the whole word as a message. Other messages are left alone. The sixth wrong letter loses.
+- \`/hangman\`: starts a game in this channel
+- \`/hangman stop\`: ends it, and tells everyone the word
+`);
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 // Games and lists are kept for each channel of each network.

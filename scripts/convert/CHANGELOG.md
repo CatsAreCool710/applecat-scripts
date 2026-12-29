@@ -1,5 +1,9 @@
 # What is new in convert
 
+## 1.2.0
+
+- /help script convert tells how to use it, with examples.
+
 ## 1.1.1
 
 - An alias or other command that uses it stops when the message couldn't be sent.

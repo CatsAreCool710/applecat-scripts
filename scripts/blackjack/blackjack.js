@@ -1,13 +1,34 @@
 // Play the card game Blackjack in a channel with /blackjack, or by yourself with /blackjack alone
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script blackjack tells how to use it, with examples of its command and settings
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
 //
 // While you have a game on, messages in that channel that are only in, out, hit or stay are for the
 // game, and the channel is told the cards. It asks no site, and there is no money in it, only points.
+
+applecat.help(`
+AppleCat is the dealer, and it plays for points, not for money. While a game is on, messages in that channel that are only in, out, hit or stay are moves. Only people who are in the channel themselves can play, not those who write over a bridge.
+- \`/set blackjack.seconds 60\`: gives everyone a minute for each choice
+- \`/set blackjack.rounds 5\`: plays 5 rounds when you don't say how many
+- \`/set blackjack.suits off\`: says only 8, and not 8 of hearts
+- \`/set blackjack.helps off\`: says nothing when someone in the channel asks for blackjack help
+See: eights, blanks, trivia
+
+## /blackjack
+The channel is told the cards, whose turn it is and who won. Up to 6 people can play. Who doesn't answer in time stays, and leaves the table after the round, but can say in again.
+- \`/blackjack\`: starts a game here. The others say in to join
+- \`/blackjack alone\`: plays by yourself, anywhere, also when you aren't connected
+- \`/blackjack 5 time 45\`: 5 rounds, with 45 seconds for each choice
+- \`/blackjack hit\`: takes another card on your turn, and \`/blackjack stay\` keeps what you have. Saying hit or stay in the channel does the same
+- \`/blackjack next\`: deals now, or goes on without someone who doesn't answer
+- \`/blackjack again\`: tells only you the cards, the points and whose turn it is
+- \`/blackjack stop\`: ends the game
+- \`/blackjack help\`: opens the rules, and \`/blackjack help channel\` tells them to everyone here
+`);
 
 const rounds = applecat.setting("rounds", { about: "Rounds in a game", default: 3, least: 1, most: 20 });
 const joining = applecat.setting("joining", { about: "Seconds to join before the first cards", default: 20, least: 5, most: 120 });

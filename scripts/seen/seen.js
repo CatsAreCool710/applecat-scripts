@@ -1,5 +1,6 @@
 // Ask when someone was last seen, and doing what, with /seen
-// @version 1.0.4
+// @version 1.1.0
+// @change 1.1.0 /help script seen tells how to use it, with examples
 // @change 1.0.4 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.3 Doesn't keep or repeat what someone wrote to you alone inside a channel, or only to its ops. Texts kept by older versions are deleted, once
 // @change 1.0.3 Keeps networks apart by themselves and not by their names
@@ -7,11 +8,22 @@
 // @change 1.0.1 With -s, only tells in the same channel what someone did in it, and nothing about private chats
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // It notes the last thing that each nick did, on this computer only.
+
+applecat.help(`
+It knows what happened where you were since you installed it: messages, joining, leaving, quitting, kicks and new nicks. It keeps only the last thing that each nick did, on this computer.
+- \`/seen ann\`: tells you when ann was last seen, and doing what
+See: whowas, lastlog
+
+## /seen
+It knows only what happened where you were. With -s, what someone said or did in a channel is only told in that channel, and nothing about private messages but when they came.
+- \`/seen ann\`: tells you when ann was last seen, and doing what
+- \`/seen -s ann\`: says it here
+`);
 
 const { ago } = applecat.phrases;
 const most = 3000;

@@ -1,5 +1,6 @@
 // See who still waits for an answer from you, with /waiting
-// @version 1.0.3
+// @version 1.1.0
+// @change 1.1.0 /help script waiting tells how to use it, with examples
 // @change 1.0.3 Messages that a bouncer or server sends again are all there, also when two came at the same moment
 // @change 1.0.2 Deletes the text of who waits in a closed chat too, when you turn the history off
 // @change 1.0.1 Forgets what is older than 30 days on its own, and not only when something new comes
@@ -7,7 +8,7 @@
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
@@ -15,6 +16,18 @@
 // channel it is for whom you reply to or name, or else for whoever wrote to you last. What waits is
 // kept on this computer only, for 30 days, and without its text when AppleCat keeps no history or
 // the conversation is encrypted.
+
+applecat.help(`
+It has private messages, and messages in channels that mention you. In a private chat, anything you say is an answer. In a channel, your message answers whom you reply to or name, or else whoever wrote to you last.
+It is kept on this computer only, for 30 days. The text isn't kept from encrypted conversations, or where AppleCat keeps no history.
+- \`/waiting\`: lists who waits
+See: mentions, missed, unread
+
+## /waiting
+When you answer someone, they are taken off the list.
+- \`/waiting\`: lists who waits, to go to the message's channel or chat, or to mark one as answered
+- \`/waiting clear\`: forgets them all
+`);
 
 const longest = 30 * 86_400_000;
 const most = 200;

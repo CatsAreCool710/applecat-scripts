@@ -1,5 +1,6 @@
 // Translate what you can't read, through a LibreTranslate server that you choose
-// @version 1.0.4
+// @version 1.1.0
+// @change 1.1.0 /help script translate tells how to use it, with examples of its commands and settings
 // @change 1.0.4 Asks whether the server that is saved now gets your key, and tells you its address, so a key that you type while you change the server doesn't go to the old one
 // @change 1.0.4 Forgets what still waited as soon as you turn translating off or choose another server, also when you turn it on again right away
 // @change 1.0.3 The server's key only goes to the server that you gave it for, and not to one that you choose later or to where a server leads
@@ -9,13 +10,42 @@
 // @change 1.0.1 Translates the first message of a new private chat too, and goes on after a failure
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // Messages in letters that your language doesn't use are sent to the server, and their translation is
 // shown below them, from channels and private chats alike. There is no server until you choose one:
 // whoever runs it can read what is sent. Encrypted conversations are never sent.
+
+applecat.help(`
+Choose a server first. Whoever runs it can read what is sent there: what you give to /tr, and messages in letters that your language doesn't use, from channels and private chats. Nothing is sent from encrypted conversations.
+Only you see the translations. Messages of more than 500 letters aren't translated by themselves.
+- \`/set translate.server https://translate.example.org\`: chooses the server
+- \`/set translate.language de\`: translates into German
+- \`/tr bonjour tout le monde\`: shows you what that means
+- \`/set translate.automatic off\`: sends only what you give to /tr
+- \`/set translate.same_letters on\`: translates French too when your language is English, for example
+
+## /tr
+It needs a server: \`/set translate.server\` and its address chooses one. The text is sent there. Only you see the translation.
+- \`/tr bonjour tout le monde\`: shows you what that means
+- \`/tr signin\`: asks for the API key, if your server wants one, and then whether it is for the server that is saved now
+- \`/tr signout\`: deletes the key
+
+## server
+A new server doesn't get the key that you gave for another. /tr signin takes one for it.
+- \`/set translate.server https://translate.example.org\`: sends texts there
+- \`/set -clear translate.server\`: sends nothing any more
+
+## language
+- \`/set translate.language de\`: translates into German
+
+## api_key
+Only the server that you gave it for gets it, over https or on this computer.
+- \`/tr signin\`: asks for it
+- \`/tr signout\`: deletes it
+`);
 
 const why = mistake => mistake?.message ?? String(mistake);
 const server = applecat.setting("server", { about: "LibreTranslate server, such as https://translate.example.org" });

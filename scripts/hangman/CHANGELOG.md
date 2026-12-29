@@ -1,5 +1,9 @@
 # What is new in hangman
 
+## 1.1.0
+
+- /help script hangman tells how to use it, with examples.
+
 ## 1.0.2
 
 - An alias or other command that uses it stops when the message couldn't be sent.

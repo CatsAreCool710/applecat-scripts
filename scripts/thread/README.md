@@ -10,7 +10,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 ## Commands
 
-- `/thread [NUMBER]`: Reads the last reply here with the messages that it answers, oldest first. 2 is the reply before it. It is also in the menu of a message, as **Read the thread**.
+- `/thread [NUMBER]`: Reads the last reply here with the messages that it answers, oldest first. 2 is the reply before it. It is also in the menu of a message, as **Read the thread**. `/read_thread 3` does that for the third newest message.
 
 ## Examples
 

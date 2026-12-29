@@ -1,9 +1,22 @@
 // Hide a spoiler with /rot13, and read one the same way
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script rot13 tells how to use it, with examples
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Words and faces
 // @apps gui cli
+
+applecat.help(`
+Only the letters a to z change. Anyone can turn it back, so it is for spoilers and not for secrets.
+- \`/rot13 the butler did it\`: says gur ohgyre qvq vg
+See: reverse
+
+## /rot13
+In a channel or private chat, others see what comes out. To read a spoiler alone, use it in the buffer of a server, where only you see it.
+- \`/rot13 the butler did it\`: says gur ohgyre qvq vg
+- \`/rot13 gur ohgyre qvq vg\`: gives back the butler did it
+`);
 
 const change = text => text.replace(/[a-z]/gi, c => {
   const first = c < "a" ? 65 : 97;

@@ -1,5 +1,10 @@
 # What is new in autowhois
 
+## 1.1.0
+
+- /help script autowhois tells how to use it, with examples of its settings.
+- With known on, someone who wrote while too many others did is looked up at their next message.
+
 ## 1.0.3
 
 - Forgets whom it looked up once it may look them up again, instead of keeping everyone until AppleCat is closed.

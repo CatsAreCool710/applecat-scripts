@@ -1,10 +1,28 @@
 // Work out the hash of a text with /hash, or make a random id with /uuid
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script hash tells how to use it, with examples of its commands
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group Useful
 // @apps gui cli
-// @needs 0.1.0, API 8
+// @needs 0.1.0, API 10
+
+applecat.help(`
+Both are made on this computer, and no website is asked.
+- \`/hash hello\`: shows you the sha256 of hello
+- \`/uuid -send\`: says a new random id here
+See: calc
+
+## /hash
+-send comes first, and then the kind. What you type can be brought back in the message box, so don't type a password.
+- \`/hash hello\`: shows you the sha256 of hello
+- \`/hash md5 hello\`: shows you another kind
+- \`/hash -send md5 hello\`: says it here, without the text
+
+## /uuid
+- \`/uuid\`: shows you a new one
+- \`/uuid -send\`: says it here
+`);
 
 const kinds = ["md5", "sha1", "sha256", "sha384", "sha512"];
 

@@ -1,12 +1,21 @@
 // Hear what someone meant when they correct a message, such as with s/teh/the/ or *the
-// @version 1.0.1
+// @version 1.1.0
+// @change 1.1.0 /help script corrections tells how to use it, with an example of its setting
 // @change 1.0.1 Only looks at the last message that has the word, and not at older ones when that needs no correction
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // It only shows and speaks this to you. The message itself stays as it was sent.
+
+applecat.help(`
+When ann writes "I like teh cat" and then s/teh/the/ or *the, you get: ann meant: I like the cat. Nobody else does. It looks in the last 10 messages of whoever corrects. Your own corrections are left alone, and so are those that come from the history.
+s/old/new/ changes the first old in a message, s/old/new/g every one, and s/old/new/i finds it with capitals or without. *word and word* mean the word that is most like it.
+- \`/set corrections.star off\`: only takes corrections such as s/teh/the/, and not *the
+See: replace
+`);
 
 const star = applecat.setting("star", { about: "Also corrections of one word, such as *there", default: true });
 const back = 10;

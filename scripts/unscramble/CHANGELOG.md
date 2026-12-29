@@ -1,5 +1,9 @@
 # What is new in unscramble
 
+## 1.2.0
+
+- /help script unscramble tells how to use it, with examples of its commands and settings.
+
 ## 1.1.2
 
 - Leaves out words that can't be mixed up, because every order of their letters is a word too, instead of never coming to an end.

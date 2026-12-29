@@ -1,16 +1,30 @@
 // Read a reply with everything it answers, with /thread
-// @version 1.1.2
+// @version 1.2.0
+// @change 1.2.0 /help script thread tells how to use it, with examples
 // @change 1.1.2 Finds what a reply answers however far back it is, and not only among the newest 10,000 lines. This needs a newer AppleCat
 // @change 1.1.1 Says so when a message is further back than it can look, and doesn't load older ones in vain then
 // @change 1.1.0 Works for replies that came before the script was loaded, and gets older messages when the thread began further back
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 7
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // It works on servers that pass on which message a reply is for. Read the thread, in the menu of a
 // message, does it for that one.
+
+applecat.help(`
+Only you see what it reads. The server has to pass on which message a reply is for. When the thread began further back, older messages are loaded.
+- \`/thread\`: reads the last reply with what it answers
+- \`/read_thread 3\`: reads the thread of the third newest message, when that is a reply{desktop:. Read the thread, in the menu of a message, does the same}
+See: reply
+
+## /thread
+Only you see what it reads. When a message is too far back, it says so, and reading the thread again looks further.
+- \`/thread\`: reads the last reply with what it answers
+- \`/thread 2\`: the reply before that
+- \`/read_thread 3\`: the thread of the third newest message, when that is a reply
+`);
 
 // How often to look further back for what a reply answers.
 const mostLoads = 5;

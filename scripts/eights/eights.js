@@ -1,16 +1,45 @@
 // Play the card game Crazy Eights in a channel with /eights, or against AppleCat with /eights alone
-// @version 1.0.1
+// @version 1.1.0
+// @change 1.1.0 /help script eights tells how to use it, with examples of its command and settings
 // @change 1.0.1 Whoever writes one wrong move after another gets an answer every four seconds at most
 // @change 1.0.1 The list of your cards no longer offers all eights together when only a 2 can be played
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
 //
 // While you have a game on, messages in that channel that are only in, out, draw, pass or a card are for
 // the game. The channel is told what is played, and each player gets their own cards in a notice that
 // isn't shown to you. It asks no site.
+
+applecat.help(`
+While a game is on, messages in that channel that are only in, out, draw, pass or a card are moves. The private notices with cards are sent by you. AppleCat doesn't show you those, since you play too.
+- \`/set eights.seconds 60\`: gives everyone a minute for each turn
+- \`/set eights.queens on\`: after a queen the next one misses a turn, in all your games. The other extra rules are settings too
+- \`/set eights.points 100\`: always plays rounds, until someone has 100 points
+- \`/set eights.helps off\`: says nothing when someone in the channel asks for eights help
+See: blackjack, wordchain, trivia
+
+## /eights
+The channel is told what is played, whose turn it is and who won. People play a card by saying it, such as 7 of hearts or 7h. After an 8 comes the suit that they choose, as in 8 spades. Up to 6 people can play, and when nobody joins, AppleCat plays against you. Who doesn't answer in time takes a card, and the second time leaves the game.
+The words for extra rules are called like their settings, but together is the setting several. chain is together and twos, and points plays until 100, unless that setting has another number. What you type after /eights is only for this game.
+- \`/eights\`: starts a game here. The others say in to join
+- \`/eights alone\`: plays against AppleCat, anywhere, also when you aren't connected
+- \`/eights alone all\`: the same with every extra rule
+- \`/eights chain queens time 60\`: starts one here with some rules, and 60 seconds for each turn
+- \`/eights time 90\`: during a game, changes its time. \`/eights time 0\` is no limit
+- \`/eights pass 20 warning 5\`: 20 seconds to play or pass after drawing, and people are told when 5 are left
+- \`/eights cards\`: opens your cards, to choose one there
+- \`/eights play 7 of hearts\`: plays it on your turn, the same as saying it. \`/eights play 8 spades\` chooses spades
+- \`/eights play all 7\`: plays every 7 you have, in a game with the rule together
+- \`/eights draw\`: takes a card, or passes after you took one
+- \`/eights last\`: says last card for you, in a game with the rule calling
+- \`/eights next\`: deals now, or goes on without someone who doesn't answer
+- \`/eights again\`: tells only you what is on the table, your cards and whose turn it is
+- \`/eights stop\`: ends the game
+- \`/eights help\`: opens the rules, and \`/eights help channel\` tells them to everyone here
+`);
 
 const joining = applecat.setting("joining", { about: "Seconds to join before the cards are dealt", default: 20, least: 5, most: 300 });
 const seconds = applecat.setting("seconds", { about: "Seconds for each turn, or 0 for no limit", default: 45, least: 0, most: 600 });

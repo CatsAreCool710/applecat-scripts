@@ -1,10 +1,11 @@
 // Play Word Chain in a channel with /wordchain. Each word begins with the last letter of the one before
-// @version 1.0.2
+// @version 1.1.0
+// @change 1.1.0 /help script wordchain tells how to use it, with examples of its commands and settings
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Points count for every nick, also for one such as __proto__
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
 // @file words.txt English words for games, from the lists 3of6game, 3esl and 2of5core of 12dicts by Alan Beale; http://wordlist.aspell.net/12dicts; Public domain
@@ -13,6 +14,27 @@
 // each channel of each network, on this computer only.
 //
 // It has a list of English words with it, and asks no site. What people say is never sent anywhere.
+
+applecat.help(`
+Everyone in the channel can play, you too, by just saying a word. When others play as well, nobody goes twice in a row until half the time is over. Each channel has its own points and longest chain, kept on this computer only. No site is asked.
+- \`/wordchain\`: starts a chain in this channel
+- \`/wordchain help\`: tells you how to play
+- \`/set wordchain.seconds 45\`: gives more time for each word
+- \`/set wordchain.letters 5\`: only counts words with 5 letters or more
+- \`/set wordchain.checks off\`: counts words that aren't in the dictionary too, such as for a game in another language
+See: unscramble, trivia
+
+## /wordchain
+Everyone in the channel can play, you too, by just saying a word.
+- \`/wordchain\`: starts a chain in this channel
+- \`/wordchain time 45\`: with 45 seconds for each word
+- \`/wordchain again\`: tells only you the last word, the next letter, and how much time is left
+- \`/wordchain undo\`: takes the last word away, and its point
+- \`/wordchain allow wifi\`: lets a word count in this game that isn't in the dictionary. Someone has to say it again
+- \`/wordchain stop\`: ends the game
+- \`/wordchain scores\`: tells the channel its longest chain, and who has the most points
+- \`/wordchain help\`: tells you how to play, and \`/wordchain help channel\` tells everyone here
+`);
 
 const seconds = applecat.setting("seconds", { about: "Seconds to find the next word", default: 30, least: 10, most: 300 });
 const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 10, least: 0, most: 60 });

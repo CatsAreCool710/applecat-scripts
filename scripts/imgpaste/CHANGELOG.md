@@ -1,5 +1,9 @@
 # What is new in imgpaste
 
+## 1.1.0
+
+- /help script imgpaste tells how to use it, with examples of its commands and settings.
+
 ## 1.0.4
 
 - Asks whether the site that is saved now gets your key, and tells you its address, so a key that you type while you change the address doesn't go to the old one.

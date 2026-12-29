@@ -1,9 +1,20 @@
 // Say something in ｗｉｄｅ letters with /wide
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script wide tells how to use it, with examples
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Words and faces
 // @apps gui cli
+
+applecat.help(`
+Letters without accents, digits and the usual signs change. The rest stays as it is.
+- \`/wide hello\`: says hello here in wide letters
+See: smallcaps, upsidedown, rainbow
+
+## /wide
+- \`/wide hello\`: says hello here in wide letters
+`);
 
 const change = text => [...text].map(c => c === " " ? "\u3000" : c >= "!" && c <= "~" ? String.fromCharCode(c.charCodeAt(0) + 0xfee0) : c).join("");
 

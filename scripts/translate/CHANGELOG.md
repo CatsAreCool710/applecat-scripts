@@ -1,5 +1,9 @@
 # What is new in translate
 
+## 1.1.0
+
+- /help script translate tells how to use it, with examples of its commands and settings.
+
 ## 1.0.4
 
 - Asks whether the server that is saved now gets your key, and tells you its address, so a key that you type while you change the server doesn't go to the old one.

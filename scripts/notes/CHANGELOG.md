@@ -1,5 +1,9 @@
 # What is new in notes
 
+## 1.1.0
+
+- /help script notes tells how to use it, with examples of its commands and settings.
+
 ## 1.0.4
 
 - The note on someone's account goes before one on a stranger who had the same nick, when you read, change or delete it, and it says when a note has no account.

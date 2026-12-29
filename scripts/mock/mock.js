@@ -1,9 +1,19 @@
 // sAy ThInGs LiKe ThIs with /mock
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script mock tells how to use it, with examples
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Words and faces
 // @apps gui cli
+
+applecat.help(`
+- \`/mock that is a good idea\`: says tHaT iS a GoOd IdEa
+See: reverse, rainbow, smallcaps
+
+## /mock
+- \`/mock that is a good idea\`: says tHaT iS a GoOd IdEa
+`);
 
 const change = text => {
   let letters = 0;

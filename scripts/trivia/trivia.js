@@ -1,17 +1,34 @@
 // Hold a quiz in a channel with /trivia. The first right answer gets the point
-// @version 1.0.3
+// @version 1.1.0
+// @change 1.1.0 /help script trivia tells how to use it, with examples of its commands and settings
 // @change 1.0.3 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.2 Points count for every nick, also for one such as __proto__
 // @change 1.0.1 Takes answers only from what everyone in the channel could read
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
 //
 // Anyone in the channel can answer, by just saying it. Points are kept for each channel of each
 // network, on this computer only. /trivia add puts in questions of your own.
+
+applecat.help(`
+Everyone in the channel can answer, you too, by just saying it. Capitals, accents and punctuation don't matter. Each channel has its own points, kept on this computer only.
+- \`/trivia\`: starts a quiz of 10 questions in this channel
+- \`/set trivia.seconds 45\`: gives more time for each question
+See: unscramble, wordchain, rather
+
+## /trivia
+Everyone in the channel can answer, you too, by just saying it.
+- \`/trivia\`: starts a quiz of 10 questions in this channel
+- \`/trivia 5\`: asks 5. Up to 50 work
+- \`/trivia stop\`: ends it, and tells the points
+- \`/trivia scores\`: tells the channel who has the most points there
+- \`/trivia add What is the capital of Peru? = Lima\`: adds a question of your own to all your quizzes. It can't be taken out again
+- \`/trivia add How many legs does an ant have? = 6 | six\`: with two answers that are right. The first is the one that is told
+`);
 
 const seconds = applecat.setting("seconds", { about: "Seconds to answer a question", default: 30, least: 10, most: 300 });
 const most = 50;

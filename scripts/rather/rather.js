@@ -1,9 +1,10 @@
 // Play Would You Rather in a channel with /rather. Everyone says 1 or 2, and hears what the others chose
-// @version 1.0.1
+// @version 1.1.0
+// @change 1.1.0 /help script rather tells how to use it, with examples of its commands and settings
 // @change 1.0.1 With the names turned off, the end of a game doesn't tell who chose the same most often either
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
 // @file questions.txt Questions with two choices, written for this script; Apple; GPL-3.0-or-later
@@ -11,6 +12,31 @@
 //
 // While you have a game on, messages in that channel that are only a 1 or a 2 are counted, and the
 // channel is told who chose what. It asks no site, and keeps only your own questions and which were last.
+
+applecat.help(`
+Everyone in the channel can answer, you too, by just saying 1 or 2. Your last answer before the time is up counts. The game asks no site. It tells the channel who chose what, unless you turn the names off.
+- \`/rather\`: starts a game in this channel
+- \`/rather help\`: tells you how to play
+- \`/set rather.seconds 45\`: gives more time for each question
+- \`/set rather.questions 10\`: has 10 questions in a game
+- \`/set rather.names off\`: only tells how many chose what
+- \`/set rather.gross on\`: has gross questions in every game
+See: poll, trivia
+
+## /rather
+Everyone in the channel can answer, you too, by just saying 1 or 2.
+- \`/rather\`: starts a game in this channel
+- \`/rather 10 time 45\`: with 10 questions, and 45 seconds for each
+- \`/rather gross\`: asks only disgusting ones. \`/rather gross 10\` asks 10 of them
+- \`/rather ask be a cat or be a dog\`: asks only this question
+- \`/rather next\`: tells the answers now, or goes on to the next question
+- \`/rather again\`: tells only you the question, and how much time is left
+- \`/rather stop\`: ends the game
+- \`/rather add drink tea or coffee | drink water\`: keeps a question for later games. The | is only needed when a choice has an or in it
+- \`/rather list\`: shows the questions you added, to change and remove them
+- \`/rather remove drink tea\`: takes out the one with these words
+- \`/rather help\`: tells you how to play, and \`/rather help channel\` tells everyone here
+`);
 
 const questions = applecat.setting("questions", { about: "Questions in a game", default: 5, least: 1, most: 20 });
 const seconds = applecat.setting("seconds", { about: "Seconds to answer each question", default: 30, least: 10, most: 300 });

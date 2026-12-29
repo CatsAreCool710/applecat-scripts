@@ -1,9 +1,20 @@
 // Flip a coin with /coin
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script coin tells how to use it, with examples
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
+
+applecat.help(`
+Both sides have the same chance.
+- \`/bind Ctrl+Shift+F8 /coin\`: flips one with a key
+See: dice, choose, 8ball, bind
+
+## /coin
+- \`/coin\`: flips a coin, and everyone here sees whether it is heads or tails
+`);
 
 applecat.command("coin", {
   about: "Flips a coin",

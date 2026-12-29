@@ -1,10 +1,11 @@
 // Play Unscramble in a channel with /unscramble. The first to find the word gets the point
-// @version 1.1.2
+// @version 1.2.0
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
+// @change 1.2.0 /help script unscramble tells how to use it, with examples of its commands and settings
 // @change 1.1.2 Leaves out words that can't be mixed up, because every order of their letters is a word too, instead of never coming to an end
 // @change 1.1.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.1.1 Points count for every nick, also for one such as __proto__
@@ -19,6 +20,42 @@
 //
 // It has words of its own, also for /unscramble about SUBJECT, and asks no site for those. With
 // /unscramble from ADDRESS, only that page is asked for. What people say is never sent anywhere.
+
+applecat.help(`
+Everyone in the channel can answer, you too, by just saying the word. Another word with the same letters is right as well. Each channel has its own points, kept on this computer only.
+No site is asked, except with /unscramble from, which gets the page that you name.
+- \`/unscramble\`: starts a game with 5 words in this channel
+- \`/unscramble help\`: tells you how to play
+- \`/set unscramble.seconds 45\`: gives more time for each word
+- \`/set unscramble.hints off\`: doesn't tell the first letter
+- \`/set unscramble.source about music\`: plays with words about music when you don't say
+See: wordchain, trivia
+
+## /unscramble
+Everyone in the channel can answer, you too, by just saying the word.
+- \`/unscramble\`: starts a game with 5 words in this channel
+- \`/unscramble 10 time 60 about cooking\`: with 10 words about cooking, and 60 seconds for each. The order has to be this one, and each part can be left out
+- \`/unscramble about anything\`: chooses a subject for you
+- \`/unscramble from https://example.org\`: takes the words of that page
+- \`/unscramble again\`: tells only you the letters, and how much time is left
+- \`/unscramble stop\`: ends the game
+- \`/unscramble scores\`: tells the channel who has the most points there
+- \`/unscramble add lollipop rocket\`: keeps words of your own for later games
+- \`/unscramble remove rocket\`: takes one out again
+- \`/unscramble help\`: tells you how to play, with all the subjects, and \`/unscramble help channel\` tells everyone here how to play
+
+## separator
+commas: C, A, T. Speech pauses after each letter
+dashes: C - A - T
+dots: C. A. T
+spaces: C A T
+- \`/set unscramble.separator spaces\`: puts only spaces between the letters
+
+## source
+- \`/set unscramble.source about music\`: words about music. /unscramble help lists the subjects
+- \`/set unscramble.source from https://example.org\`: the words of that page
+- \`/set -clear unscramble.source\`: the game's own words
+`);
 
 const seconds = applecat.setting("seconds", { about: "Seconds to find a word", default: 30, least: 10, most: 300 });
 const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 10, least: 0, most: 60 });

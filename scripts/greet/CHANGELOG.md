@@ -1,5 +1,9 @@
 # What is new in greet
 
+## 1.1.0
+
+- /help script greet tells how to use it, with examples.
+
 ## 1.0.4
 
 - A greeting from the first versions, kept by the name of its network, is never used by itself any more, since another network can have that name. /greet lists it as not used, and /greet take uses it on this network.

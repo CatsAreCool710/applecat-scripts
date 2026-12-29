@@ -1,11 +1,13 @@
 // Ask before a command without its slash goes to everyone. It works by itself
-// @version 1.0.2
+// @version 1.1.0
+// @change 1.1.0 /help script slashguard tells how to use it, with examples of its settings
 // @change 1.0.2 When you said that it is no command, Enter only sends it in the same conversation and within two minutes. Before, the same text with a password could go out later and somewhere else without a question
 // @change 1.0.2 Asks about ns identify with a nick and a password too, whatever the nick is
 // @change 1.0.1 Asks about a password in msg NickServ identify too, when it only asks about passwords
 // @change 1.0.1 Asks when the password or the nick before it is an everyday word
 // @author Apple, Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
@@ -14,6 +16,14 @@
 // sends it as it is, there and within two minutes. It doesn't ask about that text again in that
 // conversation, unless there may be a password in it. A space in front sends it without being asked. It
 // can't see what you type in encrypted conversations.
+
+applecat.help(`
+Type msg ann hello in a channel, and it asks whether to run that as a command. If you say no, nobody has seen it yet. It is back in the message box, and Enter sends it as it is, when you press it there within two minutes.
+It doesn't ask about the same text there again, unless there may be a password in it. A space in front sends a text without a question.
+It can't see what you type in encrypted conversations.
+- \`/set slashguard.only_passwords on\`: only asks about texts such as identify and a password
+- \`/set slashguard.only_passwords off\`: asks about other commands too, as it came
+`);
 
 const onlyPasswords = applecat.setting("only_passwords", { about: "Ask only when there may be a password in it", default: false });
 

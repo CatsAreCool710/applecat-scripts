@@ -1,16 +1,30 @@
 // Convert between units with /convert 5 miles km
-// @version 1.1.1
+// @version 1.2.0
+// @change 1.2.0 /help script convert tells how to use it, with examples
 // @change 1.1.1 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.1.0 Converts volumes and speeds too, such as /convert 3 cups ml and /convert 60 mph
 // @change 1.1.0 Takes two units that you typed before one that they could be together, as in 1 m m
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // It knows distances, weights, temperatures, volumes and speeds. Without a second unit it chooses the
 // usual other one.
+
+applecat.help(`
+It knows units from mm to miles and nautical miles, from mg to tonnes and stone, from ml to gallons, and km/h, mph, m/s and knots, by their usual names and short forms. Temperatures are c, f and k.
+See: calc
+
+## /convert
+Without a second unit you get the usual other one, such as kilometers for miles. Cups, pints and gallons are those of the US. The British ones are ukpint and ukgallon.
+- \`/convert 5 miles\`: shows it in kilometers
+- \`/convert 72 f\`: shows it in degrees Celsius
+- \`/convert 3 cups ml\`: shows it in the unit that you want
+- \`/convert 6 feet to cm\`: a to between the units is fine too
+- \`/convert -s 180 cm ft\`: says it here
+`);
 
 const usage = "Usage: /convert 5 miles km, or /convert 72 f. It knows distances, weights, temperatures, volumes and speeds";
 

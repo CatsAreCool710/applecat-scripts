@@ -1,12 +1,22 @@
 // Say text art instead of reading out lines of signs
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script textart tells how to use it, with examples of its settings
 // @author Apple
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // It works by itself, on what AppleCat speaks. The picture is still in the list. The first line of
 // one is spoken as "text art", and the lines of it that follow from the same person aren't spoken.
+
+applecat.help(`
+The first line is spoken as text art, and the next ones from the same person aren't spoken. All of them stay in the message list.
+A line counts when most of it is signs, of more than one kind. One that mentions you is always spoken as it is.
+- \`/set textart.signs 20\`: only lines with at least 20 signs count, when too much is taken for text art
+- \`/set textart.signs 6\`: shorter ones count too, when too little is
+See: speech, speechfilter
+`);
 
 const least = applecat.setting("signs", { about: "How many signs a line needs to count as text art", default: 12, least: 5, most: 200 });
 const longest = 10_000;

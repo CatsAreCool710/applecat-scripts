@@ -1,5 +1,9 @@
 # What is new in thread
 
+## 1.2.0
+
+- /help script thread tells how to use it, with examples.
+
 ## 1.1.2
 
 - Finds what a reply answers however far back it is, and not only among the newest 10,000 lines. This needs a newer AppleCat.

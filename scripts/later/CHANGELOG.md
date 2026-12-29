@@ -1,5 +1,9 @@
 # What is new in later
 
+## 1.2.0
+
+- /help script later tells how to use it, with examples.
+
 ## 1.1.2
 
 - A message from the first version, kept by the name of its network, is never sent by itself any more, since another network can have that name. /later lists it as not sent, and /later -take sends it on this network.

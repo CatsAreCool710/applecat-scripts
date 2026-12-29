@@ -1,13 +1,30 @@
 // Keep the best lines of a channel, and bring them back with /quotes
-// @version 1.0.3
+// @version 1.1.0
+// @change 1.1.0 /help script quote tells how to use it, with examples
 // @change 1.0.3 Quotes from the first versions, kept by the name of their network, are never said by themselves any more, since another network can have that name. /quotes tells of them, /quotes find shows them to you, and /quotes take makes them quotes of this network
 // @change 1.0.2 Keeps networks apart by themselves and not by their names
 // @change 1.0.1 Keeps a quote that was pasted from several lines
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
+
+applecat.help(`
+Each channel and private chat has quotes of its own, kept on this computer only. Others only see a quote when you have it said. What you add, find and delete is only shown to you.
+- \`/quotes add <ann> cats are liquid\`: keeps a quote
+- \`/quotes\`: says one of them, chosen at random
+See: bookmark
+
+## /quotes
+Each channel and private chat has quotes of its own. What you add, find and delete is only shown to you.
+- \`/quotes\`: says one of them, chosen at random
+- \`/quotes 3\`: says the third
+- \`/quotes add <ann> cats are liquid\`: keeps one
+- \`/quotes find liquid\`: shows you those with that word, and their numbers. Without a word, it shows all of them
+- \`/quotes delete 3\`: deletes the third. Those after it move up by one
+- \`/quotes take Work\`: takes over what the first versions kept for a network called Work. Until then, /quotes find shows those to you
+`);
 
 const { count } = applecat.phrases;
 

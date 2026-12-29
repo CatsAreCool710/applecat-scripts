@@ -1,14 +1,34 @@
 // Make a silly story with your channel with /blanks. Everyone fills in words without knowing the story
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script blanks tells how to use it, with examples of its command and settings
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Games
 // @apps gui cli
 // @file stories.txt Short stories with blanks, written for this script; Apple; GPL-3.0-or-later
 //
 // While you have a game on, short messages of people in that channel are taken as words, and told
 // there again as a part of the story. It asks no site, and keeps only which stories were last.
+
+applecat.help(`
+It comes with 24 stories. Yours go in a file mystories.txt, in data/blanks within the folder that /script folder names. The first line of a story is its name. Then comes its text, with what to ask for in braces, such as {an animal}, and {=2} for the second word once more. An empty line ends it. A story can ask for up to 15 words. /script load blanks reads the file.
+- \`/set blanks.seconds 45\`: gives 45 seconds for each word
+- \`/set blanks.warning 0\`: doesn't tell the channel when the time is nearly up
+- \`/set blanks.helps off\`: says nothing when someone in the channel asks for blanks help
+See: rather, trivia, hangman, script
+
+## /blanks
+While a game is on, short messages from anyone in the channel are taken as words, and told there again in the story. A word can be up to 3 words long. A few usual ones, such as lol and yes, are left alone. When nobody finds a word in time, AppleCat does, and the second time in a row the game ends.
+- \`/blanks\`: starts a story here
+- \`/blanks alone\`: asks only you for the words, anywhere
+- \`/blanks time 45\`: gives 45 seconds for each word in this game
+- \`/blanks undo\`: takes the last word out, such as a rude one, and asks for another
+- \`/blanks skip\`: lets AppleCat find this word
+- \`/blanks again\`: tells only you which word is wanted, and how much time is left
+- \`/blanks stop\`: ends the game without the story
+- \`/blanks help\`: opens the rules, and \`/blanks help channel\` tells them to everyone here
+`);
 
 const seconds = applecat.setting("seconds", { about: "Seconds to find each word", default: 30, least: 10, most: 300 });
 const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 10, least: 0, most: 60 });

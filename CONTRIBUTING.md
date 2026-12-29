@@ -45,6 +45,7 @@ How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool7
 - It says nothing to others unless the user asks. What looks something up shows it to the user, and says it here with `-s`.
 - When a command couldn't be done, it returns a text that says why.
 - What it can be told is in settings, and passwords are settings with `secret: true`.
+- `applecat.help` tells what `/help script` and its name say, in windows and in a terminal. It needs an example for each command, and for each text that people write themselves unless it has presets. [Help](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md#help) shows how it is written, and the checks look for what is missing.
 - A key for a site comes from `applecat.key`, so that `/yourcommand signin` asks for it as every other script does. There is no general `/signin`. The README says what the key is for, and where to get one. [Keys for sites](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md#keys-for-sites) has the rules.
 - Its variables are in a space of their own, such as `$myscript.score`, and never plain `$score`. [Names of variables](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md#names-of-variables) tells more.
 - Counts, lists, sizes, times and units come from `applecat.phrases`, `applecat.convert` and `applecat.unit`, so that all scripts say them in the same way. A script can't use another script.

@@ -1,14 +1,30 @@
 // Type short words and send long ones, such as brb for be right back
-// @version 1.0.1
+// @version 1.1.0
+// @change 1.1.0 /help script replace tells how to use it, with examples
 // @change 1.0.1 A text that begins with a slash is sent as a message, and never run as a command
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // Words are replaced when you press Enter, so what you type and hear in the message box stays as it
 // is. Links and commands are left alone, except for what you say with /me and /say. What it sends is
 // always a message, also when it begins with a slash.
+
+applecat.help(`
+Others get the long text. It is put in when you press Enter, so the message box shows what you typed. Capitals and signs around the word don't matter: Brb! becomes Be right back!
+Links and commands stay as they are, except for what you say with /me and /say. For a command of your own, use /alias.
+- \`/replace brb = be right back\`: sends be right back when you type brb
+- \`/replace\`: lists the words
+See: alias
+
+## /replace
+The word is replaced when you press Enter, so the message box shows what you typed.
+- \`/replace brb = be right back\`: sends be right back when you type brb
+- \`/replace brb\`: sends brb as it is again
+- \`/replace\`: lists the words, to add, change and remove them
+`);
 
 let words = store.get("words", {});
 const save = () => {

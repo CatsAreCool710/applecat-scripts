@@ -1,5 +1,6 @@
 // Upload a picture and share its link, with /img and /imgme
-// @version 1.0.4
+// @version 1.1.0
+// @change 1.1.0 /help script imgpaste tells how to use it, with examples of its commands and settings
 // @change 1.0.4 Asks whether the site that is saved now gets your key, and tells you its address, so a key that you type while you change the address doesn't go to the old one
 // @change 1.0.4 Only says what the site answers when it is a link
 // @change 1.0.4 An alias or other command that uses it stops when the message couldn't be sent
@@ -9,12 +10,49 @@
 // @change 1.0.1 Works in direct chats
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 2
+// @needs 0.1.0, API 10
 // @group Useful
 // @apps gui cli
 //
 // It works with sites that run Paste (phpaste.sourceforge.io). Anyone with the link can see the
 // picture. The site is asked to take out where and when it was made.
+
+applecat.help(`
+The picture goes to pastebin.cloud, unless you choose another site that runs Paste (phpaste.sourceforge.io). Anyone with the link can see it. The site is asked to take out where and when it was made.
+Without an API key you upload as a guest.
+- \`/img\`: asks for a picture, uploads it and says its link here
+- \`/imgme\`: does the same, but shows the link only to you
+- \`/img signin\`: asks for the API key of your account on the site
+- \`/set imgpaste.address https://paste.example.org/api.php?action=upload\`: uploads to another site
+See: upload, paste
+
+## /img
+It says the link in channels and private chats. Elsewhere, use /imgme.
+- \`/img\`: asks for a picture, uploads it and says its link here
+- \`/img C:\\Users\\ann\\Pictures\\cat.jpg\`: uploads that one
+- \`/img signin\`: asks for the API key of your account on the site, and then whether it is for the address that is saved now
+- \`/img signout\`: deletes the key
+
+## /imgme
+Anyone who gets the link from you can see the picture.
+- \`/imgme\`: asks for a picture, uploads it and shows you its link
+- \`/imgme C:\\Users\\ann\\Pictures\\cat.jpg\`: uploads that one
+
+## address
+A new site doesn't get the key that you gave for another. /img signin takes one for it.
+- \`/set imgpaste.address https://paste.example.org/api.php?action=upload\`: uploads to another site that runs Paste
+- \`/set -default imgpaste.address\`: uploads to pastebin.cloud again
+
+## field
+It is what the site calls the file that it gets. Only change it when the site says so.
+- \`/set imgpaste.field picture\`: for a site that calls it picture
+- \`/set -default imgpaste.field\`: calls it file again
+
+## api_key
+Only the site that you gave it for gets it, over https or on this computer.
+- \`/img signin\`: asks for it
+- \`/img signout\`: deletes it
+`);
 
 const why = mistake => mistake?.message ?? String(mistake);
 const address = applecat.setting("address", { about: "Upload address", default: "https://pastebin.cloud/api.php?action=upload" });

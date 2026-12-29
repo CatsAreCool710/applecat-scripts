@@ -1,5 +1,9 @@
 # What is new in waiting
 
+## 1.1.0
+
+- /help script waiting tells how to use it, with examples.
+
 ## 1.0.3
 
 - Messages that a bouncer or server sends again are all there, also when two came at the same moment.

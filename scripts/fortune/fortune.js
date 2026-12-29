@@ -1,9 +1,21 @@
 // Open a fortune cookie with /fortune
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 /help script fortune tells how to use it, with examples
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
+// @needs 0.1.0, API 10
 // @group For fun
 // @apps gui cli
+
+applecat.help(`
+There are 20 of them.
+- \`/bind Ctrl+Shift+F8 /fortune\`: opens one with a key
+See: 8ball, coin, bind
+
+## /fortune
+Everyone here reads it, with your nick.
+- \`/fortune\`: says, for example, ann's fortune cookie says: Good things come to those who idle.
+`);
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
