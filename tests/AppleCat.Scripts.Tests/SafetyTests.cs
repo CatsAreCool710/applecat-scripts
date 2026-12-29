@@ -434,6 +434,47 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
+    public void Who_was_greeted_or_looked_up_long_ago_is_forgotten() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        const string Clock = """
+            let passed = 0;
+            const start = Date.now();
+            Date.now = () => start + passed;
+
+            """;
+        Install(t, "greet", Notices + Clock + """
+            applecat.command("wait", text => { passed += Number(text) * 60_000; });
+            applecat.command("held", (_, where) => where.print(`held ${[...greeted.keys()].map(k => k.split("/").at(-1)).join()}`));
+            """);
+        Assert.True(await Type(t, "/greet #cats Hi", cats));
+        foreach (var nick in new[] { "alice", "bob", "carol", "alice" })
+        {
+            t.Network.Handle(new JoinedEvent("#cats", new UserInfo(nick), false));
+            await Type(t, "/wait 4", cats);
+        }
+
+        await Type(t, "/held", cats);
+        Assert.Equal("held bob,carol,alice", Last(t));
+
+        Install(t, "autowhois", Clock + """
+            applecat.networks[0].constructor.prototype.send = () => {};
+            applecat.command("wait2", text => { passed += Number(text) * 3_600_000; });
+            applecat.command("held2", (_, where) => where.print(`held ${[...asked.keys()].map(k => k.split("/").at(-1)).join()}`));
+            """);
+        foreach (var nick in new[] { "alice", "bob", "carol", "alice" })
+        {
+            t.Network.Handle(In(nick, nick, "hi"));
+            await Type(t, "/wait2 10", cats);
+        }
+
+        await Type(t, "/held2", cats);
+        Assert.Equal("held bob,carol,alice", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
     public void A_note_on_an_account_goes_before_one_on_the_nick() => OneThread.Run(async () =>
     {
         await using var t = App();
