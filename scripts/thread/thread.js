@@ -1,10 +1,11 @@
 // Read a reply with everything it answers, with /thread
-// @version 1.1.1
+// @version 1.1.2
+// @change 1.1.2 Finds what a reply answers however far back it is, and not only among the newest 10,000 lines. This needs a newer AppleCat
 // @change 1.1.1 Says so when a message is further back than it can look, and doesn't load older ones in vain then
 // @change 1.1.0 Works for replies that came before the script was loaded, and gets older messages when the thread began further back
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 6
+// @needs 0.1.0, API 7
 // @group Useful
 // @apps gui cli
 //
@@ -13,31 +14,36 @@
 
 // How often to look further back for what a reply answers.
 const mostLoads = 5;
-// As many of the newest lines as a script gets. Loading older ones doesn't help beyond them.
+// The replies that can be asked for by number are among as many of the newest lines as a script gets.
 const mostLines = 10_000;
 
-// What is there of a thread, the oldest first, with the lines by their ids.
+// What is there of a thread, the oldest first, and whether the one before that is missing.
 const threadOf = (where, id) => {
-  const all = where.lines(mostLines);
-  const lines = new Map(all.filter(l => l.id).map(l => [l.id, l]));
-  const ids = [];
-  for (let at = id; at && !ids.includes(at); at = lines.get(at)?.replyTo) {
-    ids.unshift(at);
+  const lines = [];
+  let at = id;
+  while (at && !lines.some(l => l.id === at)) {
+    const line = where.line(at);
+    if (!line) {
+      return { lines, isCut: true };
+    }
+
+    lines.unshift(line);
+    at = line.replyTo;
   }
 
-  return { lines, ids, isFull: all.length >= mostLines };
+  return { lines, isCut: false };
 };
 
 const read = async (where, id) => {
-  let { lines, ids, isFull } = threadOf(where, id);
-  for (let i = 0; i < mostLoads && !isFull && !lines.has(ids[0]) && await where.loadOlder() > 0; i++) {
-    ({ lines, ids, isFull } = threadOf(where, id));
+  let { lines, isCut } = threadOf(where, id);
+  let hasMore = true;
+  for (let i = 0; i < mostLoads && isCut && hasMore; i++) {
+    hasMore = await where.loadOlder() > 0;
+    ({ lines, isCut } = threadOf(where, id));
   }
 
-  const known = ids.filter(i => lines.has(i));
-  const missing = ids.length - known.length;
-  where.print(`Thread of ${ids.length} messages${missing === 0 ? "" : isFull ? `, ${missing} of them not among the newest 10,000 lines here, which is as far back as /thread can look` : `, ${missing} of them not here any more`}`);
-  known.map(i => lines.get(i)).forEach(l => where.print(l.kind === "action" ? `${l.sender} ${l.text}` : `${l.sender}: ${l.text}`));
+  where.print(`Thread of ${lines.length + (isCut ? 1 : 0)} messages${!isCut ? "" : hasMore ? ", 1 of them further back. Read the thread again to look there" : ", 1 of them not here any more"}`);
+  lines.forEach(l => where.print(l.kind === "action" ? `${l.sender} ${l.text}` : `${l.sender}: ${l.text}`));
 };
 
 applecat.command("thread", {

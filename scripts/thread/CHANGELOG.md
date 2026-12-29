@@ -1,5 +1,9 @@
 # What is new in thread
 
+## 1.1.2
+
+- Finds what a reply answers however far back it is, and not only among the newest 10,000 lines. This needs a newer AppleCat.
+
 ## 1.1.1
 
 - Says so when a message is further back than it can look, and doesn't load older ones in vain then.

@@ -521,7 +521,7 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
-    public void A_thread_says_when_it_cannot_look_further_back() => OneThread.Run(async () =>
+    public void A_thread_goes_on_beyond_the_newest_lines_that_a_script_gets() => OneThread.Run(async () =>
     {
         await using var t = App();
         var cats = Cats(t);
@@ -529,15 +529,24 @@ public sealed partial class ScriptTests
             let loads = 0;
             const its = applecat.current.constructor.prototype;
             const real = its.lines;
-            its.lines = function (count) { return [...Array(mostLines), ...real.call(this, count)].map(l => l ?? {}).slice(-count); };
+            its.lines = function () { return real.call(this, 1); };
             its.loadOlder = async () => { loads++; return 200; };
             applecat.command("loads", (_, where) => where.print(`loads ${loads}`));
             """);
+        t.Network.Handle(In("#cats", "alice", "Pizza?", "old"));
         t.Network.Handle(In("#cats", "bob", "What was that?", "5", replyTo: "old"));
         Assert.True(await Type(t, "/thread", cats));
-        Assert.Equal("Thread of 2 messages, 1 of them not among the newest 10,000 lines here, which is as far back as /thread can look", cats.Lines[^2].PlainText);
+        Assert.Equal(["Thread of 2 messages", "alice: Pizza?", "bob: What was that?"], cats.Lines.TakeLast(3).Select(l => l.PlainText));
         await Type(t, "/loads", cats);
         Assert.Equal("loads 0", Last(t));
+
+        // It doesn't load everything at once.
+        t.Network.Handle(In("#cats", "bob", "And that?", "6", replyTo: "older"));
+        Assert.True(await Type(t, "/thread", cats));
+        await Until(t, () => cats.Lines[^1].PlainText == "bob: And that?" && cats.Lines[^2].PlainText.StartsWith("Thread", StringComparison.Ordinal), "the thread");
+        Assert.Equal("Thread of 2 messages, 1 of them further back. Read the thread again to look there", cats.Lines[^2].PlainText);
+        await Type(t, "/loads", cats);
+        Assert.Equal("loads 5", Last(t));
     });
 
     [Fact]

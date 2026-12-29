@@ -2,7 +2,7 @@
 
 Read a reply with everything it answers, with `/thread`.
 
-It works on servers that pass on which message a reply is for. When the thread began further back, older messages are loaded. It looks at the newest 10,000 lines of the conversation, and says so when a message is further back. Read the thread, in the menu of a message, does it for that one.
+It works on servers that pass on which message a reply is for. When the thread began further back, older messages are loaded, about 1,000 at once. When a message is further back than that, it says so, and reading the thread again looks there. Read the thread, in the menu of a message, does it for that one.
 
 ## Installing
 
