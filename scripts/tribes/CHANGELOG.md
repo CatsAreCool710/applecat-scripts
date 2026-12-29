@@ -1,5 +1,15 @@
 # What is new in tribes
 
+## 1.1.0
+
+- Alt+R repeats a thing for several turns, and Alt+A gives advice
+- Turns can be taken back after a restart too
+- Scouts explore and meet others, angry peoples can be asked for peace, and good friends can become allies
+- There are goals, the story of your people, a list of your best games, and a first lesson
+- Alt+X has more to turn on for a new game: seasons, disasters, trade routes, great people, ways to rule, your own names, happiness, and archers and riders
+- The settings are on four tabs, and Alt+T opens them. What you choose in the game changes them too
+- A game with a channel can be paused and go on later
+
 ## 1.0.1
 
 - Ends when you leave the channel, and tells you so, and says how to play only to people and not to bots.
