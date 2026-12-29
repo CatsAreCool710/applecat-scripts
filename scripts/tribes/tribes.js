@@ -1,9 +1,11 @@
 // Lead a people from the Stone Age to the stars with /tribes, alone in a window or with a channel
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Ends when you leave the channel, and tells you so, and says how to play only to people and not to bots
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 10
-// @group Games
+// @needs 0.1.0, API 11
+// @uses game_functions 1.0.0
+// @group Channel games
 // @apps gui cli
 // @file built.wav Sound of a building that is ready; made for this script; GPL-3.0-or-later
 // @file learned.wav Sound of something learned; made for this script; GPL-3.0-or-later
@@ -69,6 +71,7 @@ const helps = applecat.setting("helps", { about: "Tell the channel how to play w
 const totals = applecat.setting("totals", { about: "Say after each turn how much food, wood, gold and knowledge there is", default: true });
 
 const { count, join } = applecat.phrases;
+const { channelGames } = applecat.use("game_functions");
 let random = Math.random;
 const between = (least, most) => least + Math.floor(random() * (most - least + 1));
 const pick = list => list[between(0, list.length - 1)];
@@ -982,78 +985,25 @@ const view = applecat.list("Tribes", {
 });
 
 // Games with a channel. In a vote, everyone leads one people, and most votes win. Otherwise everyone has their own.
-const groups = new Map();
 const mostPlayers = 6;
-const startOf = "Tribes in ";
-const isWhisper = /^Tribes in [^\s\w]\S*: /;
-const isOn = group => groups.get(group.place) === group;
-const channelOf = group => {
-  const network = applecat.network(group.network);
-  const where = network?.isConnected ? network.find(group.channel) : null;
-  return where?.person(network.nick) ? where : null;
-};
-const drop = group => {
-  applecat.stop(group.timer ?? 0);
-  groups.delete(group.place);
-};
-const later = (group, time, run) => {
-  applecat.stop(group.timer ?? 0);
-  group.ends = Date.now() + time * 1000;
-  group.timer = applecat.after(time, () => channelOf(group) ? run() : waitFor(group, time, run, mostTries));
-};
-// The connection can be gone for a moment. The game waits 2 minutes for it, and then everyone has the whole time again.
-const mostTries = 12;
-const waitFor = (group, time, run, tries) => {
-  if (!isOn(group)) {
-    return;
-  }
-
-  if (channelOf(group)) {
-    later(group, time, run);
-    tell(group, [`I was away for a moment, and the game goes on. There are ${count(time, "second")} from now.`]);
-  } else if (tries > 0) {
-    group.timer = applecat.after(10, () => waitFor(group, time, run, tries - 1));
-  } else {
-    drop(group);
-    const words = `The game of tribes in ${group.channel} is over, since you aren't there any more.`;
-    const where = applecat.network(group.network)?.find(group.channel);
-    where ? where.print(words) : applecat.print(words);
-  }
-};
-// Sentences go into as few messages as they fit in, since a server cuts off what is too long. A long one goes on in the next.
-const partsOf = (sentence, room) => {
-  const parts = [];
-  let rest = sentence;
-  while (rest.length > room) {
-    const end = rest.lastIndexOf(" ", room);
-    parts.push(rest.slice(0, end > 0 ? end : room));
-    rest = rest.slice(end > 0 ? end + 1 : room);
-  }
-
-  return [...parts, rest];
-};
-const pack = (sentences, room = 370) => sentences.filter(s => s).flatMap(s => partsOf(s, room)).reduce((messages, sentence) => {
-  if (messages.length > 0 && messages.at(-1).length + sentence.length < room) {
-    messages.push(`${messages.pop()} ${sentence}`);
-  } else {
-    messages.push(sentence);
-  }
-
-  return messages;
-}, []);
-const tell = (group, sentences) => {
-  const where = channelOf(group);
-  return where ? pack(sentences).map(m => where.say(m))[0] : false;
-};
-const whisper = (group, player, sentences) => {
-  const where = channelOf(group);
-  if (where && player.isYou) {
-    where.print(sentences.filter(s => s).join(" "), { speak: true });
-  } else if (where) {
-    const start = `${startOf}${where.name}: `;
-    pack(sentences, 360 - start.length).forEach(m => where.network.send("NOTICE", player.nick, `${start}${m}`));
-  }
-};
+const groups = channelGames({
+  name: "Tribes",
+  people: ["players", "votes"],
+  // Who is behind a bridge can't get a notice, and isn't in the channel.
+  bridged: false,
+  heard: (group, said) => chosen(group, said),
+  help: group => howToPlay(group.kind === "vote"),
+  helps: () => helps.value,
+  renamed(group, { old, key, nick }) {
+    // Great works are told with the nick of who built them.
+    for (const { game: g } of group.players) {
+      Object.keys(g.works).filter(work => g.works[work].key === key || g.works[work] === peopleOf(old)).forEach(work => { g.works[work] = peopleOf(nick); });
+    }
+  },
+});
+const { isOn, channelOf, drop, say: tell } = groups;
+const later = groups.time;
+const whisper = (group, player, sentences) => groups.whisper(group, player.nick, sentences);
 
 // Three things that can be done now and make sense: something to build, something to learn, and something else.
 const peopleOf = nick => `the people of ${nick}`;
@@ -1251,7 +1201,7 @@ const endRound = group => {
 };
 const goOnNow = group => group.kind === "vote" ? countVotes(group) : group.phase === "join" ? begin(group) : endRound(group);
 const stateOf = group => {
-  const left = count(Math.max(1, Math.ceil((group.ends - Date.now()) / 1000)), "second");
+  const left = count(groups.leftOf(group), "second");
   if (group.kind === "vote") {
     return `${statusOf(group.game)} ${group.game.question ? `${askOf(group.game)} ` : ""}${saysOf(group.offers)} ${count(group.votes.size, "vote")} so far. Time left: ${left}.`;
   }
@@ -1268,36 +1218,13 @@ const howToPlay = isVote => isVote
   ? "Tribes: this channel leads a people from the Stone Age on. Each turn, say 1, 2 or 3 for one of the choices. The one with the most votes is done. People, towns, buildings and knowledge give points. Without enough food, people leave."
   : `Tribes: everyone leads their own people. Say "in" to join before it starts, and "out" to leave. Your choices come in a notice each turn: say 1, 2 or 3 here. Without a choice your people gather food. Towns, people, buildings and knowledge give points, and most points win.`;
 
-applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, isPublic, isFromBot, relayedBy }) => {
-  // The choices of the others, on their way to them. The user plays too, and shouldn't see them.
-  if (isOwn && kind === "notice" && isWhisper.test(text)) {
-    return false;
-  }
-
-  const group = !isHistory && isPublic ? groups.get(where.key) : null;
-  if (!group) {
+// Everything else that people say is left alone.
+const chosen = (group, { text, key, nick, isOwn }) => {
+  const word = /^[\s"'(]*([1-3]|in|out)[\s"').!]*$/i.exec(text)?.[1].toLowerCase();
+  if (!word) {
     return;
   }
 
-  const said = applecat.plain(text).trim();
-  // Not more than twice in a minute.
-  if (/^\W*tribes\s+help\W*$/i.test(said)) {
-    if (helps.value && Date.now() - group.helped >= 30_000) {
-      group.helped = Date.now();
-      applecat.after(0, () => tell(group, [howToPlay(group.kind === "vote")]));
-    }
-
-    return;
-  }
-
-  // What someone does, notices, and what bots or people behind a bridge say are no choices. Everything else is left alone.
-  const word = /^[\s"'(]*([1-3]|in|out)[\s"').!]*$/i.exec(said)?.[1].toLowerCase();
-  if (!word || kind !== "message" || isFromBot || relayedBy) {
-    return;
-  }
-
-  const nick = isOwn ? network.nick : sender.name;
-  const key = network.fold(nick);
   if (group.kind === "vote") {
     if (group.offers[word - 1]) {
       group.votes.set(key, word - 1);
@@ -1310,13 +1237,13 @@ applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, 
   if (word === "in" && group.phase === "join") {
     if (!seat(group, key, nick, isOwn) && !group.toldFull) {
       group.toldFull = true;
-      applecat.after(0, () => tell(group, [`There is room for ${count(mostPlayers, "player")}, and they are all here.`]));
+      groups.soon(group, () => tell(group, [`There is room for ${count(mostPlayers, "player")}, and they are all here.`]));
     }
   } else if (word === "out" && player) {
     group.players = group.players.filter(p => p !== player);
     // The answer comes after the message.
-    applecat.after(0, () => {
-      if (isOn(group) && group.phase === "play") {
+    groups.soon(group, () => {
+      if (group.phase === "play") {
         tell(group, [`${nick} leaves the game.`]);
         if (group.players.length < 2 || group.players.every(p => p.vote !== null)) {
           group.players.length === 0 ? drop(group) : endRound(group);
@@ -1326,33 +1253,14 @@ applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, 
   } else if (player?.offers?.[word - 1]) {
     player.vote = word - 1;
     const { turn } = player.game;
-    applecat.after(0, () => {
+    groups.soon(group, () => {
       // Everyone has chosen, so there is nothing to wait for.
-      if (isOn(group) && player.game.turn === turn && group.players.every(p => p.vote !== null)) {
+      if (player.game.turn === turn && group.players.every(p => p.vote !== null)) {
         endRound(group);
       }
     });
   }
-});
-// Whoever changes nick keeps their people.
-applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
-  const [old, key] = [network.fold(oldNick), network.fold(newNick)];
-  for (const group of groups.values()) {
-    if (group.network === network.key && group.kind === "vote" && group.votes.has(old)) {
-      group.votes.set(key, group.votes.get(old));
-      group.votes.delete(old);
-    } else if (group.network === network.key && group.kind !== "vote") {
-      const player = group.players.find(p => p.key === old);
-      if (player) {
-        Object.assign(player, { key, nick: newNick });
-        for (const { game: g } of group.players) {
-          Object.keys(g.works).filter(work => g.works[work] === peopleOf(oldNick)).forEach(work => { g.works[work] = peopleOf(newNick); });
-        }
-      }
-    }
-  }
-});
-applecat.on("unload", () => groups.clear());
+};
 
 const startGroup = async (where, kind, words) => {
   const time = /\btime (\d{1,3})\b/.exec(words)?.[1];
@@ -1370,36 +1278,25 @@ const startGroup = async (where, kind, words) => {
     return "There can be 10 to 300 seconds to choose";
   }
 
-  if (groups.has(where.key)) {
-    return "There is a game here already. /tribes stop ends it";
+  const problem = groups.whyNot(where);
+  if (problem) {
+    return problem;
   }
 
   const { network } = where;
-  const group = { place: where.key, network: network.key, channel: where.name, kind, phase: "join", seconds: Number(time ?? seconds.value), turns: Number(many ?? rounds.value), folk: who ?? folk.value, level: how ?? level.value, votes: new Map(), offers: [], players: [], news: [], missed: 0, helped: 0, toldFull: false };
-  if (!channelOf(group)) {
-    return "You aren't in this channel now";
-  }
-
-  groups.set(where.key, group);
+  const group = { kind, phase: "join", seconds: Number(time ?? seconds.value), turns: Number(many ?? rounds.value), folk: who ?? folk.value, level: how ?? level.value, votes: new Map(), offers: [], players: [], news: [], missed: 0, toldFull: false };
   const help = helps.value ? "For help, say \"tribes help\"." : "";
-  let told;
-  if (kind === "vote") {
-    group.game = Object.assign(newGame(group.folk, group.level), { turns: group.turns });
-    const g = group.game;
-    told = askAll(group, [`Tribes! This channel leads the ${folks[g.folk].are} of ${nameOf(g)} together, for ${count(g.turns, "turn")}. There are ${count(group.seconds, "second")} for each choice, and most votes win.`, `${capital(join(g.rivals.map(r => r.name)))} live nearby.`, help, totalsOf(g)]);
-  } else {
+  return groups.begin(where, group, () => {
+    if (kind === "vote") {
+      group.game = Object.assign(newGame(group.folk, group.level), { turns: group.turns });
+      const g = group.game;
+      return askAll(group, [`Tribes! This channel leads the ${folks[g.folk].are} of ${nameOf(g)} together, for ${count(g.turns, "turn")}. There are ${count(group.seconds, "second")} for each choice, and most votes win.`, `${capital(join(g.rivals.map(r => r.name)))} live nearby.`, help, totalsOf(g)]);
+    }
+
     seat(group, network.fold(network.nick), network.nick, true);
     later(group, joining.value, () => begin(group));
-    told = tell(group, [`Tribes! Everyone leads their own people, for ${count(group.turns, "turn")}. Say "in" to join ${network.nick}. It starts in ${count(joining.value, "second")}.`, help]);
-  }
-
-  // Nobody can play what they didn't hear of, such as in a channel where you may not speak.
-  const isSent = await told;
-  if (isSent === false && isOn(group)) {
-    drop(group);
-  }
-
-  return isSent;
+    return tell(group, [`Tribes! Everyone leads their own people, for ${count(group.turns, "turn")}. Say "in" to join ${network.nick}. It starts in ${count(joining.value, "second")}.`, help]);
+  });
 };
 
 const helpPage = () => [

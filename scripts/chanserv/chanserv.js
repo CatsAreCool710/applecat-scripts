@@ -6,7 +6,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group For channels
+// @group Channel tools
 // @apps gui cli
 //
 // ChanServ does it for those who are on the channel's access list, also when they aren't op now.

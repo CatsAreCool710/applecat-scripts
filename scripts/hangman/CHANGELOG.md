@@ -1,5 +1,9 @@
 # What is new in hangman
 
+## 1.2.0
+
+- Counts only what people say, and no bots, actions or notices, and ends when you leave the channel.
+
 ## 1.1.0
 
 - /help script hangman tells how to use it, with examples.

@@ -4,7 +4,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group Writing and sending
 // @apps gui cli
 //
 // It changes what AppleCat speaks by itself, such as new messages. What a screen reader reads in the

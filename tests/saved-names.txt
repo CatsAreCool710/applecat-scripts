@@ -25,6 +25,19 @@ chanserv /cvoice
 choose /choose
 coin /coin
 common /common
+common_functions provides article
+common_functions provides closest
+common_functions provides fresh
+common_functions provides isSame
+common_functions provides keptByPlace
+common_functions provides linkOf
+common_functions provides mistakes
+common_functions provides ownList
+common_functions provides pick
+common_functions provides shuffled
+common_functions provides simple
+common_functions provides when
+common_functions provides withArticle
 convert /convert
 corrections corrections.star
 define /define
@@ -45,6 +58,7 @@ eights eights.several
 eights eights.twos
 eights eights.warning
 emotes /disapprove
+emotes /face
 emotes /facepalm
 emotes /lenny
 emotes /rage
@@ -55,6 +69,21 @@ finduser /clones
 finduser /find_user
 follow /follow
 fortune /fortune
+fuu /freakout
+fuu /fuu
+game_functions provides cardName
+game_functions provides cardNames
+game_functions provides channelGames
+game_functions provides deck
+game_functions provides give
+game_functions provides keptScores
+game_functions provides nextOf
+game_functions provides ranked
+game_functions provides ranks
+game_functions provides scores
+game_functions provides shuffled
+game_functions provides suits
+game_functions provides winners
 greet /greet
 hangman /hangman
 hash /hash
@@ -68,6 +97,7 @@ imgpaste imgpaste.field
 karma /karma
 lart /lart
 later /later
+lookup /let_me
 mock /mock
 mytime /mytime
 mytime mytime.has_24_hours
@@ -75,6 +105,7 @@ mytime mytime.says
 notes /note
 notes /notes
 notes notes.on_message
+onthisday /on_this_day
 poll /poll
 quote /quotes
 rainbow /rainbow
@@ -92,12 +123,17 @@ reverse /reverse
 rot13 /rot13
 roulette /roulette
 rps /rps
+rules /rules
 sayas /sayas
 seen /seen
+shorten /shorten
 slap /slap
 slashguard slashguard.only_passwords
 slots /slots
 smallcaps /smallcaps
+smileys /smileys
+smileys smileys.nose
+smileys smileys.works
 textart textart.signs
 thread /thread
 translate /tr
@@ -153,6 +189,9 @@ whoisfilter whoisfilter.secure
 whoisfilter whoisfilter.server
 whoisfilter whoisfilter.signed_on
 wide /wide
+wiki /wiki
+wiki wiki.address
+wiki wiki.links
 wordchain /wordchain
 wordchain wordchain.checks
 wordchain wordchain.helps

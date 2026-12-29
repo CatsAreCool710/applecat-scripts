@@ -212,7 +212,7 @@ public sealed partial class ScriptTests
     public void Many_cards_of_eights_go_into_several_notices() => OneThread.Run(async () =>
         Assert.Equal("[true,true,true]", await InEights("""
             const all = `You can play ${join(newDeck().map(nameOf))}.`;
-            const parts = pack(["Your cards.", all], 300);
+            const parts = applecat.messages(["Your cards.", all], 300);
             return [parts.length > 2, parts.every(p => p.length <= 300), parts.join(" ") === `Your cards. ${all}`];
             """)));
 
@@ -289,7 +289,7 @@ public sealed partial class ScriptTests
         Assert.Equal("[1,2,\"d.\"]", await InEights("""
             const said = [];
             const player = { nick: "alice", cards: [] };
-            const network = { nick: "me", isConnected: true, find: () => where, send: (...what) => said.push(what[2]) };
+            const network = { nick: "me", isConnected: true, find: () => where, same: (one, other) => one === other, whisper: async (_, text) => said.push(text) };
             const where = { name: "#cats", network, person: () => player };
             applecat.network = () => network;
             const game = { place: "x", players: [player] };

@@ -15,4 +15,13 @@
 - [ ] I tried it in AppleCat, with every command and setting. For an update, also over the version that people have now, with settings and formats changed there.
 - [ ] No setting, variable, command or choice went away or has another name. If one did, I say here what people have to do.
 - [ ] It says nothing to others unless the user asks.
+- [ ] `/script test` finds nothing to mend, or I say here why what it found is right.
+
+**Only for a game, a vote or a count in a channel:**
+
+- [ ] Someone changed their nick in the middle and kept what they had.
+- [ ] The connection was gone in the middle, and it went on.
+- [ ] I left the channel in the middle, and it said nothing more.
+- [ ] I played it to its end.
+
 - [ ] I ran `tools/check.sh`, or am leaving that to the pull request.

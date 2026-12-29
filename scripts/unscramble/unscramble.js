@@ -1,10 +1,14 @@
 // Play Unscramble in a channel with /unscramble. The first to find the word gets the point
-// @version 1.2.0
+// @version 1.3.0
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 10
-// @group Games
+// @needs 0.1.0, API 11
+// @uses game_functions 1.0.0
+// @uses common_functions 1.0.0
+// @group Channel games
 // @apps gui cli
+// @change 1.3.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
+// @change 1.3.0 Counts only what people say, and no bots, actions or notices, and who changes nick keeps their points
 // @change 1.2.0 /help script unscramble tells how to use it, with examples of its commands and settings
 // @change 1.1.2 Leaves out words that can't be mixed up, because every order of their letters is a word too, instead of never coming to an end
 // @change 1.1.2 An alias or other command that uses it stops when the message couldn't be sent
@@ -79,42 +83,22 @@ something with computers: network password software website speaker browser chan
 `.trim().split("\n").map(line => line.split(": ")).map(([kind, all]) => ({ kind, words: all.split(" ") }));
 
 const { count } = applecat.phrases;
-const placeOf = where => where.key;
+const { channelGames, scores, give, ranked, keptScores, shuffled } = applecat.use("game_functions");
+const { simple } = applecat.use("common_functions");
 const sorted = word => [...word].sort().join("");
-// The same word, however it is written: "Café!" is cafe.
-const simple = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const why = mistake => mistake?.message ?? String(mistake);
 const isWord = text => /^\p{L}{3,20}$/u.test(text) && new Set(text).size > 1;
 
 const own = store.get("own", []);
-// Without what objects bring along, since a nick can be __proto__ too.
-const bare = scores => Object.assign(Object.create(null), scores);
-let points = store.get("points", {});
-// By the network itself, whatever it is called.
-const upgrade = () => {
-  points = applecat.rekey(points, (one, other) => {
-    const both = bare(one);
-    for (const [nick, score] of Object.entries(other)) {
-      both[nick] = { nick: score.nick, points: score.points + (both[nick]?.points ?? 0) };
-    }
-
-    return both;
-  });
-  Object.keys(points).forEach(place => { points[place] = bare(points[place]); });
-};
-upgrade();
-applecat.on("ready", upgrade);
-const games = new Map();
-
-const shuffled = list => {
-  const all = [...list];
-  for (let i = all.length - 1; i > 0; i--) {
-    const other = Math.floor(Math.random() * (i + 1));
-    [all[i], all[other]] = [all[other], all[i]];
-  }
-
-  return all;
-};
+const points = keptScores();
+const games = channelGames({
+  name: "Unscramble",
+  people: ["scores"],
+  heard: (game, said) => answered(game, said),
+  help: game => howToPlay(game.seconds),
+  helps: () => helps.value,
+  again: game => game.asked ? `The letters are ${spelled(game.asked.letters)}.` : "",
+});
 // In how many ways the letters of a word can be put.
 const ordersOf = word => {
   const seen = {};
@@ -175,29 +159,9 @@ const wordsFrom = async address => {
 
   return [...new Set(textOf(await answer.text()).match(/(?<![\p{L}\p{N}'_-])\p{Ll}{6,12}(?![\p{L}\p{N}'_-])/gu) ?? [])].filter(isWord);
 };
-const ranked = scores => Object.values(scores).sort((a, b) => b.points - a.points).slice(0, 5).map(s => `${s.nick} ${s.points}`).join(", ");
-
-// The channel, as long as there is anyone to play with there.
-const channelOf = game => {
-  const network = applecat.network(game.network);
-  const where = network?.isConnected ? network.find(game.channel) : null;
-  return where?.person(network.nick) ? where : null;
-};
-const later = (game, time, run) => {
-  applecat.stop(game.timer ?? 0);
-  game.timer = applecat.after(time, () => {
-    const where = channelOf(game);
-    if (where) {
-      run(where);
-    } else {
-      games.delete(game.place);
-    }
-  });
-};
 const end = (where, game, start) => {
-  applecat.stop(game.timer ?? 0);
-  games.delete(game.place);
-  return where.say(`${start} ${Object.keys(game.scores).length > 0 ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
+  games.drop(game);
+  return where.say(`${start} ${ranked(game.scores) ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
 };
 const spelled = letters => letters.join(between[separator.value] ?? between.commas);
 const lettersOf = ({ kind, word, letters }) => `${kind}, ${count([...word].length, "letter")}: ${spelled(letters)}`;
@@ -242,13 +206,12 @@ const next = (where, game) => {
   game.asked = game.left.shift();
   game.number++;
   const time = game.seconds;
-  game.ends = Date.now() + time * 1000;
   where.say(`Word ${game.number} of ${game.total}, ${lettersOf(game.asked)}. You have ${count(time, "second")}`);
   const timeUp = there => {
     const { word } = game.asked;
     game.asked = null;
     there.say(`Time's up. The word was: ${word}.`);
-    later(game, 5, again => next(again, game));
+    games.later(game, 5, again => next(again, game));
   };
 
   // What is told before the end, and with how many seconds left. Two at nearly the same time would only be in the way.
@@ -261,49 +224,27 @@ const next = (where, game) => {
     steps.push({ left: warning.value, tell: () => "" });
   }
 
-  steps.sort((a, b) => b.left - a.left);
-  const wait = left => {
-    const step = steps.shift();
-    later(game, left - (step?.left ?? 0), step ? there => {
-      there.say(`${step.tell()}${count(step.left, "second")} left`);
-      wait(step.left);
-    } : timeUp);
-  };
-  wait(time);
+  games.time(game, time, timeUp, { warnings: steps.map(step => ({ left: step.left, text: () => `${step.tell()}${count(step.left, "second")} left` })) });
 };
 
-applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPublic }) => {
-  const game = !isHistory && isPublic ? games.get(placeOf(where)) : null;
-  // Not more than twice in a minute, so that nobody can make you flood the channel. The game's own timer goes on.
-  if (game && helps.value && /^\W*unscramble\s+help\W*$/i.test(applecat.plain(text)) && Date.now() - (game.helped ?? 0) >= 30_000) {
-    game.helped = Date.now();
-    applecat.after(0, () => channelOf(game)?.say(howToPlay(game.seconds)));
-    return;
-  }
-
-  const said = game?.asked ? simple(applecat.plain(text)) : "";
+const answered = (game, { text, nick, key }) => {
+  const said = game.asked ? simple(text) : "";
   const word = said ? game.asked.answers.find(a => simple(a) === said) : null;
   if (!word) {
     return;
   }
 
   // Taken at once, so that only the first one gets the point.
-  const nick = isOwn ? network.nick : sender.name;
   game.asked = null;
-  const all = points[game.place] ??= bare();
-  for (const scores of [game.scores, all]) {
-    const key = network.fold(nick);
-    scores[key] = { nick, points: (scores[key]?.points ?? 0) + 1 };
-  }
-
-  store.set("points", points);
+  const total = give(game.scores, key, nick);
+  points.give(game.place, key, nick);
 
   // After what they said is in the list.
-  later(game, 0, there => {
-    there.say(`${nick} found it: ${word}. That's ${count(game.scores[network.fold(nick)].points, "point")}.`);
-    later(game, 5, again => next(again, game));
+  games.later(game, 0, there => {
+    there.say(`${nick} found it: ${word}. That's ${count(total, "point")}.`);
+    games.later(game, 5, again => next(again, game));
   });
-});
+};
 
 applecat.command("unscramble", {
   usage: "[NUMBER] [time SECONDS] [about SUBJECT, or from ADDRESS], or stop, again, scores, help, help channel, add WORDS, or remove WORDS",
@@ -354,7 +295,7 @@ applecat.command("unscramble", {
     }
 
     await ready;
-    const place = placeOf(where);
+    const place = where.key;
     const game = games.get(place);
     switch (what) {
       case "help":
@@ -374,18 +315,19 @@ applecat.command("unscramble", {
           return game ? "The next word comes in a moment" : "There is no game here";
         }
 
-        where.print(`Word ${game.number} of ${game.total}, ${lettersOf(game.asked)}. ${count(Math.max(1, Math.ceil((game.ends - Date.now()) / 1000)), "second")} left`);
+        where.print(`Word ${game.number} of ${game.total}, ${lettersOf(game.asked)}. ${count(games.leftOf(game), "second")} left`);
         return;
       case "scores":
-        if (!points[place]) {
+        if (!points.of(place)) {
           return "Nobody has points here yet";
         }
 
-        return where.say(`Most points in ${where.name}: ${ranked(points[place])}.`);
+        return where.say(`Most points in ${where.name}: ${points.ranked(place)}.`);
     }
 
-    if (game) {
-      return "There is a game here already. /unscramble stop ends it";
+    const problem = games.whyNot(where);
+    if (problem) {
+      return problem;
     }
 
     const [, number, limit, given] = /^(\d*)\s*(?:time\s+(\d+)(?!\S)\s*)?([^]*)$/i.exec(text.trim());
@@ -458,15 +400,12 @@ applecat.command("unscramble", {
       return "None of these words can be mixed up, because every order of their letters is a word too";
     }
 
-    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, seconds: time, number: 0, scores: bare(), asked: null };
-    if (!channelOf(started)) {
-      return "You aren't in this channel now";
+    const started = { left, total: left.length, seconds: time, number: 0, scores: scores(), asked: null };
+    const isSent = await games.begin(where, started, `Unscramble! ${count(started.total, "word")}${kind ? ` ${kind}` : ""}, ${time} seconds for each. Put the letters in order and just say the word: the first to find it gets the point.${helps.value ? " For help, say: unscramble help" : ""}`);
+    if (isSent === true) {
+      games.later(started, 3, there => next(there, started));
     }
 
-    games.set(place, started);
-    const isSent = where.say(`Unscramble! ${count(started.total, "word")}${kind ? ` ${kind}` : ""}, ${time} seconds for each. Put the letters in order and just say the word: the first to find it gets the point.${helps.value ? " For help, say: unscramble help" : ""}`);
-    later(started, 3, there => next(there, started));
     return isSent;
   },
 });
-applecat.on("unload", () => games.clear());

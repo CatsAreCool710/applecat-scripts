@@ -5,7 +5,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group Writing and sending
 // @apps gui cli
 //
 // Words are replaced when you press Enter, so what you type and hear in the message box stays as it

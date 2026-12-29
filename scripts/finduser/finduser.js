@@ -2,7 +2,7 @@
 // @version 1.2.0
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @group For channels
+// @group People
 // @apps gui cli
 // @needs 0.1.0, API 10
 // @change 1.2.0 /help script finduser tells how to use it, with examples of its commands

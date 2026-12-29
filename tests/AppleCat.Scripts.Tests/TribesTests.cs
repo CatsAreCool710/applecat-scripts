@@ -499,7 +499,7 @@ public sealed partial class ScriptTests
             const said = [];
             applecat.after = () => 0;
             applecat.stop = () => {};
-            const place = { name: "#cats", key: "cats", person: () => ({}), say: m => { said.push(m); return true; }, print: () => {}, network: { send: (_, to, m) => said.push(m) } };
+            const place = { name: "#cats", key: "cats", person: () => ({}), say: m => { said.push(m); return true; }, print: () => {}, network: { nick: "me", same: (one, other) => one === other, whisper: async (_, m) => said.push(m) } };
             applecat.network = () => ({ isConnected: true, nick: "me", find: () => place });
             const base = { place: "cats", network: "n", channel: "#cats", seconds: 30, turns: 25, folk: "mixed", level: "normal", votes: new Map(), offers: [], players: [], news: [], missed: 0, helped: 0 };
 
@@ -757,7 +757,7 @@ public sealed partial class ScriptTests
             const said = [];
             applecat.after = () => 0;
             applecat.stop = () => {};
-            const place = { name: "#cats", key: "cats", person: () => ({}), say: m => { said.push(m); return true; }, print: () => {}, network: { send: (_, to, m) => said.push(m) } };
+            const place = { name: "#cats", key: "cats", person: () => ({}), say: m => { said.push(m); return true; }, print: () => {}, network: { nick: "me", same: (one, other) => one === other, whisper: async (_, m) => said.push(m) } };
             applecat.network = () => ({ isConnected: true, nick: "me", find: () => place });
             const group = { place: "cats", network: "n", channel: "#cats", seconds: 30, turns: 25, folk: "mixed", level: "normal", votes: new Map(), offers: [], players: [], news: [], missed: 0, helped: 0, kind: "together", phase: "join" };
             groups.set("cats", group);
@@ -827,7 +827,7 @@ public sealed partial class ScriptTests
     /// <summary>A connection that is gone for a moment doesn't end a game, and one that stays away does so with a word.</summary>
     [Fact]
     public void Tribes_waits_for_the_connection() => OneThread.Run(async () =>
-        Assert.Equal("[true,0,true,\"I was away for a moment, and the game goes on. There are 30 seconds from now.\",30,false,\"The game of tribes in #cats is over, since you aren't there any more.\"]", await InTribes("""
+        Assert.Equal("[true,0,true,\"I was away for a moment, and the game goes on. There are 30 seconds from now.\",30,false,\"The game of Tribes in #cats is over, because you aren't there any more.\"]", await InTribes("""
             const [said, printed, timers] = [[], [], []];
             applecat.after = (time, run) => timers.push({ time, run });
             applecat.stop = () => {};
@@ -852,13 +852,6 @@ public sealed partial class ScriptTests
             }
 
             return [...seen, isOn(group), printed[0]];
-            """)));
-
-    /// <summary>The notices to the players are hidden from the user, and nothing else that begins like them.</summary>
-    [Fact]
-    public void Only_the_notices_of_a_game_of_tribes_are_hidden() => OneThread.Run(async () =>
-        Assert.Equal("[true,true,false,false]", await InTribes("""
-            return ["Tribes in #cats: 1: Gather food.", "Tribes in ##my-cats: hello", "Tribes in general are nice", "Tribes in the north: who knows?"].map(text => isWhisper.test(text));
             """)));
 
     /// <summary>A program with windows, which answers every question the same way.</summary>

@@ -4,7 +4,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group Writing and sending
 // @apps gui cli
 //
 // It works by itself, on what AppleCat speaks. The picture is still in the list. The first line of

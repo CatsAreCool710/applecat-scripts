@@ -1,5 +1,9 @@
 # What is new in rather
 
+## 1.2.0
+
+- Waits a few minutes when the connection is lost, and then goes on with the whole time once more.
+
 ## 1.1.0
 
 - /help script rather tells how to use it, with examples of its commands and settings.

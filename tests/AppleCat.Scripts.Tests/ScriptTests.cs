@@ -34,7 +34,10 @@ public sealed partial class ScriptTests : IDisposable
     private static readonly string[] Free = ["GPL-3.0-or-later", "GPL-3.0-only", "GPL-2.0-or-later", "LGPL-3.0-or-later", "LGPL-2.1-or-later", "AGPL-3.0-or-later", "MIT", "ISC", "0BSD", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "MPL-2.0", "Unlicense", "CC0-1.0"];
 
     /// <summary>The headings that the website sorts scripts under.</summary>
-    private static readonly string[] Groups = ["Useful", "For channels", "Games", "Words and faces", "For fun"];
+    private static readonly string[] Groups =
+    [
+        "Channel games", "Games for yourself", "Fun", "Text and faces", "Channel tools", "People", "Look things up", "Notes and reminders", "Writing and sending", "For script writers",
+    ];
 
     public static TheoryData<string> All => [.. Directory.EnumerateDirectories(Scripts).Select(f => Path.GetFileName(f))];
 
@@ -44,8 +47,20 @@ public sealed partial class ScriptTests : IDisposable
 
     private TestApp App(NetworkConfig? config = null, ScriptedServer? server = null) => new(config, folder: Path.Combine(_folder, "data")) { Server = server };
 
-    /// <summary>Packs a script as it is given out, installs it and loads it. <paramref name="first"/> runs before it, to stand in for a site.</summary>
+    /// <summary>Packs a script as it is given out, installs it with the libraries that it needs, and loads it. <paramref name="first"/> runs before it, to stand in for a site.</summary>
     private Extension Install(TestApp t, string name, string first = "")
+    {
+        var package = Pack(name, first);
+        foreach (var library in package.Info.Libraries)
+        {
+            Assert.Null(t.App.Extensions.Install(Pack(library.Name), loads: true));
+        }
+
+        Assert.Null(t.App.Extensions.Install(package, loads: true));
+        return t.App.Extensions.Find(name)!;
+    }
+
+    private ExtensionPackage Pack(string name, string first = "")
     {
         var from = Path.Combine(_folder, "from", name + ".js");
         Directory.CreateDirectory(Path.GetDirectoryName(from)!);
@@ -62,8 +77,7 @@ public sealed partial class ScriptTests : IDisposable
 
         var file = Path.Combine(_folder, name + ExtensionPackage.Ending);
         ExtensionPackage.OfScript(from).Save(file);
-        Assert.Null(t.App.Extensions.Install(ExtensionPackage.Open(file), loads: true));
-        return t.App.Extensions.Find(name)!;
+        return ExtensionPackage.Open(file);
     }
 
     /// <summary>What was said last, without the mark for what interrupts the rest.</summary>
@@ -83,15 +97,23 @@ public sealed partial class ScriptTests : IDisposable
     {
         await using var t = App();
         t.App.Current = t.Network.Server;
-        var info = t.App.Extensions.InfoOf(Install(t, name).Name, isPlugin: false);
+        Install(t, name);
+        var info = t.App.Extensions.InfoOf(name, isPlugin: false)!;
         Assert.Empty(t.App.Extensions.Check(name, isPlugin: false));
         Assert.True(info is { Version.Length: > 0, About.Length: > 10, Author.Length: > 0 });
         Assert.Contains(info.License, Free);
         Assert.Contains(File.ReadLines(PathOf(name, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Groups);
-        Assert.True(info.AppNames.Length > 0, "Say with @apps whether it works in the desktop version, gui, and in the terminal version, cli");
+        Assert.True(info.AppNames.Length > 0 || info.IsLibrary, "Say with @apps whether it works in the desktop version, gui, and in the terminal version, cli");
         Assert.True(info.Version == "1.0.0" || info.Changes.FirstOrDefault()?.Version == info.Version, "What is new in it has to be said");
-        Assert.Matches("^[a-z0-9]+$", name);
+        Assert.Matches(info.IsLibrary ? "^[a-z]+(_[a-z]+)*$" : "^[a-z0-9]+$", name);
         Assert.Empty(t.Failures);
+
+        if (info.IsLibrary)
+        {
+            // It adds nothing, and LibraryTests looks at what it provides.
+            Pages([], []);
+            return;
+        }
 
         // In a terminal too, unless it says that it isn't for one.
         t.App.Kind = ClientKind.Cli;
@@ -108,15 +130,20 @@ public sealed partial class ScriptTests : IDisposable
             .. its.Settings.SelectMany(s => s.Choices.Where(_ => !s.IsSwitch).Select(c => $"{name} {s.Name} = {c}").Append($"{name} {s.Name}")),
         ]);
 
+        Pages(its.Commands.Select(c => c.Command.Name), its.OwnSettings.Select(o => o.Name));
+
         // Its own pages tell what there is.
-        var guide = File.ReadAllText(PathOf(name, "README.md"));
-        Assert.StartsWith($"# {name}\n", guide.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.All(t.App.Extensions.Commands, c => Assert.Contains("/" + c.Command.Name, guide, StringComparison.Ordinal));
-        Assert.All(t.App.Extensions.Find(name)!.OwnSettings, s => Assert.Contains($"`{name}.{s.Name}`", guide, StringComparison.Ordinal));
-        Assert.Contains($"(scripts/{name}/README.md)", File.ReadAllText(Path.Combine(Scripts, "..", "README.md")), StringComparison.Ordinal);
-        var news = File.ReadAllText(PathOf(name, "CHANGELOG.md"));
-        Assert.Equal(info.Version, news.Split('\n').First(l => l.StartsWith("## ", StringComparison.Ordinal))[3..].Trim());
-        Assert.All(info.Changes.SelectMany(c => c.What), what => Assert.Contains(what, news, StringComparison.Ordinal));
+        void Pages(IEnumerable<string> commands, IEnumerable<string> settings)
+        {
+            var guide = File.ReadAllText(PathOf(name, "README.md"));
+            Assert.StartsWith($"# {name}\n", guide.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+            Assert.All(commands, c => Assert.Contains("/" + c, guide, StringComparison.Ordinal));
+            Assert.All(settings, s => Assert.Contains($"`{name}.{s}`", guide, StringComparison.Ordinal));
+            Assert.Contains($"(scripts/{name}/README.md)", File.ReadAllText(Path.Combine(Scripts, "..", "README.md")), StringComparison.Ordinal);
+            var news = File.ReadAllText(PathOf(name, "CHANGELOG.md"));
+            Assert.Equal(info.Version, news.Split('\n').First(l => l.StartsWith("## ", StringComparison.Ordinal))[3..].Trim());
+            Assert.All(info.Changes.SelectMany(c => c.What), what => Assert.Contains(what, news, StringComparison.Ordinal));
+        }
     });
 
     [Theory]
@@ -158,7 +185,7 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("emotes", "/shrug no idea", @"^no idea ¯\\_\(ツ\)_/¯$")]
     [InlineData("emotes", "/tableflip", @"^\(╯°□°\)╯︵ ┻━┻$")]
     [InlineData("fortune", "/fortune", "^me's fortune cookie says: .+")]
-    [InlineData("hangman", "/hangman", "^Hangman is played in a channel$", false)]
+    [InlineData("hangman", "/hangman", "^/hangman is for channels$", false)]
     [InlineData("hug", "/hug alice", "^me hugs alice$")]
     [InlineData("karma", "/karma alice", "^alice has 0 points of karma.$")]
     [InlineData("lart", "/lart $&", @"^me .*\$&.*")]

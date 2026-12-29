@@ -4,7 +4,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Words and faces
+// @group Text and faces
 // @apps gui cli
 
 applecat.help(`

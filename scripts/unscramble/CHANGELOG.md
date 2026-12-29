@@ -1,5 +1,10 @@
 # What is new in unscramble
 
+## 1.3.0
+
+- Waits a few minutes when the connection is lost, and then goes on with the whole time once more.
+- Counts only what people say, and no bots, actions or notices, and who changes nick keeps their points.
+
 ## 1.2.0
 
 - /help script unscramble tells how to use it, with examples of its commands and settings.

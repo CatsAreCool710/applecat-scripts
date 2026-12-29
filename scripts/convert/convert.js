@@ -7,7 +7,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group Look things up
 // @apps gui cli
 //
 // It knows distances, weights, temperatures, volumes and speeds. Without a second unit it chooses the

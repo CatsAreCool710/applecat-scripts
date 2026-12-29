@@ -25,19 +25,21 @@ A pull request adds, changes or removes **one** script. A script runs on other p
 // @version 1.0.0
 // @author Ann Example
 // @license GPL-3.0-or-later
-// @group Games
+// @group Games for yourself
 ```
 
 - The first line says what it does and how to start it. It is what people see in the list.
 - `@version` begins at 1.0.0 and goes up with every change.
 - `@author` is your name or nick. Whoever changes someone else's script keeps the name that is there and adds theirs, with a comma between.
 - `@license` is a free license by its [SPDX name](https://spdx.org/licenses/): GPL-3.0-or-later, or one that goes with it, such as MIT, BSD-3-Clause, Apache-2.0 or MPL-2.0.
-- `@group` is one of `Useful`, `For channels`, `Games`, `Words and faces` and `For fun`.
+- `@group` is the category that people find it under, one of `Channel games`, `Games for yourself`, `Fun`, `Text and faces`, `Channel tools`, `People`, `Look things up`, `Notes and reminders`, `Writing and sending` and `Music and computer`.
 - `@apps gui cli` says that it works in the desktop version of AppleCat and in the one for terminals. Write only `gui` when it makes no sense in a terminal. People see it before they install it, and are only offered what works where they are.
-- `@website` is optional. `@systems windows` is for one that only works on some systems, and `@needs 0.1.0, API 2` for the oldest AppleCat it works with. AppleCat's guide says what came with which number, and most of the points below need 2.
+- `@website` is optional. `@systems windows` is for one that only works on some systems, and `@needs 0.1.0, API 2` for the oldest AppleCat it works with. AppleCat's guide says what came with which number, and `/script check` tells you when yours is too low. Help needs 10, and libraries need 11.
 - `// @change 1.1.0 What is new` says what is new in a version, the newest first. People see it before they update, and it is in your `CHANGELOG.md` too.
 
-How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md).
+- `// @uses game_functions 1.0.0` names a library that it needs, with the oldest version that will do.
+
+How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md). For something that a script can't do, there are [plugins](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/plugins.md#a-script-or-a-plugin).
 
 ## What a good script does
 
@@ -48,11 +50,28 @@ How scripts are written is in [AppleCat's guide](https://github.com/CatsAreCool7
 - `applecat.help` tells what `/help script` and its name say, in windows and in a terminal. It needs an example for each command, and for each text that people write themselves unless it has presets. [Help](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md#help) shows how it is written, and the checks look for what is missing.
 - A key for a site comes from `applecat.key`, so that `/yourcommand signin` asks for it as every other script does. There is no general `/signin`. The README says what the key is for, and where to get one. [Keys for sites](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md#keys-for-sites) has the rules.
 - Its variables are in a space of their own, such as `$myscript.score`, and never plain `$score`. [Names of variables](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md#names-of-variables) tells more.
-- Counts, lists, sizes, times and units come from `applecat.phrases`, `applecat.convert` and `applecat.unit`, so that all scripts say them in the same way. A script can't use another script.
+- Counts, lists, sizes, times and units come from `applecat.phrases`, `applecat.convert` and `applecat.unit`, so that all scripts say them in the same way.
+- It doesn't write again what [`common_functions`](scripts/common_functions/README.md) and [`game_functions`](scripts/game_functions/README.md) have, such as comparing answers, reading times and shuffling. They come along by themselves.
+- A command with several words says in `forms` what can be typed, so that AppleCat answers what doesn't fit.
 - What it keeps about a channel or a person has `where.key`, or `network.key` and `network.fold(nick)`, in its name. Names of networks change, and nicks have more than one spelling.
-- A game, vote or count for a channel only takes messages with `isPublic`, and nothing else is ever repeated there. A private reply can be shown inside a channel too.
+- A game, vote or count for a channel only takes messages with `isTalk`, and nothing else is ever repeated there. A private reply can be shown inside a channel too. See [Games, votes and counts](#games-votes-and-counts).
 - It leaves the user's own messages (`isOwn`), old ones (`isHistory`) and those of other bots alone. Two scripts that answer each other never stop.
 - What it shows can be read by itself, without colors, pictures or its place on the screen.
+
+## Games, votes and counts
+
+[Writing a game](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/games.md) has what goes wrong in nearly every first version, and how to do it. Read it before you begin. These are looked at first:
+
+- Points, votes and turns stay with someone who changes their nick, and nobody has two.
+- Bots, notices, old messages and private replies don't count.
+- When the connection was gone, the game goes on, and nobody lost their time.
+- After it was stopped, after you left, and after it was unloaded, it says nothing more.
+- It begins only when its first message went out, and it says little at a time.
+- Nobody is better off for joining first, and it always ends.
+
+## Libraries
+
+A function that several scripts by different people need can go into a library here. Open an issue first. Because every script gets the newest version, nothing in a library ever goes away or changes its meaning, and a test makes sure of that. [Libraries](https://github.com/CatsAreCool710/applecat.core/blob/dev/docs/scripting.md#libraries) has the rules.
 
 ## What isn't taken in
 
@@ -82,10 +101,13 @@ People get your script from here, so a new version is a pull request too. A new 
 
 ## Trying it
 
-Try it in AppleCat itself before every pull request, also for a small change. The checks can't tell whether it is any good to use.
+Type `/script test myscript` first. It has your script go through what happens in every channel sooner or later, and tells what went wrong. The checks here do the same.
+
+Then try it in AppleCat itself before every pull request, also for a small change. No check can tell whether it is any good to use.
 
 - Use every command, and those with wrong or missing words too. Each one should answer.
 - Change every setting, and put it back.
+- Play a game to its end, with someone else if you can, and change your nick in the middle.
 - **For an update:** install the version that people have now, change its settings and formats, and then load yours over it. All that you had set has to work as before.
 - Unload it and load it again, with `/script unload` and `/script load`. Nothing may be left running.
 - Try it in a terminal as well, if it is for one, or say that you couldn't.

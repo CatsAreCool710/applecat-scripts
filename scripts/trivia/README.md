@@ -10,7 +10,12 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 ## Commands
 
-- `/trivia [NUMBER, stop, scores, or add QUESTION = ANSWER | ANOTHER ANSWER]`: Starts a quiz of 10 questions here, or as many as you say. stop ends it, scores tells who has the most points here, and add keeps a question of your own.
+- `/trivia [NUMBER]`: Starts a quiz of 10 questions here, or as many as you say.
+- `/trivia stop`: Ends it.
+- `/trivia scores`: Tells who has the most points here.
+- `/trivia add QUESTION = ANSWER | ANOTHER ANSWER`: Keeps a question of your own.
+- `/trivia list`: Shows the questions that you added, where you can find, change and remove them.
+- `/trivia remove WORDS`: Takes out the question of yours that has these words.
 
 ## Examples
 

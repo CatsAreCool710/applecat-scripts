@@ -5,7 +5,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group Writing and sending
 // @apps gui cli
 //
 // It only shows and speaks this to you. The message itself stays as it was sent.

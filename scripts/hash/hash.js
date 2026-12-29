@@ -3,7 +3,7 @@
 // @change 1.1.0 /help script hash tells how to use it, with examples of its commands
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @group Useful
+// @group Look things up
 // @apps gui cli
 // @needs 0.1.0, API 10
 

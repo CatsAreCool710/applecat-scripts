@@ -5,7 +5,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group People
 // @apps gui cli
 //
 // Messages of the others are shown, but not spoken. Mentions of you still are. It ends when you type

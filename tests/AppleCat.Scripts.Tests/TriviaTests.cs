@@ -23,37 +23,29 @@ namespace AppleCat.Scripts.Tests;
 public sealed partial class ScriptTests
 {
     [Theory]
-    [InlineData("/trivia", "^A quiz is held in a channel$")]
+    [InlineData("/trivia", "^/trivia is for channels$")]
     [InlineData("/trivia add What is this?", "^Usage")]
     public void What_trivia_cannot_do_is_told(string typed, string expected) => Commands_answer("trivia", typed, expected, isDone: false);
 
     [Theory]
-    [InlineData("trivia", "points", "points['here']")]
-    [InlineData("unscramble", "points", "points['here']")]
-    [InlineData("wordchain", "kept", "kept['here'].points")]
-    public void Points_count_for_any_nick(string game, string all, string place) => OneThread.Run(async () =>
+    [InlineData("trivia", "points", "old")]
+    [InlineData("unscramble", "points", "old")]
+    [InlineData("wordchain", "kept", "{ longest: 3, points: old }")]
+    public void Points_count_for_any_nick_and_stay_with_an_update(string game, string key, string kept) => OneThread.Run(async () =>
     {
         await using var t = App();
         var cats = Cats(t);
-        var kept = game == "wordchain" ? """{ longest: 3, points: old }""" : "old";
         Install(t, game, $$$"""
-            applecat.command("give", (_, where) => {
+            applecat.command("before", (_, where) => {
               const old = JSON.parse('{"__proto__":{"nick":"__proto__","points":2},"ann":{"nick":"ann","points":1}}');
-              store.set("{{{all}}}", { here: {{{kept}}} });
-              {{{all}}} = store.get("{{{all}}}");
-              upgrade();
-              const scores = {{{place}}};
-              scores["__proto__"] = { nick: "__proto__", points: scores["__proto__"].points + 1 };
-              store.set("{{{all}}}", {{{all}}});
-              {{{all}}} = store.get("{{{all}}}");
-              upgrade();
-              const fresh = bare();
-              fresh["__proto__"] = { nick: "__proto__", points: 1 };
-              where.print(`${ranked({{{place}}})}; ${ranked(fresh)}`);
+              store.set("{{{key}}}", { [where.key]: {{{kept}}} });
             });
             """);
-        Assert.True(await Type(t, "/give", cats));
-        Assert.Equal("__proto__ 3, ann 1; __proto__ 1", Last(t));
+        Assert.True(await Type(t, "/before", cats));
+        t.App.Extensions.Unload(t.App.Extensions.Find(game)!);
+        Install(t, game, "applecat.current.constructor.prototype.say = async function (text) { this.print(text); return true; };");
+        Assert.True(await Type(t, $"/{game} scores", cats));
+        Assert.Contains("__proto__ 2, ann 1", Last(t), StringComparison.Ordinal);
         Assert.Empty(t.Failures);
     });
 
@@ -103,7 +95,7 @@ public sealed partial class ScriptTests
         await Says("Most points in #cats: alice 1.");
 
         Assert.True(await Type(t, "/trivia add What is 2 + 2 = ? = 4 | four", cats));
-        Assert.Equal("Added. There is 1 question of your own", Last(t));
+        Assert.Equal("Added: What is 2 + 2 = ? = 4 | four. There is 1 question of your own", Last(t));
         Assert.True(await Type(t, "/trivia", cats));
         await Says("Quiz time! 2 questions, 30 seconds for each. Just say the answer: the first right one gets the point.");
         Assert.True(await Type(t, "/trivia stop", cats));

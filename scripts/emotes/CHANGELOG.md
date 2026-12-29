@@ -1,5 +1,10 @@
 # What is new in emotes
 
+## 1.3.0
+
+- New: /face with 30 more faces, such as /face wave.
+- /tableflip -at ann throws the table at someone.
+
 ## 1.2.0
 
 - /help script emotes tells how to use it, with examples of its commands.

@@ -1,5 +1,11 @@
 # What is new in trivia
 
+## 1.2.0
+
+- Waits a few minutes when the connection is lost, and then goes on.
+- Counts only what people say, and no bots, actions or notices, and who changes nick keeps their points.
+- /trivia list shows the questions you added, where you can change and remove them, and /trivia remove takes one out.
+
 ## 1.1.0
 
 - /help script trivia tells how to use it, with examples of its commands and settings.

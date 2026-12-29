@@ -9,7 +9,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group Notes and reminders
 // @apps gui cli
 //
 // Notes are kept on this computer only. When someone is logged in, the note goes with their account

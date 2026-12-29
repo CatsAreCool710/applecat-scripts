@@ -11,7 +11,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group Look things up
 // @apps gui cli
 //
 // Messages in letters that your language doesn't use are sent to the server, and their translation is

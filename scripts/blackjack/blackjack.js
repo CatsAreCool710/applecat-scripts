@@ -1,10 +1,12 @@
 // Play the card game Blackjack in a channel with /blackjack, or by yourself with /blackjack alone
-// @version 1.1.0
+// @version 1.2.0
+// @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
 // @change 1.1.0 /help script blackjack tells how to use it, with examples of its command and settings
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 10
-// @group Games
+// @needs 0.1.0, API 11
+// @uses game_functions 1.0.0
+// @group Channel games
 // @apps gui cli
 //
 // While you have a game on, messages in that channel that are only in, out, hit or stay are for the
@@ -39,21 +41,12 @@ const suits = applecat.setting("suits", { about: "Say the suit of each card, suc
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says blackjack help during a game", default: true });
 
 const { count, join } = applecat.phrases;
+const { channelGames, deck: cards52, cardName } = applecat.use("game_functions");
 const mostPlayers = 6;
 
-const ranks = ["ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"];
-const allSuits = ["clubs", "diamonds", "hearts", "spades"];
 // All 52 cards in a new order for each round, which is enough for six players in any case.
-let newDeck = () => {
-  const cards = allSuits.flatMap(suit => ranks.map(rank => ({ rank, suit })));
-  for (let i = cards.length - 1; i > 0; i--) {
-    const other = Math.floor(Math.random() * (i + 1));
-    [cards[i], cards[other]] = [cards[other], cards[i]];
-  }
-
-  return cards;
-};
-const nameOf = card => suits.value ? `${card.rank} of ${card.suit}` : card.rank;
+let newDeck = () => cards52();
+const nameOf = card => cardName(card, suits.value);
 const namesOf = cards => join(cards.map(nameOf));
 // An ace is 11 as long as that isn't too much, and 1 otherwise.
 const worth = cards => {
@@ -85,44 +78,28 @@ const pointsOf = (cards, dealer) => {
   return mine > 21 ? -1 : isBlackjack(cards) ? isBlackjack(dealer) ? 0 : 2 : isBlackjack(dealer) ? -1 : its > 21 || mine > its ? 1 : mine === its ? 0 : -1;
 };
 
-const games = new Map();
-// The channel, as long as there is anyone to play with there.
-const channelOf = game => {
-  const network = applecat.network(game.network);
-  const where = network?.isConnected ? network.find(game.channel) : null;
-  return where?.person(network.nick) ? where : null;
-};
-const drop = game => {
-  applecat.stop(game.timer ?? 0);
-  games.delete(game.place);
-};
-const later = (game, time, run) => {
-  applecat.stop(game.timer ?? 0);
-  game.ends = Date.now() + time * 1000;
-  game.timer = applecat.after(time, () => {
-    const where = channelOf(game);
-    if (where) {
-      run(where);
-    } else {
-      drop(game);
+const games = channelGames({
+  name: "Blackjack",
+  people: ["players", "scores"],
+  // Who is behind a bridge isn't in the channel, and would lose the place when the cards come.
+  bridged: false,
+  // Everything else is left alone.
+  heard(game, { text, key, nick }) {
+    const word = /^[\s"'(]*(in|out|hit|stay|stand)[\s"').!]*$/i.exec(text)?.[1].toLowerCase();
+    if (word) {
+      // What someone says before their turn is no move, also when it is their turn by the time of the answer.
+      const isTurn = game.turn?.key === key;
+      games.soon(game, where => play(where, game, word, key, nick, isTurn));
     }
-  });
-};
-const leftOf = game => Math.max(1, Math.ceil((game.ends - Date.now()) / 1000));
+  },
+  help: game => howToPlay(game.seconds),
+  helps: () => helps.value,
+  again: game => game.phase === "play" ? `${game.turn.nick}, you have ${worthOf(game.turn.cards)}. Hit or stay?` : "Say in to join, or out to leave.",
+});
+const { drop, later, time: timeFor, leftOf } = games;
 
-// Sends sentences in as few messages as they fit into. One has room for about 400 letters.
-const tell = (where, sentences) => {
-  const messages = [];
-  for (const sentence of sentences.filter(s => s)) {
-    if (messages.length > 0 && messages.at(-1).length + sentence.length < 390) {
-      messages.push(`${messages.pop()} ${sentence}`);
-    } else {
-      messages.push(sentence);
-    }
-  }
-
-  return messages.map(m => where.say(m))[0];
-};
+// In as few messages as they fit into. Gives whether that went out.
+const tell = (where, sentences) => Promise.all(applecat.messages(sentences).map(m => where.say(m))).then(sent => sent.every(s => s !== false));
 const scoresOf = game => {
   const all = [...game.scores.values()].filter(s => s.points > 0).sort((a, b) => b.points - a.points);
   return all.length === 0 ? "" : `Points: ${join(all.map(s => `${s.nick} ${s.points}`))}.`;
@@ -181,18 +158,9 @@ const goOn = (where, game, start) => {
   wait(game);
   return tell(where, [...start, `${game.turn.nick}, you have ${worthOf(game.turn.cards)}. Hit or stay?`]);
 };
-const wait = game => {
-  const end = where => stay(where, game, `${game.turn.nick} didn't answer, stays with ${totalOf(game.turn.cards)}, and leaves the table after this round.`, true);
-  if (warning.value > 0 && warning.value < game.seconds) {
-    const left = warning.value;
-    later(game, game.seconds - left, where => {
-      where.say(`${game.turn.nick}, ${count(left, "second")} left. Hit or stay?`);
-      later(game, left, end);
-    });
-  } else {
-    later(game, game.seconds, end);
-  }
-};
+const wait = game => timeFor(game, game.seconds, where => stay(where, game, `${game.turn.nick} didn't answer, stays with ${totalOf(game.turn.cards)}, and leaves the table after this round.`, true), {
+  warning: warning.value, warn: () => `${game.turn.nick}, ${count(warning.value, "second")} left. Hit or stay?`,
+});
 const stay = (where, game, text, isLeaving = false) => {
   game.turn.isDone = true;
   game.turn.isLeaving ||= isLeaving;
@@ -336,42 +304,6 @@ Who doesn't answer in ${count(seconds.value, "second")} stays, and leaves the ta
 - \`/set blackjack.suits off\`: says only 8, and not 8 of hearts. The page of blackjack in the settings has the rest
 `;
 
-applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, isPublic, isFromBot, relayedBy }) => {
-  const game = !isHistory && isPublic ? games.get(where.key) : null;
-  if (!game) {
-    return;
-  }
-
-  const said = applecat.plain(text).trim();
-  // Not more than twice in a minute. The game's own timer goes on.
-  if (/^\W*blackjack\s+help\W*$/i.test(said)) {
-    if (helps.value && Date.now() - game.helped >= 30_000) {
-      game.helped = Date.now();
-      applecat.after(0, () => channelOf(game)?.say(howToPlay(game.seconds)));
-    }
-
-    return;
-  }
-
-  // What someone does, notices, and what bots answer to others are no moves. Nor is what comes over a bridge,
-  // since who is behind it isn't in the channel and would lose the place when the cards come. Everything else is left alone.
-  const word = /^[\s"'(]*(in|out|hit|stay|stand)[\s"').!]*$/i.exec(said)?.[1].toLowerCase();
-  if (!word || kind !== "message" || isFromBot || relayedBy) {
-    return;
-  }
-
-  const nick = isOwn ? network.nick : sender.name;
-  const key = network.fold(nick);
-  // What someone says before their turn is no move, also when it is their turn by the time of the answer.
-  const { turn } = game;
-  // The answer comes after the message.
-  applecat.after(0, () => {
-    const channel = games.get(game.place) === game ? channelOf(game) : null;
-    if (channel) {
-      play(channel, game, word, key, nick, turn?.key === key);
-    }
-  });
-});
 const play = (where, game, word, key, nick, isTurn) => {
   const player = game.players.find(p => p.key === key);
   if (word === "in") {
@@ -393,27 +325,6 @@ const play = (where, game, word, key, nick, isTurn) => {
     choose(where, game, word);
   }
 };
-
-// Whoever changes nick keeps their cards and points.
-applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
-  const [old, key] = [network.fold(oldNick), network.fold(newNick)];
-  for (const game of games.values()) {
-    if (game.network !== network.key) {
-      continue;
-    }
-
-    const player = game.players.find(p => p.key === old);
-    if (player) {
-      Object.assign(player, { key, nick: newNick });
-    }
-
-    const score = game.scores.get(old);
-    if (score) {
-      game.scores.delete(old);
-      game.scores.set(key, { nick: newNick, points: score.points + (game.scores.get(key)?.points ?? 0) });
-    }
-  }
-});
 
 const stateOf = game => game.phase !== "play"
   ? `${game.players.length === 0 ? "Nobody is" : `${join(game.players.map(p => p.nick))} ${game.players.length === 1 ? "is" : "are"}`} at the table. The cards come in ${count(leftOf(game), "second")}. ${scoresOf(game)}`.trim()
@@ -482,26 +393,17 @@ applecat.command("blackjack", {
       return "The time for each choice can be from 10 to 300 seconds, such as /blackjack time 45";
     }
 
-    if (game) {
-      return "There is a game here already. /blackjack stop ends it";
+    const problem = games.whyNot(where);
+    if (problem) {
+      return problem;
     }
 
     const { network } = where;
-    const started = { place, network: network.key, channel: where.name, seconds: time, rounds: many, round: 0, phase: "join", players: [], scores: new Map(), dealer: [], deck: [], helped: 0, toldFull: false, ends: 0 };
-    if (!channelOf(started)) {
-      return "You aren't in this channel now";
-    }
-
+    const started = { seconds: time, rounds: many, round: 0, phase: "join", players: [], scores: new Map(), dealer: [], deck: [], toldFull: false };
     seat(started, network.fold(network.nick), network.nick);
-    games.set(place, started);
-    later(started, joining.value, where => deal(where, started));
-    const isSent = await where.say(`Blackjack! Get closer to 21 than the dealer, but not over it. Say in to join ${network.nick}. The cards come in ${count(joining.value, "second")}.${helps.value ? " For help, say: blackjack help." : ""}`);
-    // Nobody can play what they didn't hear of, such as in a channel where you may not speak.
-    if (isSent === false && games.get(place) === started) {
-      drop(started);
-    }
-
-    return isSent;
+    return games.begin(where, started, () => {
+      timeFor(started, joining.value, where => deal(where, started));
+      return where.say(`Blackjack! Get closer to 21 than the dealer, but not over it. Say in to join ${network.nick}. The cards come in ${count(joining.value, "second")}.${helps.value ? " For help, say: blackjack help." : ""}`);
+    });
   },
 });
-applecat.on("unload", () => games.clear());

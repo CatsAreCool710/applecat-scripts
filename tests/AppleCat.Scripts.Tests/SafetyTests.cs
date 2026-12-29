@@ -195,6 +195,7 @@ public sealed partial class ScriptTests
             const say = async () => works;
             applecat.current.constructor.prototype.say = say;
             applecat.current.network.constructor.prototype.say = say;
+            Object.defineProperty(applecat.current.network.constructor.prototype, "isConnected", { get: () => true });
             globalThis.fetch = async () => {
               const text = JSON.stringify([{ meanings: [{ partOfSpeech: "noun", definitions: [{ definition: "An animal" }] }] }]);
               return { ok: true, status: 200, text: async () => applecat.name === "imgpaste" ? `{"upload":{"file":"https://p.test/1"}}` : "Paris: sunny", json: async () => JSON.parse(text) };

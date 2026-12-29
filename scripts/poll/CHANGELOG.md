@@ -1,5 +1,9 @@
 # What is new in poll
 
+## 1.1.1
+
+- Counts only what people say, and no bots, actions or notices.
+
 ## 1.1.0
 
 - /help script poll tells how to use it, with examples.

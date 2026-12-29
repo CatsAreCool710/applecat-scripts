@@ -7,7 +7,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group Writing and sending
 // @apps gui cli
 //
 // It works on servers that pass on which message a reply is for. Read the thread, in the menu of a

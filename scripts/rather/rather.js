@@ -1,11 +1,13 @@
 // Play Would You Rather in a channel with /rather. Everyone says 1 or 2, and hears what the others chose
-// @version 1.1.0
+// @version 1.2.0
+// @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
 // @change 1.1.0 /help script rather tells how to use it, with examples of its commands and settings
 // @change 1.0.1 With the names turned off, the end of a game doesn't tell who chose the same most often either
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 10
-// @group Games
+// @needs 0.1.0, API 11
+// @uses game_functions 1.0.0
+// @group Channel games
 // @apps gui cli
 // @file questions.txt Questions with two choices, written for this script; Apple; GPL-3.0-or-later
 // @file gross.txt Disgusting questions, written for this script; Apple; GPL-3.0-or-later
@@ -47,6 +49,7 @@ const mixes = applecat.setting("gross", { about: "Have gross questions in every 
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says rather help during a game", default: true });
 
 const { count, join } = applecat.phrases;
+const { channelGames } = applecat.use("game_functions");
 const longest = 100;
 
 // Two choices, as in "be a cat | be a dog", "be a cat or be a dog", or a whole question. Nothing when it isn't clear which they are.
@@ -79,48 +82,41 @@ let choose = (many, isGross) => {
   return found;
 };
 
-const games = new Map();
-// The channel, as long as there is anyone to play with there.
-const channelOf = game => {
-  const network = applecat.network(game.network);
-  const where = network?.isConnected ? network.find(game.channel) : null;
-  return where?.person(network.nick) ? where : null;
-};
-const drop = game => {
-  applecat.stop(game.timer ?? 0);
-  games.delete(game.place);
-};
-const later = (game, time, run) => {
-  applecat.stop(game.timer ?? 0);
-  game.timer = applecat.after(time, () => {
-    const where = channelOf(game);
-    if (where) {
-      run(where);
-    } else {
-      drop(game);
+const games = channelGames({
+  name: "Would You Rather",
+  command: "rather",
+  // Who changes nick has one answer, and the choices from before.
+  people: ["votes"],
+  renamed(game, { old, key, nick }) {
+    const person = game.people.get(old);
+    if (person) {
+      game.people.delete(old);
+      game.people.set(key, { nick, chosen: new Map([...game.people.get(key)?.chosen ?? [], ...person.chosen]) });
     }
-  });
-};
-const leftOf = game => Math.max(1, Math.ceil((game.ends - Date.now()) / 1000));
+  },
+  // Everything else is left alone.
+  heard(game, { text, key, nick }) {
+    const choice = /^[\s"'(]*(?:(1|one)|2|two)[\s"').!]*$/i.exec(text);
+    if (choice && game.isOpen) {
+      game.votes.set(key, { key, nick, choice: choice[1] ? 1 : 2 });
+    }
+  },
+  help: game => howToPlay(game.seconds),
+  helps: () => helps.value,
+  again: game => wordsOf(now(game)),
+});
+const { drop, later, leftOf } = games;
 const wordsOf = ([one, other]) => `Would you rather 1, ${one}, or 2, ${other}?`;
 const now = game => game.asked[game.at];
 
 const ask = (where, game, start) => {
   game.votes = new Map();
   game.isOpen = true;
-  game.ends = Date.now() + game.seconds * 1000;
   const which = game.asked.length > 1 ? `Question ${game.at + 1} of ${game.asked.length}. ` : "";
   const isSent = where.say(`${start}${which}${wordsOf(now(game))} Say 1 or 2. You have ${count(game.seconds, "second")}`);
-  if (warning.value > 0 && warning.value < game.seconds) {
-    const left = warning.value;
-    later(game, game.seconds - left, where => {
-      where.say(`${count(left, "second")} left. 1, ${now(game)[0]}, or 2, ${now(game)[1]}`);
-      later(game, left, where => tell(where, game, "Time's up."));
-    });
-  } else {
-    later(game, game.seconds, where => tell(where, game, "Time's up."));
-  }
-
+  games.time(game, game.seconds, where => tell(where, game, "Time's up."), {
+    warning: warning.value, warn: () => `${count(warning.value, "second")} left. 1, ${now(game)[0]}, or 2, ${now(game)[1]}`,
+  });
   return isSent;
 };
 
@@ -226,53 +222,6 @@ Say 1 or 2 as an ordinary message, with nothing else in it. Everyone in the chan
 
 - \`/set rather.seconds 45\`: changes the time for every game. The page of rather in the settings has the rest
 `;
-
-applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, isPublic, isFromBot, relayedBy }) => {
-  const game = !isHistory && isPublic ? games.get(where.key) : null;
-  if (!game) {
-    return;
-  }
-
-  const said = applecat.plain(text).trim();
-  // Not more than twice in a minute. The game's own timer goes on.
-  if (/^\W*rather\s+help\W*$/i.test(said)) {
-    if (helps.value && Date.now() - game.helped >= 30_000) {
-      game.helped = Date.now();
-      applecat.after(0, () => channelOf(game)?.say(howToPlay(game.seconds)));
-    }
-
-    return;
-  }
-
-  // What someone does, notices, and what bots answer to others are no answers. Everything else is left alone.
-  const choice = /^[\s"'(]*(?:(1|one)|2|two)[\s"').!]*$/i.exec(said);
-  if (choice && game.isOpen && kind === "message" && (!isFromBot || relayedBy)) {
-    const nick = isOwn ? network.nick : sender.name;
-    game.votes.set(network.fold(nick), { key: network.fold(nick), nick, choice: choice[1] ? 1 : 2 });
-  }
-});
-
-// Whoever changes nick is still the same person, who has one answer and the choices from before.
-applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
-  const [old, key] = [network.fold(oldNick), network.fold(newNick)];
-  for (const game of games.values()) {
-    if (game.network !== network.key || old === key) {
-      continue;
-    }
-
-    const vote = game.votes.get(old);
-    if (vote) {
-      game.votes.delete(old);
-      game.votes.set(key, { ...vote, key, nick: newNick });
-    }
-
-    const person = game.people.get(old);
-    if (person) {
-      game.people.delete(old);
-      game.people.set(key, { nick: newNick, chosen: new Map([...game.people.get(key)?.chosen ?? [], ...person.chosen]) });
-    }
-  }
-});
 
 const wanted = "with two choices of 100 letters at most, and one \"or\" between them, or a | when a choice has an \"or\" in it";
 const howMany = () => `There ${own.length === 1 ? "is" : "are"} ${count(own.length, "question")} of your own`;
@@ -417,24 +366,12 @@ applecat.command("rather", {
       await read();
     }
 
-    if (games.has(place)) {
-      return "There is a game here already. /rather stop ends it";
+    const problem = games.whyNot(where);
+    if (problem) {
+      return problem;
     }
 
-    const started = { place, network: where.network.key, channel: where.name, seconds: time, at: 0, votes: new Map(), people: new Map(), missed: 0, helped: 0, isOpen: false, ends: 0 };
-    if (!channelOf(started)) {
-      return "You aren't in this channel now";
-    }
-
-    started.asked = asked ? [asked] : choose(many, isGross);
-    games.set(place, started);
-    const isSent = await ask(where, started, asked ? "" : `Would You Rather${isGross ? ", with gross questions" : ""}!${helps.value ? " For help, say: rather help." : ""} `);
-    // Nobody can play what they didn't hear of, such as in a channel where you may not speak.
-    if (isSent === false && games.get(place) === started) {
-      drop(started);
-    }
-
-    return isSent;
+    const started = { seconds: time, at: 0, votes: new Map(), people: new Map(), missed: 0, isOpen: false, asked: asked ? [asked] : choose(many, isGross) };
+    return games.begin(where, started, () => ask(where, started, asked ? "" : `Would You Rather${isGross ? ", with gross questions" : ""}!${helps.value ? " For help, say: rather help." : ""} `));
   },
 });
-applecat.on("unload", () => games.clear());

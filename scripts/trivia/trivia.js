@@ -1,5 +1,8 @@
 // Hold a quiz in a channel with /trivia. The first right answer gets the point
-// @version 1.1.0
+// @version 1.2.0
+// @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on
+// @change 1.2.0 Counts only what people say, and no bots, actions or notices, and who changes nick keeps their points
+// @change 1.2.0 /trivia list shows the questions you added, where you can change and remove them, and /trivia remove takes one out
 // @change 1.1.0 /help script trivia tells how to use it, with examples of its commands and settings
 // @change 1.0.3 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.2 Points count for every nick, also for one such as __proto__
@@ -7,8 +10,10 @@
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 10
-// @group Games
+// @needs 0.1.0, API 11
+// @uses game_functions 1.0.0
+// @uses common_functions 1.0.0
+// @group Channel games
 // @apps gui cli
 //
 // Anyone in the channel can answer, by just saying it. Points are kept for each channel of each
@@ -26,8 +31,10 @@ Everyone in the channel can answer, you too, by just saying it.
 - \`/trivia 5\`: asks 5. Up to 50 work
 - \`/trivia stop\`: ends it, and tells the points
 - \`/trivia scores\`: tells the channel who has the most points there
-- \`/trivia add What is the capital of Peru? = Lima\`: adds a question of your own to all your quizzes. It can't be taken out again
+- \`/trivia add What is the capital of Peru? = Lima\`: adds a question of your own to all your quizzes
 - \`/trivia add How many legs does an ant have? = 6 | six\`: with two answers that are right. The first is the one that is told
+- \`/trivia list\`: shows the ones you added, where you can add, change and remove them
+- \`/trivia remove Peru\`: takes out the one with these words
 `);
 
 const seconds = applecat.setting("seconds", { about: "Seconds to answer a question", default: 30, least: 10, most: 300 });
@@ -106,67 +113,36 @@ How many years are in a millennium? = 1000 | a thousand | one thousand
 `.trim().split("\n");
 
 const { count } = applecat.phrases;
-const placeOf = where => where.key;
+const { channelGames, scores, give, ranked, keptScores, shuffled } = applecat.use("game_functions");
+const { simple: plain, ownList } = applecat.use("common_functions");
+// The same answer, however it is written: "The Pacific!" is pacific.
+const simple = text => plain(text, { articles: false });
 const parse = line => {
   const at = line.lastIndexOf(" = ");
   const answers = at < 0 ? [] : line.slice(at + 3).split("|").map(a => a.trim()).filter(a => simple(a));
   return answers.length > 0 && line.slice(0, at).trim() ? { question: line.slice(0, at).trim(), answers } : null;
 };
-// The same answer, however it is written: "The Pacific!" is pacific.
-const simple = text => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/^(?:the|a|an|its|it s|it is) (?=.)/, "");
+const own = ownList("own", {
+  title: "My questions for quizzes",
+  what: "question",
+  usage: "Usage: /trivia add What is the capital of Peru? = Lima",
+  hint: "Write the question and its answer with an = between them, such as What is the capital of Peru? = Lima. More right answers go after it, with a | between them",
+  read(text) {
+    const made = parse(text.replace(/\s+/g, " ").replace(/\s*=\s*(?=[^=]*$)/, " = "));
+    return made ? `${made.question} = ${made.answers.join(" | ")}` : null;
+  },
+});
+const points = keptScores();
+const games = channelGames({
+  name: "Trivia",
+  people: ["scores"],
+  heard: (game, said) => answered(game, said),
+  again: game => game.asked ? `The question is: ${game.asked.question}` : "",
+});
 
-const own = store.get("own", []);
-// Without what objects bring along, since a nick can be __proto__ too.
-const bare = scores => Object.assign(Object.create(null), scores);
-let points = store.get("points", {});
-// By the network itself, whatever it is called.
-const upgrade = () => {
-  points = applecat.rekey(points, (one, other) => {
-    const both = bare(one);
-    for (const [nick, score] of Object.entries(other)) {
-      both[nick] = { nick: score.nick, points: score.points + (both[nick]?.points ?? 0) };
-    }
-
-    return both;
-  });
-  Object.keys(points).forEach(place => { points[place] = bare(points[place]); });
-};
-upgrade();
-applecat.on("ready", upgrade);
-const games = new Map();
-
-const shuffled = list => {
-  const all = [...list];
-  for (let i = all.length - 1; i > 0; i--) {
-    const other = Math.floor(Math.random() * (i + 1));
-    [all[i], all[other]] = [all[other], all[i]];
-  }
-
-  return all;
-};
-const ranked = scores => Object.values(scores).sort((a, b) => b.points - a.points).slice(0, 5).map(s => `${s.nick} ${s.points}`).join(", ");
-
-// The channel, as long as there is anyone to ask there.
-const channelOf = game => {
-  const network = applecat.network(game.network);
-  const where = network?.isConnected ? network.find(game.channel) : null;
-  return where?.person(network.nick) ? where : null;
-};
-const later = (game, time, run) => {
-  applecat.stop(game.timer ?? 0);
-  game.timer = applecat.after(time, () => {
-    const where = channelOf(game);
-    if (where) {
-      run(where);
-    } else {
-      games.delete(game.place);
-    }
-  });
-};
 const end = (where, game, start) => {
-  applecat.stop(game.timer ?? 0);
-  games.delete(game.place);
-  return where.say(`${start} ${Object.keys(game.scores).length > 0 ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
+  games.drop(game);
+  return where.say(`${start} ${ranked(game.scores) ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
 };
 const next = (where, game) => {
   if (game.left.length === 0) {
@@ -177,94 +153,56 @@ const next = (where, game) => {
   game.asked = parse(game.left.shift());
   game.number++;
   where.say(`Question ${game.number} of ${game.total}: ${game.asked.question}`);
-  later(game, seconds.value, there => {
+  games.time(game, seconds.value, there => {
     const [answer] = game.asked.answers;
     game.asked = null;
     there.say(`Time's up. The answer was: ${answer}.`);
-    later(game, 5, again => next(again, game));
+    games.later(game, 5, again => next(again, game));
   });
 };
-
-applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPublic }) => {
-  const game = !isHistory && isPublic ? games.get(placeOf(where)) : null;
-  const said = game?.asked ? simple(applecat.plain(text)) : "";
+const answered = (game, { text, nick, key }) => {
+  const said = game.asked ? simple(text) : "";
   if (!said || !game.asked.answers.some(a => simple(a) === said)) {
     return;
   }
 
   // Taken at once, so that only the first one gets the point.
   const [answer] = game.asked.answers;
-  const nick = isOwn ? network.nick : sender.name;
   game.asked = null;
-  const all = points[game.place] ??= bare();
-  for (const scores of [game.scores, all]) {
-    const key = network.fold(nick);
-    scores[key] = { nick, points: (scores[key]?.points ?? 0) + 1 };
-  }
-
-  store.set("points", points);
+  const total = give(game.scores, key, nick);
+  points.give(game.place, key, nick);
 
   // After what they said is in the list.
-  later(game, 0, there => {
-    there.say(`${nick} is right: ${answer}. That's ${count(game.scores[network.fold(nick)].points, "point")}.`);
-    later(game, 5, again => next(again, game));
+  games.later(game, 0, there => {
+    there.say(`${nick} is right: ${answer}. That's ${count(total, "point")}.`);
+    games.later(game, 5, again => next(again, game));
   });
-});
+};
 
 applecat.command("trivia", {
-  usage: "[NUMBER, stop, scores, or add QUESTION = ANSWER | ANOTHER ANSWER]",
-  about: "Starts a quiz of 10 questions here, or as many as you say. stop ends it, scores tells who has the most points here, and add keeps a question of your own",
-  complete: ws => ws.length === 1 ? ["stop", "scores", "add"] : null,
-  run(text, where) {
-    const [, word, rest] = /^(\S*)\s*([^]*)$/.exec(text);
-    if (word.toLowerCase() === "add") {
-      const made = parse(rest.replace(/\s+/g, " ").replace(/\s*=\s*(?=[^=]*$)/, " = "));
-      if (!made) {
-        return "Usage: /trivia add What is the capital of Peru? = Lima";
-      }
-
-      own.push(`${made.question} = ${made.answers.join(" | ")}`);
-      store.set("own", own);
-      where.print(`Added. There ${own.length === 1 ? "is" : "are"} ${count(own.length, "question")} of your own`);
-      return;
-    }
-
-    if (where.kind !== "channel") {
-      return "A quiz is held in a channel";
-    }
-
-    const place = placeOf(where);
-    const game = games.get(place);
-    switch (word.toLowerCase()) {
-      case "stop":
-        if (!game) {
-          return "There is no quiz here";
-        }
-
-        return end(where, game, "The quiz was stopped.");
-      case "scores":
-        if (!points[place]) {
-          return "Nobody has points here yet";
-        }
-
-        return where.say(`Most points in ${where.name}: ${ranked(points[place])}.`);
-    }
-
-    if (game) {
-      return "There is a quiz here already. /trivia stop ends it";
-    }
-
-    const total = Number(word || 10);
-    if (rest || !Number.isInteger(total) || total < 1 || total > most) {
-      return `Usage: /trivia, or /trivia 5 for 5 questions, up to ${most}`;
-    }
-
-    const left = shuffled([...questions, ...own]).slice(0, total);
-    const started = { place, network: where.network.key, channel: where.name, left, total: left.length, number: 0, scores: bare(), asked: null };
-    games.set(place, started);
-    const isSent = where.say(`Quiz time! ${count(started.total, "question")}, ${seconds.value} seconds for each. Just say the answer: the first right one gets the point.`);
-    later(started, 3, there => next(there, started));
-    return isSent;
+  about: "Starts a quiz of 10 questions here, or as many as you say. stop ends it, scores tells who has the most points here, add keeps a question of your own, list shows yours, and remove takes one out",
+  words: { NUMBER: { least: 1, most, usual: 10 } },
+  forms: {
+    "[NUMBER]": { place: "channel", run({ number }, where) {
+      const left = shuffled([...questions, ...own.all]).slice(0, number);
+      const game = { left, total: left.length, number: 0, scores: scores(), asked: null };
+      return begin(where, game);
+    } },
+    "stop": { place: "channel", run(_, where) {
+      const game = games.get(where.key);
+      return game ? end(where, game, "The quiz was stopped.") : "There is no quiz here";
+    } },
+    "scores": { place: "channel", run: (_, where) => points.of(where.key) ? where.say(`Most points in ${where.name}: ${points.ranked(where.key)}.`) : "Nobody has points here yet" },
+    "add QUESTION": ({ question }, where) => own.add(question, where),
+    "list": () => own.show(),
+    "remove TEXT": ({ text }, where) => own.remove(text, where),
   },
 });
-applecat.on("unload", () => games.clear());
+const begin = async (where, game) => {
+  const isSent = await games.begin(where, game, `Quiz time! ${count(game.total, "question")}, ${seconds.value} seconds for each. Just say the answer: the first right one gets the point.`);
+  if (isSent === true) {
+    games.later(game, 3, there => next(there, game));
+  }
+
+  return isSent;
+};

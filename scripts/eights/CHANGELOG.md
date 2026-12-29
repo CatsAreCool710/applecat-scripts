@@ -1,5 +1,10 @@
 # What is new in eights
 
+## 1.2.0
+
+- Waits a few minutes when the connection is lost, and then goes on with the whole time once more.
+- Ends when you leave the channel, and tells you so.
+
 ## 1.1.0
 
 - /help script eights tells how to use it, with examples of its command and settings.

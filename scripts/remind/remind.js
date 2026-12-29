@@ -6,7 +6,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 10
-// @group Useful
+// @group Notes and reminders
 // @apps gui cli
 //
 // Reminders are kept when AppleCat is closed. One whose time has passed comes when it starts again.

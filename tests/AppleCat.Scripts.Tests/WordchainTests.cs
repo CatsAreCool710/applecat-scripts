@@ -270,7 +270,7 @@ public sealed partial class ScriptTests
               await read();
               const said = Array.from({ length: 150 }, firstWord);
               const odd = starts.filter(w => !/^[a-z]{3,8}[^jquvxz]$/.test(w) || !words.has(w));
-              where.print(`known ${words.size > 60_000} ${starts.length > 3_000} ${new Set(said).size} ${odd.join()} ${recent.length}`);
+              where.print(`known ${words.size > 60_000} ${starts.length > 3_000} ${new Set(said).size} ${odd.join()} ${store.get("recent").length}`);
             });
             """);
         await Type(t, "/look");

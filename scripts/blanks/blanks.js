@@ -1,10 +1,14 @@
 // Make a silly story with your channel with /blanks. Everyone fills in words without knowing the story
-// @version 1.1.0
+// @version 1.2.0
+// @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
+// @change 1.2.0 Who changes nick is still the same person
 // @change 1.1.0 /help script blanks tells how to use it, with examples of its command and settings
 // @author Apple
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 10
-// @group Games
+// @needs 0.1.0, API 11
+// @uses game_functions 1.0.0
+// @uses common_functions 1.0.0
+// @group Channel games
 // @apps gui cli
 // @file stories.txt Short stories with blanks, written for this script; Apple; GPL-3.0-or-later
 //
@@ -39,6 +43,8 @@ const early = 2_000;
 const pause = 5;
 
 const { count } = applecat.phrases;
+const { channelGames } = applecat.use("game_functions");
+const { article } = applecat.use("common_functions");
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
 // What is asked for, and words for when nobody has one.
@@ -127,11 +133,6 @@ const wordOf = (text, what) => {
   // Phones begin every message with a capital. Names keep theirs.
   return /place|name/.test(what) || !/^\p{Lu}[^\p{Lu}]*$/u.test(word) ? word : word[0].toLowerCase() + word.slice(1);
 };
-// By how a word begins when it is said, as in an uncle, a unicorn, an uninvited guest and an X-ray.
-const article = word => {
-  const plain = word.normalize("NFD").replace(/\p{M}/gu, "");
-  return /^([aeio]|u(?!ni(?![dmn])|s[eu]|k|r[ai]|t[eio])|hour|honest|heir|herb(s|al)?\b|x-?ray|8|11\b|18\b)/i.test(plain) && !/^(eu|one\b|once\b)/i.test(plain) ? "an" : "a";
-};
 // The story with these words. It has its own articles, as in "a {an animal}", so those of the words go where there is one.
 const fill = ({ lines, asked }, words) => {
   let at = 0;
@@ -156,29 +157,21 @@ const fill = ({ lines, asked }, words) => {
   });
 };
 
-const games = new Map();
-// The channel, as long as there is anyone to play with there.
-const channelOf = game => {
-  const network = applecat.network(game.network);
-  const where = network?.isConnected ? network.find(game.channel) : null;
-  return where?.person(network.nick) ? where : null;
-};
-const drop = game => {
-  applecat.stop(game.timer ?? 0);
-  games.delete(game.place);
-};
-const later = (game, time, run) => {
-  applecat.stop(game.timer ?? 0);
-  game.timer = applecat.after(time, () => {
-    const where = channelOf(game);
-    if (where) {
-      run(where);
-    } else {
-      drop(game);
+const games = channelGames({
+  name: "Blanks",
+  people: ["words", "players"],
+  // Everything else that people say is left alone.
+  heard(game, { text, nick, key }) {
+    const word = !isFull(game) && Date.now() >= game.from ? wordOf(text, whatNow(game)) : null;
+    if (word && !talk.has(word.toLowerCase())) {
+      add(game, word, nick, key);
     }
-  });
-};
-const leftOf = game => Math.max(1, Math.ceil((game.ends - Date.now()) / 1000));
+  },
+  help: game => howToPlay(game.seconds),
+  helps: () => helps.value,
+  again: game => isFull(game) ? "" : `Word ${game.words.length + 1} of ${game.story.asked.length}: ${game.asked}.`,
+});
+const { drop, later, leftOf } = games;
 const isFull = game => game.words.length === game.story.asked.length;
 const whatNow = game => game.story.asked[game.words.length];
 
@@ -208,7 +201,6 @@ const goOn = (where, game, start) => {
   const time = game.seconds;
   game.asked = askFor(whatNow(game));
   game.from = Date.now() + early;
-  game.ends = Date.now() + time * 1000;
   const isSent = where.say(`${start} Word ${game.words.length + 1} of ${game.story.asked.length}: ${game.asked}`);
   const timeUp = where => {
     // One word is found for them, but nobody is there when it happens again at once.
@@ -219,16 +211,7 @@ const goOn = (where, game, start) => {
       choose(where, game, "Time's up.");
     }
   };
-  if (warning.value > 0 && warning.value < time) {
-    const left = warning.value;
-    later(game, time - left, where => {
-      where.say(`${count(left, "second")} left: ${game.asked}`);
-      later(game, left, timeUp);
-    });
-  } else {
-    later(game, time, timeUp);
-  }
-
+  games.time(game, time, timeUp, { warning: warning.value, warn: () => `${count(warning.value, "second")} left: ${game.asked}` });
   return isSent;
 };
 const choose = (where, game, start) => {
@@ -243,7 +226,7 @@ const add = (game, word, nick, key) => {
     // Not again and again, so that nobody can make you flood the channel.
     if (Date.now() - game.noted > 10_000) {
       game.noted = Date.now();
-      applecat.after(0, () => channelOf(game)?.say("Let someone else say this one, or wait a moment"));
+      games.soon(game, where => where.say("Let someone else say this one, or wait a moment"));
     }
 
     return;
@@ -287,36 +270,6 @@ Say a word as an ordinary message. Everyone in the channel can play, you too.
 
 - \`/set blanks.seconds 45\`: changes the time for every game. The page of blanks in the settings has the rest
 `;
-
-applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, isPublic, isFromBot, relayedBy }) => {
-  const game = !isHistory && isPublic ? games.get(where.key) : null;
-  if (!game) {
-    return;
-  }
-
-  const said = applecat.plain(text);
-  // Not more than twice in a minute. The game's own timer goes on.
-  if (/^\W*blanks\s+help\W*$/i.test(said)) {
-    if (helps.value && Date.now() - game.helped >= 30_000) {
-      game.helped = Date.now();
-      applecat.after(0, () => channelOf(game)?.say(howToPlay(game.seconds)));
-    }
-
-    return;
-  }
-
-  // What someone does, notices, and what bots answer to others are no words for the story.
-  if (kind !== "message" || (isFromBot && !relayedBy)) {
-    return;
-  }
-
-  // Everything else that people say is left alone.
-  const word = !isFull(game) && Date.now() >= game.from ? wordOf(text, whatNow(game)) : null;
-  if (word && !talk.has(word.toLowerCase())) {
-    const nick = isOwn ? network.nick : sender.name;
-    add(game, word, nick, network.fold(nick));
-  }
-});
 
 const alone = async () => {
   const story = nextStory();
@@ -396,25 +349,13 @@ applecat.command("blanks", {
       return "The time for each word can be from 10 to 300 seconds, such as /blanks time 45";
     }
 
+    const problem = games.whyNot(where);
+    if (problem) {
+      return problem;
+    }
+
     await read(where);
-    if (games.has(place)) {
-      return "There is a game here already. /blanks stop ends it";
-    }
-
-    const started = { place, network: where.network.key, channel: where.name, seconds: time, words: [], players: new Set(), missed: 0, noted: 0, helped: 0, asked: "", from: 0, ends: 0 };
-    if (!channelOf(started)) {
-      return "You aren't in this channel now";
-    }
-
-    started.story = nextStory();
-    games.set(place, started);
-    const isSent = await goOn(where, started, `Blanks! Let's make a silly story. Say the words that are asked for, and then hear what they did. There are ${count(time, "second")} for each.${helps.value ? " For help, say: blanks help." : ""}`);
-    // Nobody can play what they didn't hear of, such as in a channel where you may not speak.
-    if (isSent === false && games.get(place) === started) {
-      drop(started);
-    }
-
-    return isSent;
+    const started = { seconds: time, words: [], players: new Set(), missed: 0, noted: 0, asked: "", from: 0, story: nextStory() };
+    return games.begin(where, started, () => goOn(where, started, `Blanks! Let's make a silly story. Say the words that are asked for, and then hear what they did. There are ${count(time, "second")} for each.${helps.value ? " For help, say: blanks help." : ""}`));
   },
 });
-applecat.on("unload", () => games.clear());

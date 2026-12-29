@@ -1,12 +1,13 @@
 // Hold a vote in a channel with /poll. People vote with !vote
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Counts only what people say, and no bots, actions or notices
 // @change 1.1.0 /help script poll tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Counts only votes that everyone in the channel could read
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 10
-// @group For channels
+// @needs 0.1.0, API 11
+// @group Channel tools
 // @apps gui cli
 
 applecat.help(`
@@ -79,8 +80,8 @@ applecat.command("poll", {
   },
 });
 
-applecat.on("message", ({ where, sender, text, account, isOwn, isHistory, isPublic }) => {
-  const poll = !isHistory && isPublic && polls.get(placeOf(where));
+applecat.on("message", ({ where, sender, text, account, isOwn, isTalk }) => {
+  const poll = isTalk && polls.get(placeOf(where));
   const vote = Number(/^!vote\s+([1-9])$/i.exec(applecat.plain(text).trim())?.[1]);
 
   // The last vote of each counts, whatever their nick is by then.
