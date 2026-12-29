@@ -57,7 +57,7 @@ public sealed partial class ScriptTests
     public void A_thread_that_began_further_back_is_loaded() => OneThread.Run(async () =>
     {
         await using var history = new HistoryStore(null);
-        await using var t = new TestApp(folder: _folder, history: history);
+        await using var t = new TestApp(folder: _folder, history: history, web: new NoWeb());
         for (var i = 0; i < 450; i++)
         {
             var answers = i switch { 449 => "m1", 1 => "m0", _ => null };

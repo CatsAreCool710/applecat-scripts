@@ -45,7 +45,14 @@ public sealed partial class ScriptTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private TestApp App(NetworkConfig? config = null, ScriptedServer? server = null) => new(config, folder: Path.Combine(_folder, "data")) { Server = server };
+    private sealed class NoWeb : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromException<HttpResponseMessage>(new HttpRequestException("There are no websites in tests"));
+    }
+
+    private TestApp App(NetworkConfig? config = null, ScriptedServer? server = null) =>
+        new(config, folder: Path.Combine(_folder, "data"), web: new NoWeb()) { Server = server };
 
     /// <summary>Packs a script as it is given out, installs it with the libraries that it needs, and loads it. <paramref name="first"/> runs before it, to stand in for a site.</summary>
     private Extension Install(TestApp t, string name, string first = "")
@@ -91,6 +98,21 @@ public sealed partial class ScriptTests : IDisposable
     }, what);
 
     private static Task<bool> Type(TestApp t, string text, Conversation? where = null) => Commands.TypedAsync(t.App, where ?? t.Network.Server, text);
+
+    [Fact]
+    public void A_script_cannot_fetch_a_page_during_tests() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        Install(t, "coin", """
+            applecat.command("visit", async (_, where) => {
+              try { await fetch("http://127.0.0.1:0/"); }
+              catch (error) { where.print(error.message); }
+            });
+            """);
+        Assert.True(await Type(t, "/visit").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal("There are no websites in tests", Last(t));
+    });
 
     [Theory, MemberData(nameof(All))]
     public void Every_script_says_what_it_is_and_loads(string name) => OneThread.Run(async () =>
