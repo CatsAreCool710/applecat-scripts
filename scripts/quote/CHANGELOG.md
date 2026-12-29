@@ -1,5 +1,9 @@
 # What is new in quote
 
+## 1.0.3
+
+- Quotes from the first versions, kept by the name of their network, are never said by themselves any more, since another network can have that name. /quotes tells of them, /quotes find shows them to you, and /quotes take makes them quotes of this network.
+
 ## 1.0.2
 
 - Keeps networks apart by themselves and not by their names.

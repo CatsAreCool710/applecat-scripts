@@ -32,7 +32,7 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 - translate and imgpaste ask you whether the address that is saved gets your key, and slashguard's second Enter only counts in the same conversation and soon.
 - replace never makes a command of a message, and imgpaste only says links.
-- A message or greeting that an old version kept by the name of a network never goes to another one with that name. later and greet list it instead.
+- A message, greeting or quote that the first versions kept by the name of a network is never sent by itself, since another network can have that name. later, greet and quote show it to you, and one command takes it over when it is the same network.
 - An alias stops when a script's message couldn't be sent, in every script that says something.
 - calc tells when something is divided by zero, thread when a message is too far back, and chanserv when you name too many people. finduser counts everyone once, notes puts the account first, waiting deletes texts of closed chats too, and unscramble always comes to an end.
 - later keeps a message for the account of whoever it is for, translate and imgpaste send your key only to the site that it is for, the games count points for every nick, calc keeps the end of large numbers, and corrections looks only at the last message with the word.

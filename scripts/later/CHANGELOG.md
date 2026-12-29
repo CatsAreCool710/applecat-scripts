@@ -1,5 +1,10 @@
 # What is new in later
 
+## 1.1.2
+
+- A message from the first version, kept by the name of its network, is never sent by itself any more, since another network can have that name. /later lists it as not sent, and /later -take sends it on this network.
+- /later NICK -delete deletes only what is for this network, and what is listed as not sent only when there is nothing else for that nick.
+
 ## 1.1.1
 
 - A message from an old version, kept by the name of its network, never goes to another network that gets that name later. /later lists it as not sent, and /later NICK -delete deletes it.

@@ -1,5 +1,11 @@
 # What is new in greet
 
+## 1.0.4
+
+- A greeting from the first versions, kept by the name of its network, is never used by itself any more, since another network can have that name. /greet lists it as not used, and /greet take uses it on this network.
+- /greet #CHANNEL off deletes only the greeting of this network, and what is listed as not used only when there is no other for that channel.
+- Forgets whom it greeted after 10 minutes, instead of keeping everyone until AppleCat is closed.
+
 ## 1.0.3
 
 - A greeting from an old version, kept by the name of its network, is never used on another network that gets that name later. /greet lists it as not used, and /greet #CHANNEL off deletes it.

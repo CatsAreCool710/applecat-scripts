@@ -1,5 +1,6 @@
 // Keep the best lines of a channel, and bring them back with /quotes
-// @version 1.0.2
+// @version 1.0.3
+// @change 1.0.3 Quotes from the first versions, kept by the name of their network, are never said by themselves any more, since another network can have that name. /quotes tells of them, /quotes find shows them to you, and /quotes take makes them quotes of this network
 // @change 1.0.2 Keeps networks apart by themselves and not by their names
 // @change 1.0.1 Keeps a quote that was pasted from several lines
 // @author Jeremiah Ticket
@@ -8,17 +9,24 @@
 // @group Useful
 // @apps gui cli
 
-// Those of each channel, by the network itself. Until 1.0.2 it was by its name.
-const oldKeyOf = where => `${where.network.name}/${where.name}`.toLowerCase();
-const quotesOf = where => store.get(where.key, null) ?? store.get(oldKeyOf(where), []);
-const keep = (where, quotes) => {
-  store.set(where.key, quotes);
-  store.remove(oldKeyOf(where));
+const { count } = applecat.phrases;
+
+// Those of each channel, by the network itself.
+const quotesOf = where => store.get(where.key, []);
+const keep = (where, quotes) => store.set(where.key, quotes);
+
+// Until 1.0.2 it was by the name of the network, in small letters. Another one can have that name now, so only the
+// user can tell whether it is the same. Until then they are only shown to the user.
+const oldKeys = () => store.keys().filter(key => !/^[0-9a-f]{32}\//.test(key));
+const oldOf = where => {
+  const end = `/${where.name.toLowerCase()}`;
+  return oldKeys().filter(key => key.endsWith(end)).map(key => ({ name: key.slice(0, -end.length), quotes: store.get(key, []) }));
 };
+const tellOf = old => old.map(({ name, quotes }) => `${count(quotes.length, "quote")} from a network called ${name} ${quotes.length === 1 ? "is" : "are"} kept. Is ${name} this network? Then type /quotes take ${name}`);
 
 applecat.command("quotes", {
-  usage: "[NUMBER, add TEXT, find WORD or delete NUMBER]",
-  about: "Says one of the quotes kept for this channel, or keeps, finds or deletes one",
+  usage: "[NUMBER, add TEXT, find WORD, delete NUMBER or take NETWORK]",
+  about: "Says one of the quotes kept for this channel, or keeps, finds or deletes one. take makes those quotes of this network that the first versions kept for a network of that name",
   run(text, where) {
     const quotes = quotesOf(where);
     const [, word, rest] = /^(\S*)\s*([^]*)$/.exec(text.replace(/\s*\n\s*/g, " "));
@@ -34,7 +42,33 @@ applecat.command("quotes", {
       case "find": {
         const found = quotes.map((quote, i) => `${i + 1}: ${quote}`).filter((q, i) => quotes[i].toLowerCase().includes(rest.toLowerCase()));
         found.forEach(quote => where.print(quote));
-        return found.length > 0 || `No quote here has ${rest} in it`;
+        const old = oldOf(where).map(o => ({ ...o, quotes: o.quotes.filter(q => q.toLowerCase().includes(rest.toLowerCase())) })).filter(o => o.quotes.length > 0);
+        old.forEach(o => o.quotes.forEach(quote => where.print(`From a network called ${o.name}: ${quote}`)));
+        tellOf(old).forEach(line => where.print(line));
+        return found.length > 0 || old.length > 0 || `No quote here has ${rest} in it`;
+      }
+
+      case "take": {
+        const network = where.network;
+        const name = rest || network.name;
+        const start = `${name.toLowerCase()}/`;
+        // A name can have a / in it too, and then the rest isn't a channel or nick.
+        const taken = oldKeys().filter(key => key.startsWith(start)).map(key => ({ key, place: key.slice(start.length) })).filter(({ place }) => network.isChannel(place) || !place.includes("/"));
+        if (taken.length === 0) {
+          return `No quotes are kept for a network called ${name}`;
+        }
+
+        let many = 0;
+        for (const { key, place } of taken) {
+          const its = `${network.key}/${network.fold(place)}`;
+          const quotes = store.get(key, []);
+          store.set(its, [...store.get(its, []), ...quotes]);
+          store.remove(key);
+          many += quotes.length;
+        }
+
+        where.print(`Took over ${count(many, "quote")} for this network`);
+        return;
       }
 
       case "delete":
@@ -49,7 +83,8 @@ applecat.command("quotes", {
     }
 
     if (quotes.length === 0) {
-      return "There are no quotes here yet. Keep one with /quotes add TEXT";
+      const old = oldOf(where);
+      return old.length > 0 ? `${tellOf(old).join(". ")}. /quotes find shows them` : "There are no quotes here yet. Keep one with /quotes add TEXT";
     }
 
     const number = word ? Number(word) : 1 + Math.floor(Math.random() * quotes.length);

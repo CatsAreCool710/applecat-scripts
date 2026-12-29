@@ -1,5 +1,8 @@
 // Welcome everyone who joins a channel of yours, with /greet
-// @version 1.0.3
+// @version 1.0.4
+// @change 1.0.4 A greeting from the first versions, kept by the name of its network, is never used by itself any more, since another network can have that name. /greet lists it as not used, and /greet take uses it on this network
+// @change 1.0.4 /greet #CHANNEL off deletes only the greeting of this network, and what is listed as not used only when there is no other for that channel
+// @change 1.0.4 Forgets whom it greeted after 10 minutes, instead of keeping everyone until AppleCat is closed
 // @change 1.0.3 A greeting from an old version, kept by the name of its network, is never used on another network that gets that name later. /greet lists it as not used, and /greet #CHANNEL off deletes it
 // @change 1.0.3 Tells that a channel gets one greeting in 3 seconds at most, and each person one in 10 minutes
 // @change 1.0.2 Keeps networks apart by themselves and not by their names, and knows a channel however its name is written
@@ -13,26 +16,20 @@
 // So that nobody can make you flood, a channel gets one greeting in 3 seconds at most, and each person
 // one in 10 minutes. Those who come back after a netsplit aren't greeted.
 
+const { count, join } = applecat.phrases;
+
 // By the network itself, whatever it is called, and with names as its server compares them.
 const placeOf = (network, channel) => `${network.key}/${network.fold(channel)}`;
 let greetings = store.get("greetings", {});
 const isKnown = place => applecat.networks.some(n => place.startsWith(`${n.key}/`));
 
-// Until 1.0.1 it was by the name of the network. That is looked at only once, since another network can get
-// the same name later. What belongs to none that is here is kept and shown, and not used.
-if (store.get("form", 1) < 2) {
-  greetings = Object.fromEntries(Object.entries(greetings).map(([place, message]) => {
-    const its = isKnown(place) ? [] : applecat.networks.filter(n => place.toLowerCase().startsWith(`${n.name.toLowerCase()}/`));
-    return [its.length === 1 ? `${its[0].key}/${place.slice(its[0].name.length + 1)}` : place, message];
-  }));
-  store.set("greetings", greetings);
-  store.set("form", 2);
-}
-
+// Until 1.0.1 it was by the name of the network. Another one can have that name now, so only the user can tell
+// whether it is the same. Until then those are kept and shown, and not used, as those of networks that are gone.
 const unused = () => Object.entries(greetings).filter(([place]) => !isKnown(place)).map(([place, message]) => {
-  const at = place.indexOf("/");
+  // A name can have a / in it too.
+  const at = Math.max(place.indexOf("/"), place.search(/\/[#&+!]/));
   const name = place.slice(0, at);
-  return { place, message, channel: place.slice(at + 1), from: /^[0-9a-f]{32}$/.test(name) ? "a network that isn't here any more" : `a network called ${name}` };
+  return { place, message, channel: place.slice(at + 1), name: /^[0-9a-f]{32}$/.test(name) ? null : name };
 });
 const upgrade = () => {
   const known = Object.entries(greetings).filter(([place]) => isKnown(place));
@@ -44,16 +41,37 @@ const greeted = new Map();
 const last = new Map();
 
 applecat.command("greet", {
-  usage: "[#CHANNEL MESSAGE, or #CHANNEL off]",
-  about: "Sends a notice to people who join a channel, with {nick} for their nick. A channel gets one in 3 seconds at most, and each person one in 10 minutes. Alone, it lists your greetings",
+  usage: "[#CHANNEL MESSAGE, #CHANNEL off, or take NETWORK]",
+  about: "Sends a notice to people who join a channel, with {nick} for their nick. A channel gets one in 3 seconds at most, and each person one in 10 minutes. Alone, it lists your greetings. take uses those here that the first versions kept for a network of that name",
   run(text, where) {
     const network = where.network;
     if (!text) {
       const here = Object.entries(greetings).filter(([place]) => place.startsWith(`${network.key}/`));
       here.forEach(([place, message]) => where.print(`${place.slice(network.key.length + 1)}: ${message}`));
       const others = unused();
-      others.forEach(u => where.print(`Not used: ${u.channel} on ${u.from}: ${u.message}`));
+      others.forEach(u => where.print(`Not used: ${u.channel} on ${u.name === null ? "a network that isn't here any more" : `a network called ${u.name}`}: ${u.message}`));
+      new Set(others.map(u => u.name).filter(name => name !== null)).forEach(name => where.print(`Is ${name} this network? Then type /greet take ${name}`));
       return here.length > 0 || others.length > 0 || "There are no greetings on this network. Set one with /greet #channel Welcome, {nick}!";
+    }
+
+    const [isTaking, asked] = /^take(?:\s+(.+))?$/i.exec(text) ?? [];
+    if (isTaking) {
+      const name = asked ?? network.name;
+      const its = unused().filter(u => u.name?.toLowerCase() === name.toLowerCase());
+      // One that was set here since is what the user wants now.
+      const taken = its.filter(u => !greetings[placeOf(network, u.channel)]);
+      if (taken.length === 0) {
+        return its.length === 0 ? `No greetings are kept for a network called ${name}` : `${join(its.map(u => u.channel))} ${its.length === 1 ? "has a greeting" : "have greetings"} on this network already`;
+      }
+
+      for (const { place, channel, message } of taken) {
+        delete greetings[place];
+        greetings[placeOf(network, channel)] = message;
+      }
+
+      store.set("greetings", greetings);
+      where.print(`Those who join ${join(taken.map(u => u.channel))} on this network are greeted now`);
+      return;
     }
 
     const [, channel, message] = /^(\S+)\s*([^]*)$/.exec(text);
@@ -63,9 +81,11 @@ applecat.command("greet", {
 
     const place = placeOf(network, channel);
     if (message.toLowerCase() === "off") {
+      const gone = greetings[place] ? [] : unused().filter(u => network.same(u.channel, channel));
       delete greetings[place];
-      unused().filter(u => network.same(u.channel, channel)).forEach(u => delete greetings[u.place]);
-      where.print(`Nobody is greeted in ${channel} any more`);
+      gone.forEach(u => delete greetings[u.place]);
+      where.print(gone.length === 0 ? `Nobody is greeted in ${channel} any more`
+        : `${channel} has no greeting on this network, so ${count(gone.length, "greeting")} listed as not used ${gone.length === 1 ? "was" : "were"} deleted`);
     } else {
       greetings[place] = message;
       where.print(`Those who join ${channel} get this notice: ${message}`);
@@ -83,6 +103,15 @@ applecat.on("joined", ({ network, channel, user, isSelf, isHistory, isNetjoin })
   // Once in ten minutes for each, and never many at once. After a netsplit they only come back.
   if (isSelf || isHistory || isNetjoin || !greetings[place] || now - (greeted.get(who) ?? 0) < 600_000 || now - (last.get(place) ?? 0) < 3000) {
     return;
+  }
+
+  // The oldest are first.
+  for (const [old, at] of greeted) {
+    if (now - at < 600_000) {
+      break;
+    }
+
+    greeted.delete(old);
   }
 
   greeted.set(who, now);

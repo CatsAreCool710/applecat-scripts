@@ -1,5 +1,7 @@
 // Leave someone a message for when they are back, with /later
-// @version 1.1.1
+// @version 1.1.2
+// @change 1.1.2 A message from the first version, kept by the name of its network, is never sent by itself any more, since another network can have that name. /later lists it as not sent, and /later -take sends it on this network
+// @change 1.1.2 /later NICK -delete deletes only what is for this network, and what is listed as not sent only when there is nothing else for that nick
 // @change 1.1.1 A message from an old version, kept by the name of its network, never goes to another network that gets that name later. /later lists it as not sent, and /later NICK -delete deletes it
 // @change 1.1.0 A message is kept for the account of whoever it is for, when the server tells it, so nobody else who takes the nick gets it
 // @change 1.1.0 Says so when the account isn't known, and whoever has the nick then gets the message
@@ -17,17 +19,9 @@ const { ago, count } = applecat.phrases;
 const most = 10;
 let messages = store.get("messages", []);
 
-// Until 1.0.0 they had the name of their network. That is looked at only once, since another network can get
-// the same name later. What belongs to none that is here is kept and shown, and not sent.
-if (store.get("form", 1) < 2) {
-  messages = messages.map(m => {
-    const its = applecat.networks.filter(n => n.name === m.network);
-    return { ...m, network: its.length === 1 ? its[0].key : m.network };
-  });
-  store.set("messages", messages);
-  store.set("form", 2);
-}
-
+// Until 1.0.0 they had the name of their network. Another one can have that name now, so only the user can tell
+// whether it is the same. Until then they are kept and shown, and not sent, as those of networks that are gone.
+const isByName = m => !/^[0-9a-f]{32}$/.test(m.network);
 const isUnused = m => !applecat.networks.some(n => n.key === m.network);
 const isFor = (network, nick) => m => m.network === network.key && network.same(m.nick, nick);
 
@@ -53,16 +47,31 @@ const see = (network, nick, told) => {
 const accountOf = (network, nick) => accountHere(network, nick) ?? accounts.get(`${network.key}/${network.fold(nick)}`) ?? null;
 
 applecat.command("later", {
-  usage: "[NICK MESSAGE, or NICK -delete]",
-  about: "Leaves a message that someone gets when they next talk where you are, write to you or join. Alone, it lists those waiting",
+  usage: "[NICK MESSAGE, NICK -delete, or -take NETWORK]",
+  about: "Leaves a message that someone gets when they next talk where you are, write to you or join. Alone, it lists those waiting. -take sends those here that the first version kept for a network of that name",
   run(text, where) {
     const network = where.network;
     if (!text) {
       const here = messages.filter(m => m.network === network.key);
       here.forEach(m => where.print(`For ${m.nick}${m.account ? ` with the account ${m.account}` : ""}, left ${ago(m.at)}: ${m.text}`));
       const others = messages.filter(isUnused);
-      others.forEach(m => where.print(`Not sent: for ${m.nick} on ${/^[0-9a-f]{32}$/.test(m.network) ? "a network that isn't here any more" : `a network called ${m.network}`}, left ${ago(m.at)}: ${m.text}`));
+      others.forEach(m => where.print(`Not sent: for ${m.nick} on ${isByName(m) ? `a network called ${m.network}` : "a network that isn't here any more"}, left ${ago(m.at)}: ${m.text}`));
+      new Set(others.filter(isByName).map(m => m.network)).forEach(name => where.print(`Is ${name} this network? Then type /later -take ${name}`));
       return here.length > 0 || others.length > 0 || "No messages are waiting";
+    }
+
+    const [isTaking, asked] = /^-take(?:\s+(.+))?$/i.exec(text) ?? [];
+    if (isTaking) {
+      const name = asked ?? network.name;
+      const taken = messages.filter(m => isByName(m) && m.network.toLowerCase() === name.toLowerCase());
+      if (taken.length === 0) {
+        return `No messages are kept for a network called ${name}`;
+      }
+
+      taken.forEach(m => { m.network = network.key; });
+      store.set("messages", messages);
+      where.print(`Took over ${count(taken.length, "message")} for this network`);
+      return;
     }
 
     const [, nick, message] = /^(\S+)\s+(.+)$/.exec(text) ?? [];
@@ -71,14 +80,16 @@ applecat.command("later", {
     }
 
     if (message.toLowerCase() === "-delete") {
-      const gone = messages.filter(m => isFor(network, nick)(m) || (isUnused(m) && network.same(m.nick, nick)));
+      const here = messages.filter(isFor(network, nick));
+      const gone = here.length > 0 ? here : messages.filter(m => isUnused(m) && network.same(m.nick, nick));
       if (gone.length === 0) {
         return `No messages are waiting for ${nick}`;
       }
 
       messages = messages.filter(m => !gone.includes(m));
       store.set("messages", messages);
-      where.print(`Deleted ${count(gone.length, "message")} for ${nick}`);
+      where.print(here.length > 0 ? `Deleted ${count(gone.length, "message")} for ${nick}`
+        : `No messages are waiting for ${nick} on this network, so ${count(gone.length, "message")} listed as not sent ${gone.length === 1 ? "was" : "were"} deleted`);
       return;
     }
 

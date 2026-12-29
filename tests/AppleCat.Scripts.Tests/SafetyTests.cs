@@ -284,51 +284,151 @@ public sealed partial class ScriptTests
         await Until(t, () => t.Listener.Said.Contains("Reminder: take the pizza out"), "the reminder");
     });
 
+    /// <summary>Stands in for the server, and tells what would have gone out.</summary>
+    private const string Notices = """
+        const given = [];
+        applecat.networks[0].constructor.prototype.notice = async (nick, text) => { given.push(`${nick}: ${text}`); return true; };
+        applecat.command("given", (_, where) => where.print(`given ${given.join()}`));
+
+        """;
+
     [Fact]
-    public void What_was_kept_by_a_name_never_goes_to_another_network() => OneThread.Run(async () =>
+    public void What_was_kept_by_a_name_waits_until_the_user_says_which_network_it_is() => OneThread.Run(async () =>
     {
         await using var t = App();
         var cats = Cats(t);
-        const string Notices = """
-            const given = [];
-            applecat.networks[0].constructor.prototype.notice = async (nick, text) => { given.push(`${nick}: ${text}`); return true; };
-            applecat.command("given", (_, where) => where.print(`given ${given.join()}`));
-            """;
 
-        // What the first versions kept.
-        var later = Install(t, "later", """
-            applecat.command("before", () => { store.remove("form"); store.set("messages", ["Net", "Work"].map(network => ({ network, nick: "alice", at: Date.now(), text: `from ${network}` }))); });
-            """);
-        var greet = Install(t, "greet", """
-            applecat.command("before2", () => { store.remove("form"); store.set("greetings", { "net/#cats": "Hi", "work/#cats": "To work" }); });
-            """);
-        await Type(t, "/before", cats);
-        await Type(t, "/before2", cats);
-        t.App.Extensions.Unload(later);
-        t.App.Extensions.Unload(greet);
-        later = Install(t, "later", Notices);
-        greet = Install(t, "greet", Notices.Replace("\"given\"", "\"given2\"", StringComparison.Ordinal));
-
-        // Then this network gets the other name.
-        t.Network.Config.Name = "Work";
-        t.App.Extensions.Unload(later);
-        t.App.Extensions.Unload(greet);
+        // What the first versions kept. This network may be the one called Net, or another that got the name since.
+        t.App.Extensions.Unload(Install(t, "later", """
+            store.set("messages", ["Net", "Work"].map(network => ({ network, nick: "alice", at: Date.now(), text: `from ${network}` })));
+            """));
         Install(t, "later", Notices);
-        Install(t, "greet", Notices.Replace("\"given\"", "\"given2\"", StringComparison.Ordinal));
+        t.Network.Handle(new JoinedEvent("#cats", new UserInfo("alice"), false));
+        await Type(t, "/given", cats);
+        Assert.Equal("given ", Last(t));
+        Assert.True(await Type(t, "/later", cats));
+        Assert.Equal(
+        [
+            "Not sent: for alice on a network called Net, left just now: from Net", "Not sent: for alice on a network called Work, left just now: from Work",
+            "Is Net this network? Then type /later -take Net", "Is Work this network? Then type /later -take Work",
+        ], cats.Lines.TakeLast(4).Select(l => l.PlainText));
+        Assert.False(await Type(t, "/later -take Other", cats));
+        Assert.Equal("No messages are kept for a network called Other", Last(t));
+        Assert.True(await Type(t, "/later -take", cats));
+        Assert.Equal("Took over 1 message for this network", Last(t));
         t.Network.Handle(new JoinedEvent("#cats", new UserInfo("alice"), false));
         await Type(t, "/given", cats);
         Assert.Equal("given alice: A message left for you just now: from Net", Last(t));
-        await Type(t, "/given2", cats);
+
+        // It may have been called something else.
+        Assert.True(await Type(t, "/later -take work", cats));
+        t.Network.Handle(new JoinedEvent("#cats", new UserInfo("alice"), false));
+        await Type(t, "/given", cats);
+        Assert.EndsWith("from Net,alice: A message left for you just now: from Work", Last(t), StringComparison.Ordinal);
+        Assert.False(await Type(t, "/later", cats));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void A_greeting_kept_by_a_name_waits_until_the_user_says_which_network_it_is() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        t.App.Extensions.Unload(Install(t, "greet", """store.set("greetings", { "net/#cats": "Hi", "my/work/#cats": "To work" });"""));
+        Install(t, "greet", Notices);
+        t.Network.Handle(new JoinedEvent("#cats", new UserInfo("alice"), false));
+        await Type(t, "/given", cats);
+        Assert.Equal("given ", Last(t));
+        Assert.True(await Type(t, "/greet", cats));
+        Assert.Equal(
+        [
+            "Not used: #cats on a network called net: Hi", "Not used: #cats on a network called my/work: To work",
+            "Is net this network? Then type /greet take net", "Is my/work this network? Then type /greet take my/work",
+        ], cats.Lines.TakeLast(4).Select(l => l.PlainText));
+        Assert.True(await Type(t, "/greet take", cats));
+        Assert.Equal("Those who join #cats on this network are greeted now", Last(t));
+        t.Network.Handle(new JoinedEvent("#cats", new UserInfo("alice"), false));
+        await Type(t, "/given", cats);
         Assert.Equal("given alice: Hi", Last(t));
 
-        // The user hears of the rest, and can delete it.
-        Assert.True(await Type(t, "/later", cats));
-        Assert.Equal("Not sent: for alice on a network called Work, left just now: from Work", Last(t));
+        // What is there already stays.
+        Assert.False(await Type(t, "/greet take my/work", cats));
+        Assert.Equal("#cats has a greeting on this network already", Last(t));
+        Assert.False(await Type(t, "/greet take other", cats));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Quotes_kept_by_a_name_are_only_shown_until_the_user_says_which_network_it_is() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        t.App.Extensions.Unload(Install(t, "quote", """
+            store.set("net/#cats", ["<bob> one", "<bob> two"]);
+            store.set("net/#dogs", ["<bob> woof"]);
+            store.set("work/#cats", ["<eve> a secret"]);
+            """));
+        Install(t, "quote", """
+            const said = [];
+            applecat.current.constructor.prototype.say = async text => { said.push(text); return true; };
+            applecat.command("told", (_, where) => where.print(`said ${said.join()}`));
+            """);
+        Assert.False(await Type(t, "/quotes 1", cats));
+        Assert.False(await Type(t, "/quotes", cats));
+        Assert.Equal("2 quotes from a network called net are kept. Is net this network? Then type /quotes take net. "
+            + "1 quote from a network called work is kept. Is work this network? Then type /quotes take work. /quotes find shows them", Last(t));
+
+        // A new one doesn't take them along.
+        Assert.True(await Type(t, "/quotes add <alice> new", cats));
+        Assert.Equal("Kept as quote 1", Last(t));
+        Assert.True(await Type(t, "/quotes find secret", cats));
+        Assert.Equal("From a network called work: <eve> a secret", cats.Lines[^2].PlainText);
+        Assert.True(await Type(t, "/quotes", cats));
+        await Type(t, "/told", cats);
+        Assert.Equal("said Quote 1 of 1: <alice> new", Last(t));
+
+        Assert.False(await Type(t, "/quotes take other", cats));
+        Assert.True(await Type(t, "/quotes take", cats));
+        Assert.Equal("Took over 3 quotes for this network", Last(t));
+        Assert.True(await Type(t, "/quotes 3", cats));
+        await Type(t, "/told", cats);
+        Assert.EndsWith("Quote 3 of 3: <bob> two", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/quotes 1", t.Network.Open("#dogs", ConversationKind.Channel)));
+        await Type(t, "/told", cats);
+        Assert.EndsWith("Quote 1 of 1: <bob> woof", Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Deleting_leaves_what_is_for_networks_that_are_gone_until_there_is_nothing_else() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "later", """
+            applecat.command("gone", () => { messages.push({ network: "0".repeat(32), nick: "alice", at: Date.now(), text: "Old" }); });
+            """);
+        Install(t, "greet", """
+            applecat.command("gone2", () => { greetings[`${"0".repeat(32)}/#cats`] = "Old"; });
+            """);
+        await Type(t, "/gone", cats);
+        await Type(t, "/gone2", cats);
+        Assert.True(await Type(t, "/later alice New", cats));
+        Assert.True(await Type(t, "/greet #cats New", cats));
+
         Assert.True(await Type(t, "/later alice -delete", cats));
+        Assert.Equal("Deleted 1 message for alice", Last(t));
+        Assert.True(await Type(t, "/later", cats));
+        Assert.Equal("Not sent: for alice on a network that isn't here any more, left just now: Old", Last(t));
+        Assert.True(await Type(t, "/later alice -delete", cats));
+        Assert.Equal("No messages are waiting for alice on this network, so 1 message listed as not sent was deleted", Last(t));
         Assert.False(await Type(t, "/later", cats));
-        Assert.True(await Type(t, "/greet", cats));
-        Assert.Equal("Not used: #cats on a network called work: To work", Last(t));
+
         Assert.True(await Type(t, "/greet #cats off", cats));
+        Assert.Equal("Nobody is greeted in #cats any more", Last(t));
+        Assert.True(await Type(t, "/greet", cats));
+        Assert.Equal("Not used: #cats on a network that isn't here any more: Old", Last(t));
+        Assert.True(await Type(t, "/greet #cats off", cats));
+        Assert.Equal("#cats has no greeting on this network, so 1 greeting listed as not used was deleted", Last(t));
         Assert.False(await Type(t, "/greet", cats));
         Assert.Empty(t.Failures);
     });
