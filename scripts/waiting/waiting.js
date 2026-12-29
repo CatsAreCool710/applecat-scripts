@@ -1,5 +1,6 @@
 // See who still waits for an answer from you, with /waiting
-// @version 1.0.2
+// @version 1.0.3
+// @change 1.0.3 Messages that a bouncer or server sends again are all there, also when two came at the same moment
 // @change 1.0.2 Deletes the text of who waits in a closed chat too, when you turn the history off
 // @change 1.0.1 Forgets what is older than 30 days on its own, and not only when something new comes
 // @change 1.0.1 Keeps no text from a chat or network whose history is off, and deletes what it had when you turn it off
@@ -22,6 +23,7 @@ const { ago } = applecat.phrases;
 let waiting = store.get("waiting", []).map(w => ({ ...w, network: applecat.network(w.network)?.key ?? w.network }));
 // What a bouncer or server sends again from before AppleCat was closed was seen then.
 const since = store.get("alive", Date.now());
+// The time of the newest in each conversation since then, with those that came at that moment.
 const upTo = new Map();
 const isIn = (one, where) => one.network === where.network.key && where.network.same(one.where, where.name);
 
@@ -88,20 +90,25 @@ applecat.every(60, () => {
 });
 applecat.on("unload", alive);
 
-const isNew = (where, time, isHistory) => {
-  const place = where.key;
+const isNew = (where, time, isHistory, what) => {
   const at = time.getTime();
-  if (isHistory && at <= (upTo.get(place) ?? since)) {
+  const last = upTo.get(where.key) ?? { at: 0, seen: new Set() };
+  if (isHistory && (at <= since || at < last.at || (at === last.at && last.seen.has(what)))) {
     return false;
   }
 
-  upTo.set(place, Math.max(at, upTo.get(place) ?? 0));
+  if (at === last.at) {
+    last.seen.add(what);
+  } else if (at > last.at) {
+    upTo.set(where.key, { at, seen: new Set([what]) });
+  }
+
   return true;
 };
 
 applecat.on("showing", ({ where, line }) => {
   const isPrivate = where.kind === "chat";
-  if (!["message", "action"].includes(line.kind) || !(isPrivate || (where.kind === "channel" && line.isMention)) || !isNew(where, line.time, line.isHistory)) {
+  if (!["message", "action"].includes(line.kind) || !(isPrivate || (where.kind === "channel" && line.isMention)) || !isNew(where, line.time, line.isHistory, line.id ?? `${line.sender} ${line.text}`)) {
     return;
   }
 
@@ -115,8 +122,8 @@ applecat.on("showing", ({ where, line }) => {
   save();
 });
 
-applecat.on("message", ({ where, text, isOwn, isHistory, time, replyTo }) => {
-  if (!isOwn || !where || !isNew(where, time, isHistory)) {
+applecat.on("message", ({ where, text, isOwn, isHistory, time, messageId, replyTo }) => {
+  if (!isOwn || !where || !isNew(where, time, isHistory, messageId ?? `me ${text}`)) {
     return;
   }
 

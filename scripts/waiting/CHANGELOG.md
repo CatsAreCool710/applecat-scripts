@@ -1,5 +1,9 @@
 # What is new in waiting
 
+## 1.0.3
+
+- Messages that a bouncer or server sends again are all there, also when two came at the same moment.
+
 ## 1.0.2
 
 - Deletes the text of who waits in a closed chat too, when you turn the history off.

@@ -68,4 +68,26 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, "/waiting clear", cats));
         Assert.Empty(await Waiting());
     });
+
+    [Theory]
+    [InlineData("1", "2")]
+    [InlineData(null, null)]
+    public void Everyone_who_wrote_at_the_same_moment_waits(string? one, string? other) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "waiting");
+        var time = DateTimeOffset.UtcNow.AddSeconds(1);
+
+        // The server sends them again after each time that the connection was lost.
+        for (var i = 0; i < 2; i++)
+        {
+            t.Network.Handle(In("#cats", "alice", "me: are you there?", one, time: time, isHistory: true));
+            t.Network.Handle(In("#cats", "bob", "me: hello?", other, time: time, isHistory: true));
+        }
+
+        Assert.True(await Type(t, "/waiting", cats));
+        Assert.Equal(["alice in #cats, just now: me: are you there?", "bob in #cats, just now: me: hello?"], cats.Lines.TakeLast(2).Select(l => l.PlainText).Order(StringComparer.Ordinal));
+        Assert.Empty(t.Failures);
+    });
 }
