@@ -407,6 +407,8 @@ public sealed partial class ScriptTests
             const real = applecat.after;
             applecat.after = (time, run) => real({{timers}}, run);
             random = () => 0.5;
+            const fixedTime = Date.now();
+            Date.now = () => fixedTime;
             globalThis.fetch = async () => { throw new Error("No site is asked"); };
             """);
         await t.Network.ConnectAsync();
