@@ -332,9 +332,10 @@ applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, 
     return;
   }
 
-  // What someone does, notices, and what bots answer to others are no moves. Everything else is left alone.
+  // What someone does, notices, and what bots answer to others are no moves. Nor is what comes over a bridge,
+  // since who is behind it isn't in the channel and would lose the place when the cards come. Everything else is left alone.
   const word = /^[\s"'(]*(in|out|hit|stay|stand)[\s"').!]*$/i.exec(said)?.[1].toLowerCase();
-  if (!word || kind !== "message" || (isFromBot && !relayedBy)) {
+  if (!word || kind !== "message" || isFromBot || relayedBy) {
     return;
   }
 

@@ -186,6 +186,57 @@ public sealed partial class ScriptTests
         await says("#cats", @"The game was stopped\.");
     }));
 
+    /// <summary>Who is behind a bridge isn't in the channel, and can't get cards of their own.</summary>
+    [Fact]
+    public void Who_is_behind_a_bridge_takes_no_place_in_eights() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/bridge relay", cats));
+        Assert.True(await Type(t, "/deck 7c kh 3c 9c qs jh 2c 2s 3s 4s kc 5d 6d 9d 7h 4c 5c", cats));
+        Assert.True(await Type(t, "/eights", cats));
+        await says("#cats", EightsStart);
+        await server.Send("@draft/relaymsg=relay :dave/d!u@h PRIVMSG #cats :in");
+        await Said(t, server, cats, "alice in", "relay <carol> in");
+        await EightsHas(t, cats, "me and alice play. The cards come in 20 seconds");
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("alice", "Your cards.*");
+        await says("#cats", ".*me, your turn on 7 of hearts\\.");
+        Assert.True(await Type(t, "/eights play kh", cats));
+        await says("#cats", ".*alice, your turn on king of hearts\\.");
+        await says("alice", "You can play king of clubs\\..*");
+        await Said(t, server, cats, "relay <alice> draw", "alice kc");
+        await says("#cats", "alice plays king of clubs, with 6 cards left\\..*");
+    }, people: "alice bob carol relay"));
+
+    /// <summary>A server cuts off what is longer than a message, and AppleCat doesn't send what is far too long.</summary>
+    [Fact]
+    public void Many_cards_of_eights_go_into_several_notices() => OneThread.Run(async () =>
+        Assert.Equal("[true,true,true]", await InEights("""
+            const all = `You can play ${join(newDeck().map(nameOf))}.`;
+            const parts = pack(["Your cards.", all], 300);
+            return [parts.length > 2, parts.every(p => p.length <= 300), parts.join(" ") === `Your cards. ${all}`];
+            """)));
+
+    /// <summary>What happens is spoken, and has to be there to read too.</summary>
+    [Fact]
+    public void What_happens_in_eights_can_be_read() => OneThread.Run(async () =>
+        Assert.Equal("""
+            [["2 of hearts","3 of clubs, doesn't fit","jack of hearts is on top. AppleCat has 2 cards.","Your turn."],["3 of clubs, doesn't fit","9 of hearts is on top. AppleCat has 1 card.","You play 2 of hearts, with 1 card left. AppleCat plays 9 of hearts, with 1 card left. Your turn on 9 of hearts. None of your cards fits, so draw."],"9 of hearts is on top. AppleCat has 1 card."]
+            """, (await InEights("""
+            const said = [];
+            applecat.speak = text => said.push(text);
+            const you = { nick: "You", isYou: true, cards: of("2h 3c") };
+            const its = { nick: bot, isBot: true, cards: of("9h 9d") };
+            const game = { place: placeAlone, isAlone: true, phase: "play", heard: ["Your turn."], last: "", players: [you, its], deck: of("3d 4d"), used: [], stuck: 0, penalty: 0, rules: {}, top: of("jh")[0], suit: "hearts", turn: you };
+            games.set(placeAlone, game);
+            viewed = game;
+            refresh(game);
+            const texts = () => hand.rows.map(r => r.text);
+            const seen = [texts()];
+            game.heard = [];
+            mine(game => move(game, of("2h")[0]));
+            return [...seen, texts(), hand.rows.at(-2).text];
+            """))));
+
     [Fact]
     public void Eights_goes_on_without_who_does_not_answer() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
     {

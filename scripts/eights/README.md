@@ -26,7 +26,7 @@ In the window, cards that can go together are there as one row that begins with 
 
 ## Against AppleCat
 
-`/eights alone` opens a window with a list of your cards. The ones that fit come first, and Enter plays the one you are at. An 8 is there four times, once for each suit you can choose. The buttons are Play, Draw or pass, Say last card, What is going on, and New game. What happens is spoken. Nobody else sees it, and it works anywhere, also when you aren't connected.
+`/eights alone` opens a window with a list of your cards. The ones that fit come first, and Enter plays the one you are at. An 8 is there four times, once for each suit you can choose. The buttons are Play, Draw or pass, Say last card, What is going on, and New game. What happens is spoken, and is in the last two rows of the list too, with the card on top. Nobody else sees it, and it works anywhere, also when you aren't connected.
 
 ## In a channel
 
@@ -58,7 +58,7 @@ These go after `/eights`, one or more, to start a game with them, such as `/eigh
 
 In the channel where you start it, it says what is played, whose turn it is, how much time is left, and who won. It says nothing in any other. Each player gets their own cards in a private notice from you, once at the start and then on each of their turns. AppleCat doesn't show you these notices, since you play too. They are still in what the server and your bouncer see, and in AppleCat's list of raw lines if you look there.
 
-While a game is on, anyone in the channel can say "eights help", and the channel is told how to play, at most twice in a minute. A setting turns that off. What bots say is left alone. It asks no site, and all cards are forgotten when the game ends.
+Only people who are in the channel themselves can play. What a bridge repeats from somewhere else is no move. While a game is on, anyone in the channel can say "eights help", and the channel is told how to play, at most twice in a minute. A setting turns that off. What bots say is left alone. It asks no site, and all cards are forgotten when the game ends.
 
 ## Installing
 

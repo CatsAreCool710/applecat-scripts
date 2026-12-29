@@ -134,6 +134,25 @@ public sealed partial class ScriptTests
         Assert.False(await Type(t, "/blackjack stop", cats));
     }, "time > 0 ? 100 : " + answer));
 
+    /// <summary>Who is behind a bridge isn't in the channel, and would only take a place from someone who can play.</summary>
+    [Fact]
+    public void Who_is_behind_a_bridge_takes_no_place_in_blackjack() => OneThread.Run(() => WithBlackjack(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/bridge relay", cats));
+        Assert.True(await Type(t, "/deck 10 9 5 6 10 7 10 2", cats));
+        Assert.True(await Type(t, "/blackjack 1", cats));
+        await says(BlackjackStart);
+        await server.Send("@draft/relaymsg=relay :dave/d!u@h PRIVMSG #cats :in");
+        await Said(t, server, cats, "alice in", "relay <carol> in");
+        await AtTable(t, cats, "me and alice are at the table.");
+        Assert.True(await Type(t, "/blackjack next", cats));
+        await says(@".*me, you have 19\. Hit or stay\?");
+        Assert.True(await Type(t, "/blackjack stay", cats));
+        await says(@"me stays with 19\. alice, you have 11\. Hit or stay\?");
+        await Said(t, server, cats, "relay <alice> stay", "alice hit");
+        await says(@"alice gets 10 of clubs and has 21\..*");
+    }, people: "alice bob carol relay"));
+
     [Fact]
     public void Blackjack_goes_on_without_who_does_not_answer() => OneThread.Run(() => WithBlackjack(async (t, server, cats, says) =>
     {

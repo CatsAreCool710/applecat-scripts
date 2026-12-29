@@ -46,6 +46,7 @@ const nameOf = card => isWild(card) ? "8" : `${card.rank} of ${card.suit}`;
 const sorted = cards => cards.slice().sort((a, b) => suits.indexOf(a.suit) - suits.indexOf(b.suit) || ranks.indexOf(a.rank) - ranks.indexOf(b.rank));
 // While cards are waiting to be taken, only another 2 passes them on.
 const fits = (game, card) => game.penalty > 0 ? card.rank === "2" && !game.isNasty : isWild(card) || card.suit === game.suit || (card.rank === game.top.rank && !isWild(game.top));
+const tableOf = game => isWild(game.top) ? `An 8 is on top, and it takes ${game.suit}.` : `${nameOf(game.top)} is on top.`;
 const topOf = game => isWild(game.top) ? game.suit : nameOf(game.top);
 const neededOf = game => game.penalty > 0 ? "a 2" : isWild(game.top) ? `${game.suit} or an 8` : `${game.suit}, another ${game.top.rank}, or an 8`;
 // The suit that someone has most of, for an 8 played without saying which.
@@ -155,9 +156,19 @@ const rowsOf = game => {
     ...cards.filter(c => !fits(game, c)).map((c, i) => isWild(c) ? { ...row(c, "8, doesn't fit"), key: `8 no ${i}` } : row(c, `${nameOf(c)}, doesn't fit`)),
   ];
 };
+// What is on the table and what happened, below the cards, for who reads it and doesn't only hear it. In a channel the messages tell the rest.
+const shownOf = game => {
+  const news = game.isAlone ? game.heard.length > 0 ? game.heard.join(" ") : game.last : "";
+  const isOn = isPlaying(game) && game.phase === "play";
+  return [
+    ...rowsOf(game),
+    ...(isOn ? [{ key: "table", text: `${tableOf(game)} ${join(game.players.filter(p => !p.isYou).map(p => `${p.nick} has ${count(p.cards.length, "card")}`))}.` }] : []),
+    ...(news ? [{ key: "news", text: news }] : []),
+  ];
+};
 const refresh = game => {
   if (viewed === game) {
-    hand.rows = rowsOf(game);
+    hand.rows = shownOf(game);
   }
 };
 
@@ -182,9 +193,21 @@ const wrongTime = (word, value) => {
 };
 const leftOf = game => Math.max(1, Math.ceil((game.ends - Date.now()) / 1000));
 
+// A sentence with many cards can be longer than a message, and goes on in the next one after a space.
+const partsOf = (sentence, room) => {
+  const parts = [];
+  let rest = sentence;
+  while (rest.length > room) {
+    const end = rest.lastIndexOf(" ", room);
+    parts.push(rest.slice(0, end > 0 ? end : room));
+    rest = rest.slice(end > 0 ? end + 1 : room);
+  }
+
+  return [...parts, rest];
+};
 // Puts sentences into as few messages as they fit into. One has room for about 400 letters.
-const pack = sentences => sentences.filter(s => s).reduce((messages, sentence) => {
-  if (messages.length > 0 && messages.at(-1).length + sentence.length < 370) {
+const pack = (sentences, room = 370) => sentences.filter(s => s).flatMap(s => partsOf(s, room)).reduce((messages, sentence) => {
+  if (messages.length > 0 && messages.at(-1).length + sentence.length < room) {
     messages.push(`${messages.pop()} ${sentence}`);
   } else {
     messages.push(sentence);
@@ -211,12 +234,16 @@ const whisper = (game, player, sentences) => {
   } else if (where && player.isYou) {
     where.print(sentences.filter(s => s).join(" "), { speak: true });
   } else if (where) {
-    pack(sentences).forEach(m => where.network.send("NOTICE", player.nick, `${startOf}${where.name}: ${m}`));
+    // The server cuts off what is too long, and the name of the channel takes room too.
+    const start = `${startOf}${where.name}: `;
+    pack(sentences, 360 - start.length).forEach(m => where.network.send("NOTICE", player.nick, `${start}${m}`));
   }
 };
 const speakNow = game => {
   if (game.heard?.length > 0) {
-    applecat.speak(game.heard.splice(0).join(" "));
+    game.last = game.heard.splice(0).join(" ");
+    applecat.speak(game.last);
+    refresh(game);
   }
 };
 
@@ -664,7 +691,8 @@ const deal = game => {
 const hand = applecat.list("Crazy Eights, your cards", {
   empty: "There is no game now. New game starts one against AppleCat",
   buttons: {
-    "_Play": { run: row => mine(game => {
+    // The rows below the cards are only for reading.
+    "_Play": { run: row => !row.card && !row.cards ? applecat.speak(row.text) : mine(game => {
       const problem = move(game, row.cards ? { rank: row.cards[0].rank, suit: row.suit, cards: row.cards } : { rank: row.card.rank, suit: row.suit ?? row.card.suit });
       if (problem) {
         applecat.speak(problem);
@@ -704,7 +732,7 @@ const mine = run => {
 };
 const view = game => {
   viewed = game;
-  hand.show(rowsOf(game));
+  hand.show(shownOf(game));
 };
 // The words that ask for a rule in one game. The settings have them for all games.
 const ruleWords = ["chain", "together", "twos", "queens", "aces", "drawing", "calling", "nasty", "points", "all"];
@@ -722,7 +750,7 @@ const rulesOf = (words = []) => {
   };
 };
 const begin = (rules = rulesOf()) => {
-  const game = { place: placeAlone, isAlone: true, heard: [], players: [], used: [], stuck: 0, penalty: 0, rules };
+  const game = { place: placeAlone, isAlone: true, heard: [], last: "", players: [], used: [], stuck: 0, penalty: 0, rules };
   games.set(placeAlone, game);
   seat(game, "you", "You", { isYou: true });
   deal(game);
@@ -757,7 +785,7 @@ const stateOf = game => {
 
   const you = youIn(game);
   return [
-    `${isWild(game.top) ? `An 8 is on top, and it takes ${game.suit}` : `${nameOf(game.top)} is on top`}.`,
+    tableOf(game),
     `${join(game.players.map(p => `${youOr(game, p, "has", "have")} ${count(p.cards.length, "card")}`))}.`,
     game.penalty > 0 ? `It takes a 2 now, or drawing ${count(game.penalty, "card")}.` : "",
     game.turn === you ? "It's your turn." : `It is ${game.turn.nick}'s turn.`,
@@ -870,10 +898,11 @@ applecat.on("message", ({ where, network, sender, text, kind, isOwn, isHistory, 
     return;
   }
 
-  // What someone does, notices, and what bots answer to others are no moves. Everything else is left alone.
+  // What someone does, notices, and what bots answer to others are no moves. Nor is what comes over a bridge,
+  // since who is behind it isn't in the channel and would lose the place when the cards come. Everything else is left alone.
   const word = /^[\s"'(]*(in|out)[\s"').!]*$/i.exec(said)?.[1].toLowerCase();
   const wanted = word ? null : parse(said);
-  if ((!word && !wanted) || kind !== "message" || (isFromBot && !relayedBy)) {
+  if ((!word && !wanted) || kind !== "message" || isFromBot || relayedBy) {
     return;
   }
 
