@@ -99,6 +99,7 @@ public sealed partial class ScriptTests
     {
         await using var t = App();
         var cats = Cats(t);
+        cats.TextWaiting += () => cats.Draft = string.Join(' ', new[] { cats.Draft, cats.TakeWaiting() }.Where(s => s.Length > 0));
         var dogs = t.Network.Open("#dogs", ConversationKind.Channel);
         Install(t, "slashguard", """
             applecat.confirm = async () => false;
