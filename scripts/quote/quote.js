@@ -90,6 +90,10 @@ applecat.command("quotes", {
 
       case "delete":
       case "del":
+        if (!rest) {
+          return "Usage: /quotes delete NUMBER";
+        }
+
         if (!quotes[rest - 1]) {
           return `There is no quote ${rest} here`;
         }

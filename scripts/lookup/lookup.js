@@ -25,6 +25,10 @@ applecat.command("let_me", {
   words: { NICK: { one: true } },
   forms: {
     "[-to NICK] [-plain] WORDS": ({ nick, plain, words }, where) => {
+      if (nick?.startsWith("-") || words.startsWith("-")) {
+        return "Usage: /let_me [-to NICK] [-plain] WORDS";
+      }
+
       const asked = encodeURIComponent(words.replace(/\s+/g, " ")).replace(/%20/g, "+");
       const link = plain ? `https://duckduckgo.com/?q=${asked}` : `https://letmegooglethat.com/?q=${asked}`;
       return where.tell(`${nick ? `${nick}: ` : ""}${link}`);

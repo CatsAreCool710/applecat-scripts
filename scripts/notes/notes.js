@@ -139,7 +139,7 @@ applecat.command("note", {
   complete: (words, where) => words.length === 1 ? where.people.map(p => p.nick) : words.length === 2 ? ["-delete"] : null,
   run(text, where) {
     const [, nick, note] = /^(\S+)\s*([^]*)$/.exec(text) ?? [];
-    if (!nick) {
+    if (!nick || nick.startsWith("-")) {
       return "Usage: /note NICK TEXT";
     }
 

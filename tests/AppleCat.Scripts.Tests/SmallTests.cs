@@ -116,6 +116,23 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("quote", "/quotes delete")]
+    [InlineData("notes", "/note -delete dave")]
+    [InlineData("follow", "/follow -x")]
+    [InlineData("emotes", "/tableflip -at")]
+    [InlineData("emotes", "/shrug -at bob")]
+    [InlineData("lookup", "/let_me -to ann")]
+    public void A_missing_word_or_a_misplaced_option_gives_the_usage(string name, string text) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, name, """for (const where of applecat.conversations) { where.tell = async () => { where.print("said"); return true; }; }""");
+        Assert.False(await Type(t, text, cats));
+        Assert.StartsWith("Usage: " + text.Split(' ')[0], Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Smileys_become_emoji_but_not_in_links_and_commands() => OneThread.Run(async () =>
     {
