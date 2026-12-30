@@ -308,6 +308,10 @@ const play = (where, game, word, key, nick, isTurn) => {
   const player = game.players.find(p => p.key === key);
   if (word === "in") {
     if (player) {
+      if (player.isLeaving && game.turn && game.players.indexOf(player) > game.players.indexOf(game.turn)) {
+        player.isDone = player.cards.length === 0 || totalOf(player.cards) >= 21;
+      }
+
       player.isLeaving = false;
     } else if (!seat(game, key, nick) && !game.toldFull) {
       game.toldFull = true;
@@ -317,7 +321,7 @@ const play = (where, game, word, key, nick, isTurn) => {
     if (player === game.turn && player) {
       stay(where, game, `${nick} stays with ${totalOf(player.cards)}, and leaves the table after this round.`, true);
     } else if (player?.cards.length > 0) {
-      player.isLeaving = true;
+      player.isDone = player.isLeaving = true;
     } else {
       game.players = game.players.filter(p => p !== player);
     }

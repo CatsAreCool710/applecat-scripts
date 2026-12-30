@@ -153,6 +153,39 @@ public sealed partial class ScriptTests
         await says(@"alice gets 10 of clubs and has 21\..*");
     }, people: "alice bob carol relay"));
 
+    [Theory]
+    [InlineData("out")]
+    [InlineData("before")]
+    [InlineData("after")]
+    public void A_player_who_is_out_is_not_asked_for_a_move(string back) => WithGame("blackjack", async (t, cats, game, answer, taken) =>
+    {
+        async Task Say(string nick, string text)
+        {
+            t.Network.Handle(In("#cats", nick, text));
+            await Js(t, cats, "rig.settle()");
+        }
+
+        await Say("alice", "in");
+        await Say("bob", "in");
+        Assert.True(await Type(t, "/blackjack next", cats));
+        Assert.Equal("me", await Js(t, cats, "rigGame().turn.nick"));
+        await Say("alice", "out");
+        if (back == "before")
+        {
+            await Say("alice", "in");
+        }
+
+        Assert.True(await Type(t, "/blackjack stay", cats));
+        Assert.Equal(back == "before" ? "alice" : "bob", await Js(t, cats, "rigGame().turn.nick"));
+        if (back == "after")
+        {
+            await Say("alice", "in");
+            Assert.True(await Type(t, "/blackjack next", cats));
+            Assert.Equal("pause", await Js(t, cats, "rigGame().phase"));
+            Assert.Equal("true", await Js(t, cats, "rigGame().players.some(p => p.nick === 'alice')"));
+        }
+    }, "\nnewDeck = () => '8 5 9 2 10 6 10 7'.split(' ').map(rank => ({ rank, suit: 'clubs' }));");
+
     [Fact]
     public void Blackjack_goes_on_without_who_does_not_answer() => OneThread.Run(() => WithBlackjack(async (t, server, cats, says) =>
     {
@@ -183,7 +216,6 @@ public sealed partial class ScriptTests
         await says(@"Round 1 of 3\. .* me, you have 13\. Hit or stay\?");
         await server.Send(":alice!a@h PART #cats");
         await Until(t, () => cats.People.Count == 3, "alice to be gone");
-        await Said(t, server, cats, "bob out");
         Assert.True(await Type(t, "/blackjack next", cats));
         await says(@"me stays with 13\. bob, you have 16\. Hit or stay\?");
         await Said(t, server, cats, "bob out");
