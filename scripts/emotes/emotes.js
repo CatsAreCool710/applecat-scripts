@@ -1,7 +1,7 @@
 // Faces made of signs: /shrug, /tableflip, /unflip, /lenny, /disapprove, /facepalm, /rage, and many more with /face
 // @version 1.3.1
 // @change 1.3.1 A mistyped option is explained and not sent
-// @change 1.3.0 New: /face with 30 more faces, such as /face wave
+// @change 1.3.0 New: /face with 32 more faces, such as /face wave
 // @change 1.3.0 /tableflip -at ann throws the table at someone
 // @change 1.2.0 /help script emotes tells how to use it, with examples of its commands
 // @change 1.1.0 New: /facepalm and /rage

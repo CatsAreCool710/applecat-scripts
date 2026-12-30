@@ -6,7 +6,7 @@
 
 ## 1.3.0
 
-- New: /face with 30 more faces, such as /face wave.
+- New: /face with 32 more faces, such as /face wave.
 - /tableflip -at ann throws the table at someone.
 
 ## 1.2.0
