@@ -1,5 +1,7 @@
 // Play Unscramble in a channel with /unscramble. The first to find the word gets the point
-// @version 1.3.1
+// @version 1.4.0
+// @change 1.4.0 A setting shows the letters as colored tiles to those who see the channel, with the same words. It is off at first
+// @change 1.4.0 Reading a long web page for words never keeps AppleCat busy, also on a slow computer
 // @change 1.3.1 Unwanted words don't come again
 // @change 1.3.1 Tab offers the next word of its commands
 // @change 1.3.1 Says when you were kicked from the channel, and not that you left
@@ -36,6 +38,7 @@ No site is asked, except with /unscramble from, which gets the page that you nam
 - \`/set unscramble.seconds 45\`: gives more time for each word
 - \`/set unscramble.hints off\`: doesn't tell the first letter
 - \`/set unscramble.source about music\`: plays with words about music when you don't say
+- \`/set unscramble.inked on\`: the channel sees each letter as a yellow tile
 See: wordchain, trivia
 
 ## /unscramble
@@ -72,6 +75,7 @@ const between = { commas: ", ", dashes: " - ", dots: ". ", spaces: " " };
 const separator = applecat.setting("separator", { about: "What is between the letters", default: "commas", choices: Object.keys(between) });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says unscramble help during a game", default: true });
 const source = applecat.setting("source", { about: "Where words come from when you don't say, such as about music, or from and the address of a page. Empty for the game's own words", default: "" });
+const inked = applecat.setting("inked", { about: "Show the letters as colored tiles to those who see the channel, with the same words", default: false });
 const usual = 5;
 const most = 50;
 // What they are, and the words. No other word has the same letters as one of these.
@@ -132,12 +136,20 @@ const ready = Promise.all([linesOf("subjects.txt"), linesOf("alike.txt")]).then(
     alike.set(sorted(group[0]), group);
   }
 }).catch(mistake => applecat.print(`The word lists of unscramble can't be read: ${why(mistake)}`));
-// What a page says, without its code and menus. It goes through it once, so that no page can take long.
-const textOf = page => {
+const breathe = () => new Promise(done => applecat.after(0, done));
+// What a page says, without its code and menus. It goes through it once and in parts, so that no page keeps the
+// program busy, also on a slow computer.
+const textOf = async page => {
   const [start, ...parts] = page.slice(0, 500_000).split("<", 50_000);
   const texts = [start];
   let skipped = "";
+  let began = Date.now();
   for (const part of parts) {
+    if (Date.now() - began > 200) {
+      await breathe();
+      began = Date.now();
+    }
+
     const [, isEnd, name] = /^(\/?)([a-z!?][a-z0-9]{0,15})/i.exec(part) ?? [];
     const tag = name?.toLowerCase();
     if (skipped) {
@@ -160,13 +172,15 @@ const wordsFrom = async address => {
     throw new Error(`the site answered ${answer.status}`);
   }
 
-  return [...new Set(textOf(await answer.text()).match(/(?<![\p{L}\p{N}'_-])\p{Ll}{6,12}(?![\p{L}\p{N}'_-])/gu) ?? [])].filter(isWord);
+  return [...new Set((await textOf(await answer.text())).match(/(?<![\p{L}\p{N}'_-])\p{Ll}{6,12}(?![\p{L}\p{N}'_-])/gu) ?? [])].filter(isWord);
 };
 const end = (where, game, start) => {
   games.drop(game);
   return where.say(`${start} ${ranked(game.scores) ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
 };
-const spelled = letters => letters.join(between[separator.value] ?? between.commas);
+// For who looks at the channel. The words stay the same, since many people listen or see no colors.
+const ink = (color, text) => inked.value ? `\x03${color}${text}\x0f` : text;
+const spelled = letters => letters.map(l => ink("01,08", l)).join(between[separator.value] ?? between.commas);
 const lettersOf = ({ kind, word, letters }) => `${kind}, ${count([...word].length, "letter")}: ${spelled(letters)}`;
 // For everyone in the channel, in one message.
 const howToPlay = time => `How to play Unscramble: the letters of a word are mixed up. Put them in order, and say just that word here. The first to find it gets a point. There are ${count(time, "second")} for each word${hints.value ? ", and a hint at half time" : ""}.`;
@@ -213,7 +227,7 @@ const next = (where, game) => {
   const timeUp = there => {
     const { word } = game.asked;
     game.asked = null;
-    there.say(`Time's up. The word was: ${word}.`);
+    there.say(`Time's up. The word was: ${ink("00,03", word)}.`);
     games.later(game, 5, again => next(again, game));
   };
 
@@ -244,7 +258,7 @@ const answered = (game, { text, nick, key }) => {
 
   // After what they said is in the list.
   games.later(game, 0, there => {
-    there.say(`${nick} found it: ${word}. That's ${count(total, "point")}.`);
+    there.say(`${nick} found it: ${ink("00,03", word)}. That's ${count(total, "point")}.`);
     games.later(game, 5, again => next(again, game));
   });
 };

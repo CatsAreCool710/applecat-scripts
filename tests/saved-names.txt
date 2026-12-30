@@ -229,6 +229,7 @@ trout /trout
 unscramble /unscramble
 unscramble unscramble.helps
 unscramble unscramble.hints
+unscramble unscramble.inked
 unscramble unscramble.seconds
 unscramble unscramble.separator
 unscramble unscramble.separator = commas
