@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using AppleCat.Core;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -26,6 +27,30 @@ public sealed partial class ScriptTests
     [InlineData("/wordchain stop", "^Word Chain is played in a channel$")]
     [InlineData("/wordchain help channel", "^Word Chain is played in a channel$")]
     public void What_wordchain_cannot_do_is_told(string typed, string expected) => Commands_answer("wordchain", typed, expected, isDone: false);
+
+    [Fact]
+    public void Undo_takes_the_point_from_the_name_that_earned_it() => WithGame("wordchain", async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        t.Network.Handle(new NickChangedEvent("alice", "ally", ["#cats"], false));
+        Assert.Equal("ally", await Js(t, cats, "rigGame().chain.at(-1).key"));
+        Assert.Equal("alice", await Js(t, cats, "Object.keys(kept.get(rigGame().place).points).join()"));
+        Assert.True(await Type(t, "/wordchain undo", cats));
+        Assert.Equal("", await Js(t, cats, "Object.keys(rigGame().scores).join()"));
+        Assert.Equal("", await Js(t, cats, "Object.keys(kept.get(rigGame().place).points).join()"));
+    });
+
+    [Fact]
+    public void Undo_keeps_the_name_of_an_earlier_winner() => WithGame("wordchain", async (t, cats, game, answer, taken) =>
+    {
+        await Js(t, cats, "kept.change(rigGame().place, { longest: 2, points: scores() }, its => give(its.points, 'alice', 'alice', 3))");
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        t.Network.Handle(new NickChangedEvent("alice", "ally", ["#cats"], false));
+        Assert.True(await Type(t, "/wordchain undo", cats));
+        Assert.Equal("alice,3", await Js(t, cats, "Object.values(kept.get(rigGame().place).points.alice).join()"));
+    });
 
     /// <summary>A channel with a game in it, whose clock only goes on with /pass SECONDS.</summary>
     private async Task WithChain(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 5 ? 100 : 0.01", bool checks = false)

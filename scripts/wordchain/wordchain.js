@@ -79,9 +79,9 @@ const kept = keptByPlace("kept", (one, other) => {
   Object.entries(other.points).forEach(([key, { nick, points: more }]) => give(points, key, nick, more));
   return { longest: Math.max(one.longest, other.longest), points };
 }, its => ({ longest: its.longest, points: scores(its.points) }));
-const countFor = (game, { key, nick }, points) => {
+const countFor = (game, { key, nick, credited = key }, points) => {
   give(game.scores, key, nick, points);
-  kept.change(game.place, { longest: 0, points: scores() }, its => give(its.points, key, nick, points));
+  kept.change(game.place, { longest: 0, points: scores() }, its => give(its.points, credited, points < 0 ? its.points[credited]?.nick ?? nick : nick, points));
 };
 const games = channelGames({
   name: "Word Chain",
@@ -185,7 +185,7 @@ const add = (game, { word, written, nick, key }) => {
   }
 
   game.used.add(word);
-  game.chain.push({ word: written, key, nick });
+  game.chain.push({ word: written, key, nick, credited: key });
   game.fresh.push(written);
   game.note = "";
   countFor(game, { key, nick }, 1);
