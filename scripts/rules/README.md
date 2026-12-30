@@ -10,7 +10,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/rules`: Shows your rules, where you can add, change and remove them.
 - `/rules add [-in CHANNEL] [-from NICK] [-new TIME] [-join] WORDS = COMMAND`: Makes a rule.
-- `/rules remove NUMBER`, `/rules on NUMBER` and `/rules off NUMBER`: Take one out, or turn it on or off.
+- `/rules remove NUMBER`, `/rules on NUMBER` and `/rules off NUMBER`: Take one out, or turn it on or off. If the rule was there both on and off, only the one you chose stays. AppleCat gives you its number.
 
 A `*` in the words stands for anything. Without one, they can be anywhere in a message. `-in` is for one channel, `-from` for a nick, which can have a `*` too, and `-new` for people who joined not longer ago than that. With `-join` the rule is for people who join, and the words are for their nick.
 

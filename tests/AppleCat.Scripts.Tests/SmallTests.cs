@@ -297,6 +297,45 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
+    public void A_rule_whose_words_start_with_off_is_not_an_off_copy() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "rules", """
+            applecat.command("result", (_, where) => where.print(rules.all.map(textOf).join(" | ")));
+            """);
+        Assert.True(await Type(t, "/rules add hi = /echo hello", cats));
+        Assert.True(await Type(t, "/rules add off hi = /echo hello", cats));
+        Assert.False(await Type(t, "/rules off 1", cats));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("hi = /echo hello | off hi = /echo hello", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData(1, "off", "")]
+    [InlineData(2, "on", "hello")]
+    public void A_rule_that_is_already_there_keeps_just_one_number(int number, string state, string expected) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "rules", """
+            applecat.after = (_, run) => { run(); return 1; };
+            let heard = "";
+            applecat.command("heard", text => { heard += text; });
+            applecat.command("result", (_, where) => where.print(rules.length + ":" + heard));
+            """);
+        Assert.True(await Type(t, "/rules add hi = /heard hello", cats));
+        Assert.True(await Type(t, "/rules add -off hi = /heard hello", cats));
+        Assert.True(await Type(t, $"/rules {state} {number}", cats));
+        Assert.StartsWith($"Rule 1 is {state}:", Last(t), StringComparison.Ordinal);
+        t.Network.Handle(In("#cats", "ann", "hi"));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("1:" + expected, Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
     public void Rules_run_commands_for_what_others_say_and_never_what_they_say() => OneThread.Run(async () =>
     {
         await using var t = App();
