@@ -15,7 +15,7 @@
 // It notes the last thing that each nick did, on this computer only.
 
 applecat.help(`
-It knows what happened where you were since you installed it: messages, joining, leaving, quitting, kicks and new nicks. It keeps only the last thing that each nick did, on this computer.
+It knows what happened where you were since you installed it: messages, joining, leaving, quitting, kicks and new nicks. It keeps only the last thing that each nick did, on this computer. What someone said is only kept where your history is. With \`/set keep_history off\` it keeps only when and where, and nothing of what is encrypted but when.
 - \`/seen ann\`: tells you when ann was last seen, and doing what
 See: whowas, lastlog
 
@@ -30,6 +30,7 @@ const most = 3000;
 const longest = 30 * 86_400_000;
 let seen = store.get("seen", {});
 let isChanged = false;
+let hasForgotten = false;
 
 // Before 1.0.3 a private message that was shown in a channel could be among them.
 if (store.get("form", 1) < 2) {
@@ -43,6 +44,20 @@ const upgrade = () => { seen = applecat.rekey(seen, (one, other) => one.at > oth
 upgrade();
 applecat.on("ready", upgrade);
 const keyOf = (network, nick) => `${network.key}/${network.fold(nick)}`;
+// Where the user keeps no history, or it is encrypted, nothing stays of what was said, also from before that was so.
+const forget = () => {
+  const keeps = new Map();
+  for (const [key, one] of Object.entries(seen)) {
+    if (!one.said) continue;
+    const network = applecat.networks.find(n => key.startsWith(`${n.key}/`));
+    const place = `${network?.key} ${one.channel}`;
+    if (!keeps.has(place)) keeps.set(place, Boolean(network && one.channel && network.keepsHistory(one.channel) && !network.find(one.channel)?.isEncrypted));
+    if (!keeps.get(place)) {
+      delete one.said;
+      isChanged = hasForgotten = true;
+    }
+  }
+};
 const note = ({ network, time }, nick, doing, talk) => {
   const at = time ? time.getTime() : Date.now();
   const key = keyOf(network, nick);
@@ -54,6 +69,7 @@ const note = ({ network, time }, nick, doing, talk) => {
   }
 };
 const save = () => {
+  forget();
   if (!isChanged) {
     return;
   }
@@ -63,9 +79,12 @@ const save = () => {
   }
 
   store.set("seen", seen);
-  isChanged = false;
+  // The file from before stays beside the new one until the next time, and it has the words too.
+  if (hasForgotten) store.set("seen", seen);
+  isChanged = hasForgotten = false;
 };
 
+save();
 applecat.every(60, save);
 applecat.on("unload", save);
 
@@ -79,7 +98,8 @@ applecat.on("message", e => {
   if (!e.isPublic) {
     note(e, e.sender.name, "talking in private", { isPrivate: true });
   } else {
-    note(e, e.sender.name, `talking in ${e.where.name}`, { channel: e.where.name, said: e.kind === "action" ? `${e.sender.name} ${said}` : said });
+    const isKept = e.where.keepsHistory && !e.where.isEncrypted && !e.isEncrypted;
+    note(e, e.sender.name, `talking in ${e.where.name}`, { channel: e.where.name, ...(isKept && { said: e.kind === "action" ? `${e.sender.name} ${said}` : said }) });
   }
 });
 applecat.on("joined", e => note(e, e.user.nick, `joining ${e.channel}`, { channel: e.channel }));
@@ -104,6 +124,7 @@ applecat.command("seen", {
       return "That's you";
     }
 
+    forget();
     const last = seen[keyOf(where.network, nick)];
 
     // Where someone is and what was said there isn't repeated in another place. Only you see it elsewhere.

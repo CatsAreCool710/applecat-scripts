@@ -75,6 +75,61 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
+    public void Where_no_history_is_kept_seen_keeps_no_words() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var dogs = t.Network.Open("#dogs", ConversationKind.Channel);
+        var it = Install(t, "seen");
+        string Kept() => string.Concat(Directory.EnumerateFiles(Path.Combine(_folder, "data", "scripts", "data", "seen")).Select(File.ReadAllText));
+        async Task Seen(string nick, string doing)
+        {
+            Assert.True(await Type(t, "/seen " + nick, cats));
+            Assert.Equal($"{nick} was last seen just now, {doing}", Last(t));
+        }
+
+        // Kept while the history was on, in one channel and the other.
+        t.Network.Handle(In("#cats", "alice", "about the blue vase"));
+        t.Network.Handle(In("#dogs", "bob", "about the red vase"));
+        t.App.Extensions.Unload(it);
+        Assert.Contains("blue vase", Kept(), StringComparison.Ordinal);
+        Assert.Contains("red vase", Kept(), StringComparison.Ordinal);
+
+        // Off for one of them, what was said there goes as soon as the script starts.
+        Assert.True(await Type(t, "/channel set #cats -keep_history off", cats) || await Type(t, "/set keep_history off", cats));
+        Assert.False(t.Network.KeepsHistory("#cats"));
+        it = Install(t, "seen");
+        await Until(t, () => !Kept().Contains("blue vase", StringComparison.Ordinal), "the words are gone");
+        await Seen("alice", "talking in #cats");
+
+        t.Network.Handle(In("#cats", "carol", "about the green vase"));
+        await Seen("carol", "talking in #cats");
+
+        // While it runs, too.
+        t.App.Preferences.KeepsHistory = true;
+        t.Network.Config.KeepsHistory = null;
+        t.Network.Handle(In("#dogs", "bob", "about the white vase"));
+        await Seen("bob", "talking in #dogs: about the white vase");
+        t.App.Preferences.KeepsHistory = false;
+        await Seen("bob", "talking in #dogs");
+
+        // An encrypted channel, also when scripts may read it.
+        t.App.Preferences.KeepsHistory = true;
+        t.App.Preferences.ScriptsReadEncrypted = true;
+        t.Network.Handle(In("#dogs", "dave", "about the black vase"));
+        Assert.True(Commands.SetKey(t.Network, "#dogs", "correct-horse"));
+        await Seen("dave", "talking in #dogs");
+        t.Network.Handle(In("#dogs", "erin", "about the grey vase") with { IsEncrypted = true });
+        await Seen("erin", "talking in private");
+        t.Network.Handle(In("#dogs", "frank", "about the grey vase"));
+        await Seen("frank", "talking in #dogs");
+        t.App.Extensions.Unload(it);
+        Assert.DoesNotContain("vase", Kept(), StringComparison.Ordinal);
+        Assert.Contains("talking in #dogs", Kept(), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
     public void A_note_stays_with_the_account_it_was_about() => OneThread.Run(async () =>
     {
         await using var t = App();
