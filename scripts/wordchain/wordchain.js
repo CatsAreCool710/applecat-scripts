@@ -1,5 +1,6 @@
 // Play Word Chain in a channel with /wordchain. Each word begins with the last letter of the one before
-// @version 1.2.1
+// @version 1.3.0
+// @change 1.3.0 A setting shows new words and the next letter in color to those who see the channel, with the same words. It is off at first
 // @change 1.2.1 Undo takes the point from the right player after a change of nick
 // @change 1.2.1 Unwanted words don't come again
 // @change 1.2.1 Your moves wait for the connection to come back, and the game isn't lost
@@ -31,6 +32,7 @@ Everyone in the channel can play, you too, by just saying a word. When others pl
 - \`/set wordchain.seconds 45\`: gives more time for each word
 - \`/set wordchain.letters 5\`: only counts words with 5 letters or more
 - \`/set wordchain.checks off\`: counts words that aren't in the dictionary too, such as for a game in another language
+- \`/set wordchain.inked on\`: the channel sees new words on blue, and the next letter on yellow
 See: unscramble, trivia
 
 ## /wordchain
@@ -50,6 +52,7 @@ const warning = applecat.setting("warning", { about: "Tell how much time is left
 const letters = applecat.setting("letters", { about: "How many letters a word needs at least", default: 3, least: 2, most: 8 });
 const checks = applecat.setting("checks", { about: "Only count words that are in the dictionary, with the right spelling", default: true });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says wordchain help during a game", default: true });
+const inked = applecat.setting("inked", { about: "Show new words and the next letter in color to those who see the channel, with the same words", default: false });
 // Not more often than this, so that a fast game doesn't flood the channel.
 const gap = 2_000;
 
@@ -102,20 +105,23 @@ const games = channelGames({
   },
   help: game => howToPlay(game.seconds),
   helps: () => helps.value,
-  again: game => `The last word is ${game.chain.at(-1).word}. Next letter: ${letterOf(game)}.`,
+  again: game => `The last word is ${worded(game.chain.at(-1).word)}. Next letter: ${letterOf(game)}.`,
   ended: game => {
     applecat.stop(game.telling ?? 0);
     applecat.stop(game.noting ?? 0);
   },
 });
-const letterOf = game => lastOf(game.chain.at(-1).word).toUpperCase();
+// For who looks at the channel. The words stay the same, since many people listen or see no colors.
+const ink = (color, text) => inked.value ? `\x03${color}${text}\x0f` : text;
+const worded = word => ink("00,02", word);
+const letterOf = game => ink("01,08", lastOf(game.chain.at(-1).word).toUpperCase());
 // Says what is new. Without anyone's nick, as that would call them with every word.
 const tell = (where, game) => {
   applecat.stop(game.telling ?? 0);
   game.telling = null;
   const news = [];
   if (game.fresh.length > 0) {
-    news.push(`${game.fresh.join(", ")}. Next letter: ${letterOf(game)}`);
+    news.push(`${game.fresh.map(worded).join(", ")}. Next letter: ${letterOf(game)}`);
   }
 
   if (game.note) {
@@ -156,7 +162,7 @@ const end = (where, game, start) => {
     kept.change(game.place, { longest: 0, points: scores() }, its => { its.longest = length; });
   }
 
-  return where.say(`${start} The chain has ${count(length, "word")}, and the last was ${game.chain.at(-1).word}.${longest > 0 && length > longest ? " It is the longest here so far!" : ""} Points: ${ranked(game.scores)}.`);
+  return where.say(`${start} The chain has ${count(length, "word")}, and the last was ${worded(game.chain.at(-1).word)}.${longest > 0 && length > longest ? " It is the longest here so far!" : ""} Points: ${ranked(game.scores)}.`);
 };
 const wait = game => games.time(game, game.seconds, where => end(where, game, "Time's up."), {
   warning: warning.value, warn: () => `${count(warning.value, "second")} left for a word with ${letterOf(game)}`,
@@ -261,7 +267,7 @@ applecat.command("wordchain", {
       case "stop":
         return end(where, game, "The game was stopped.");
       case "again":
-        where.print(`The last word is ${game.chain.at(-1).word}. Next letter: ${letterOf(game)}. ${count(games.leftOf(game), "second")} left`);
+        where.print(`The last word is ${worded(game.chain.at(-1).word)}. Next letter: ${letterOf(game)}. ${count(games.leftOf(game), "second")} left`);
         return;
       case "undo": {
         if (game.chain.length === 1) {
@@ -274,7 +280,7 @@ applecat.command("wordchain", {
         countFor(game, last, -1);
         wait(game);
         game.told = Date.now();
-        return where.say(`${word} doesn't count. Back to ${game.chain.at(-1).word}. Next letter: ${letterOf(game)}`);
+        return where.say(`${word} doesn't count. Back to ${worded(game.chain.at(-1).word)}. Next letter: ${letterOf(game)}`);
       }
       case "scores": {
         const { longest, points } = kept.get(place) ?? { longest: 0, points: {} };
@@ -317,7 +323,7 @@ applecat.command("wordchain", {
     const started = { seconds: time, chain: [{ word }], used: new Set([word]), scores: scores(), allowed: new Set(), fresh: [], note: "", noted: 0, told: Date.now() };
     return games.begin(where, started, () => {
       wait(started);
-      return where.say(`Word Chain! Say one word that begins with the last letter of the word before, such as cat, tiger, rabbit. There are ${count(time, "second")} for each.${helps.value ? " For help, say: wordchain help." : ""} The first word is ${word}. Next letter: ${letterOf(started)}`);
+      return where.say(`Word Chain! Say one word that begins with the last letter of the word before, such as cat, tiger, rabbit. There are ${count(time, "second")} for each.${helps.value ? " For help, say: wordchain help." : ""} The first word is ${worded(word)}. Next letter: ${letterOf(started)}`);
     });
   },
 });

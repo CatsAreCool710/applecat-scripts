@@ -1,5 +1,9 @@
 # What is new in wordchain
 
+## 1.3.0
+
+- A setting shows new words and the next letter in color to those who see the channel, with the same words. It is off at first: `/set wordchain.inked on`.
+
 ## 1.2.1
 
 - Undo takes the point from the right player after a change of nick

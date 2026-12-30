@@ -51,6 +51,7 @@ They are on a page of their own in the settings, and `/set wordchain.seconds 60`
 - **How many letters a word needs at least** (`wordchain.letters`): 3 unless you change it, from 2 to 8
 - **Only count words that are in the dictionary, with the right spelling** (`wordchain.checks`): on unless you change it
 - **Tell the channel how to play when someone there says wordchain help during a game** (`wordchain.helps`): on unless you change it
+- **Show new words and the next letter in color to those who see the channel, with the same words** (`wordchain.inked`): off unless you change it. New words are white on blue, and the next letter is black on yellow. The words stay the same, so nobody who listens misses anything.
 
 ## License
 

@@ -286,8 +286,8 @@ public sealed partial class ScriptTests
               where.print(`known ${words.has("{{word}}") || "false " + meant("{{word}}").join()}`.trim());
             });
             """);
-        await Type(t, "/look");
-        await Until(t, () => t.Failures.Count > 0 || Last(t).StartsWith("known", StringComparison.Ordinal), "the answer");
+        _ = Type(t, "/look");
+        await Until(t, () => t.Failures.Count > 0 || (t.Listener.Said.Count > 0 && Last(t).StartsWith("known", StringComparison.Ordinal)), "the answer");
         Assert.Empty(t.Failures);
         Assert.Equal("known " + expected, Last(t));
     });
@@ -353,4 +353,21 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
         Assert.Equal("known true true 150  150", Last(t));
     });
+
+    /// <summary>The words are the same with colors and without, as many people listen to a channel.</summary>
+    [Fact]
+    public void A_chain_of_words_can_be_seen_in_color() => OneThread.Run(() => WithChain(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set wordchain.inked on", cats));
+        Assert.True(await Type(t, "/wordchain", cats));
+        await says("Word Chain! .* The first word is \u000300,02kitten\u000f\\. Next letter: \u000301,08N\u000f");
+        await server.Send(":alice!a@h PRIVMSG #cats :night");
+        await says("\u000300,02night\u000f\\. Next letter: \u000301,08T\u000f");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.EndsWith("night. Next letter: T", StringComparison.Ordinal)), "the same words");
+        Assert.True(await Type(t, "/wordchain again", cats));
+        Assert.Matches(@"^The last word is night\. Next letter: T\. \d+ seconds left$", Last(t));
+        Assert.True(await Type(t, "/wordchain stop", cats));
+        await says(".* The chain has 1 word, and the last was \u000300,02night\u000f\\..*");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains('\u0003', StringComparison.Ordinal));
+    }));
 }
