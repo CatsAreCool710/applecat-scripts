@@ -23,6 +23,7 @@ Each channel and private chat has quotes of its own. What you add, find and dele
 - \`/quotes add <ann> cats are liquid\`: keeps one
 - \`/quotes find liquid\`: shows you those with that word, and their numbers. Without a word, it shows all of them
 - \`/quotes delete 3\`: deletes the third. Those after it move up by one
+- \`/quotes drop Work\`: asks before deleting the old quotes kept under that name in all buffers
 - \`/quotes take Work\`: takes over what the first versions kept for a network called Work. Until then, /quotes find shows those to you
 `);
 
@@ -39,12 +40,12 @@ const oldOf = where => {
   const end = `/${where.name.toLowerCase()}`;
   return oldKeys().filter(key => key.endsWith(end)).map(key => ({ name: key.slice(0, -end.length), quotes: store.get(key, []) }));
 };
-const tellOf = old => old.map(({ name, quotes }) => `${count(quotes.length, "quote")} from a network called ${name} ${quotes.length === 1 ? "is" : "are"} kept. Is ${name} this network? Then type /quotes take ${name}`);
+const tellOf = old => old.map(({ name, quotes }) => `${count(quotes.length, "quote")} from a network called ${name} ${quotes.length === 1 ? "is" : "are"} kept. Is ${name} this network? Then type /quotes take ${name}. To delete the old quotes, type /quotes drop ${name}`);
 
 applecat.command("quotes", {
-  usage: "[NUMBER, add TEXT, find WORD, delete NUMBER or take NETWORK]",
+  usage: "[NUMBER, add TEXT, find WORD, delete NUMBER, take NETWORK or drop NETWORK]",
   about: "Says one of the quotes kept for this channel, or keeps, finds or deletes one. take makes those quotes of this network that the first versions kept for a network of that name",
-  run(text, where) {
+  async run(text, where) {
     const quotes = quotesOf(where);
     const [, word, rest] = /^(\S*)\s*([^]*)$/.exec(text.replace(/\s*\n\s*/g, " "));
     switch (word.toLowerCase()) {
@@ -65,14 +66,35 @@ applecat.command("quotes", {
         return found.length > 0 || old.length > 0 || `No quote here has ${rest} in it`;
       }
 
+      case "drop":
       case "take": {
+        const drop = word.toLowerCase() === "drop";
+        if (drop && !rest) return "Usage: /quotes drop NETWORK";
         const network = where.network;
         const name = rest || network.name;
         const start = `${name.toLowerCase()}/`;
         // A name can have a / in it too, and then the rest isn't a channel or nick.
-        const taken = oldKeys().filter(key => key.startsWith(start)).map(key => ({ key, place: key.slice(start.length) })).filter(({ place }) => network.isChannel(place) || !place.includes("/"));
+        const old = () => oldKeys().filter(key => key.startsWith(start)).map(key => ({ key, place: key.slice(start.length) })).filter(({ place }) => network.isChannel(place) || !place.includes("/"));
+        const taken = old();
         if (taken.length === 0) {
           return `No quotes are kept for a network called ${name}`;
+        }
+
+        if (drop) {
+          const before = taken.map(({ key }) => store.get(key, []));
+          const amount = count(before.reduce((n, lines) => n + lines.length, 0), "quote");
+          if (!await applecat.confirm("Delete old quotes", `Delete ${amount} kept for a network called ${name}, in all buffers? This can't be undone.`, "Delete")) {
+            where.print("No quotes deleted");
+            return;
+          }
+
+          if (JSON.stringify(old()) !== JSON.stringify(taken) || JSON.stringify(taken.map(({ key }) => store.get(key, []))) !== JSON.stringify(before)) {
+            return "The quotes changed. Nothing was deleted";
+          }
+
+          taken.forEach(({ key }) => store.remove(key));
+          where.print(`Deleted ${amount} kept for a network called ${name}`);
+          return;
         }
 
         let many = 0;

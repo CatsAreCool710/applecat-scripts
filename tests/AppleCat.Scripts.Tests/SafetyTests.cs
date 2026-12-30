@@ -345,7 +345,7 @@ public sealed partial class ScriptTests
         Assert.Equal(
         [
             "Not used: #cats on a network called net: Hi", "Not used: #cats on a network called my/work: To work",
-            "Is net this network? Then type /greet take net", "Is my/work this network? Then type /greet take my/work",
+            "Is net this network? Then type /greet take net. To delete the old greetings, type /greet drop net", "Is my/work this network? Then type /greet take my/work. To delete the old greetings, type /greet drop my/work",
         ], cats.Lines.TakeLast(4).Select(l => l.PlainText));
         Assert.True(await Type(t, "/greet take", cats));
         Assert.Equal("Those who join #cats on this network are greeted now", Last(t));
@@ -377,8 +377,8 @@ public sealed partial class ScriptTests
             """);
         Assert.False(await Type(t, "/quotes 1", cats));
         Assert.False(await Type(t, "/quotes", cats));
-        Assert.Equal("2 quotes from a network called net are kept. Is net this network? Then type /quotes take net. "
-            + "1 quote from a network called work is kept. Is work this network? Then type /quotes take work. /quotes find shows them", Last(t));
+        Assert.Equal("2 quotes from a network called net are kept. Is net this network? Then type /quotes take net. To delete the old quotes, type /quotes drop net. "
+            + "1 quote from a network called work is kept. Is work this network? Then type /quotes take work. To delete the old quotes, type /quotes drop work. /quotes find shows them", Last(t));
 
         // A new one doesn't take them along.
         Assert.True(await Type(t, "/quotes add <alice> new", cats));

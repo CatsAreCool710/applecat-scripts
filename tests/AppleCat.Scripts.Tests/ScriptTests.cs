@@ -438,6 +438,61 @@ public sealed partial class ScriptTests : IDisposable
         Assert.True(await Type(t, "/replace"));
     });
 
+    [Theory]
+    [InlineData("greet", "greet", "1 greeting")]
+    [InlineData("quote", "quotes", "2 quotes")]
+    public void Dropping_old_entries_spares_the_new_ones_and_other_networks(string script, string command, string amount) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        t.App.Extensions.Unload(Install(t, script, script == "greet"
+            ? """store.set("greetings", { "work/#cats": "Old", "work/#dogs": "Woof", "my/work/#cats": "Other" });"""
+            : """store.set("work/#cats", ["Old"]); store.set("work/#dogs", ["Woof"]); store.set("work/side/#cats", ["Other"]);"""));
+        Install(t, script, """
+            let yes = false;
+            applecat.confirm = async (title, text) => { applecat.current.print(title + " " + text); return yes; };
+            applecat.command("agree", () => { yes = true; });
+            """);
+        var greet = script == "greet";
+        Assert.True(await Type(t, greet ? "/greet #cats New" : "/quotes add New", cats));
+        if (greet)
+        {
+            Assert.True(await Type(t, "/greet take Work", cats));
+            Assert.Contains("#cats has a greeting on this network already", Last(t), StringComparison.Ordinal);
+        }
+
+        async Task<string[]> List()
+        {
+            var start = cats.Lines.Count;
+            Assert.True(await Type(t, greet ? "/greet" : "/quotes find", cats));
+            return [.. cats.Lines.Skip(start).Select(l => l.PlainText)];
+        }
+
+        var before = await List();
+        Assert.Contains(before, line => line.Contains("/" + command + " drop work", StringComparison.Ordinal));
+        var at = cats.Lines.Count;
+        await Type(t, $"/{command} drop Work", cats);
+        Assert.Contains(cats.Lines.Skip(at), line => line.PlainText.Contains(amount, StringComparison.Ordinal));
+        Assert.Equal(before, await List());
+        await Type(t, "/agree", cats);
+        Assert.True(await Type(t, $"/{command} drop Work", cats));
+        Assert.Contains(amount, Last(t), StringComparison.Ordinal);
+        var after = await List();
+        Assert.DoesNotContain(after, line => line.Contains("Old", StringComparison.Ordinal) || line.EndsWith("drop work", StringComparison.Ordinal));
+        Assert.Contains(after, line => line.EndsWith("New", StringComparison.Ordinal));
+        Assert.Contains(after, line => line.EndsWith("Other", StringComparison.Ordinal));
+        if (greet)
+        {
+            Assert.Contains(after, line => line.EndsWith("Woof", StringComparison.Ordinal));
+        }
+        else
+        {
+            Assert.False(await Type(t, "/quotes take Work", cats));
+        }
+
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Quotes_are_kept_found_and_deleted() => OneThread.Run(async () =>
     {

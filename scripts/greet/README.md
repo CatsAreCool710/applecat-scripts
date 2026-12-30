@@ -16,6 +16,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/greet [#CHANNEL MESSAGE]`: Sends a notice to people who join a channel, with {nick} for their nick. Alone, it lists your greetings.
 - `/greet #CHANNEL off`: Deletes the greeting of a channel on this network. Only when there is none, it deletes what is listed as not used for that channel, and says so.
+- `/greet drop NETWORK` asks before deleting the unused greetings kept by that network name. Current greetings stay as they are.
 - `/greet take [NETWORK]`: Uses greetings on this network that the first versions kept for a network of that name. Without a name, it is the name of this one.
 
 One that is listed as not used was for a network that isn't here any more, or the first versions kept it by the name of its network. Another network can have that name now, so it waits until you say with `/greet take` that this is the one. You can also type it again where you want it, or delete it.
