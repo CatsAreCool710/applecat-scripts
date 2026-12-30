@@ -225,7 +225,7 @@ ${checks.value ? "- It has to be an English word with the right spelling\n" : ""
 applecat.command("wordchain", {
   usage: "[time SECONDS], or stop, again, undo, allow WORD, scores, help, or help channel",
   about: "Starts a chain of words here, where each word begins with the last letter of the one before. time is how long there is for each word. stop ends it, again tells only you the last word and the next letter, undo takes the last word away, allow lets a word count in this game that isn't in the dictionary, scores tells the longest chain and who has the most points here, and help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["time", "stop", "again", "undo", "allow", "scores", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  complete: ws => ws.length === 1 ? ["time", "stop", "again", "undo", "allow", "scores", "help"] : ws.length === 2 && ws[1].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const what = text.trim().toLowerCase().replace(/\s+/g, " ");
     if (what === "help") {

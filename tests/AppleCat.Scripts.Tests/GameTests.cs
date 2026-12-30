@@ -113,6 +113,61 @@ public sealed partial class ScriptTests
     });
 
     [Theory]
+    [InlineData("blackjack", "help", "channel")]
+    [InlineData("blanks", "help", "channel")]
+    [InlineData("eights", "help", "channel")]
+    [InlineData("eights", "alone", "chain")]
+    [InlineData("hash", "-send", "sha256")]
+    [InlineData("rather", "help", "channel")]
+    [InlineData("sayas", "-remove", "molly")]
+    [InlineData("tribes", "new", "farmers")]
+    [InlineData("tribes", "vote", "hard")]
+    [InlineData("tribes", "together", "easy")]
+    [InlineData("tribes", "level", "normal")]
+    [InlineData("tribes", "seasons", "on")]
+    [InlineData("tribes", "name", "people")]
+    [InlineData("unscramble", "about", "anything")]
+    [InlineData("unscramble", "time 10 about", "anything")]
+    [InlineData("unscramble", "remove", "lollipop")]
+    [InlineData("unscramble", "help", "channel")]
+    [InlineData("wordchain", "help", "channel")]
+    public void Tab_offers_the_next_word_of_a_script_command(string script, string first, string expected) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, script);
+        if (script == "sayas")
+        {
+            Assert.True(await Type(t, "/sayas molly Mollie", cats));
+        }
+        else if (first == "remove")
+        {
+            Assert.True(await Type(t, "/unscramble add lollipop", cats));
+        }
+
+        var text = $"/{script} {first} ";
+        Assert.Contains(expected, Completion.Start(cats, text, text.Length)?.Choices ?? []);
+        text += expected[0];
+        Assert.Contains(expected, Completion.Suggest(cats, text, text.Length)?.Choices ?? []);
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Tab_offers_saved_games_for_play_and_delete() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "tribes");
+        Assert.True(await Type(t, "/tribes new farmers easy", cats));
+        foreach (var command in new[] { "/tribes play ", "/tribes delete " })
+        {
+            Assert.Single(Completion.Start(cats, command, command.Length)?.Choices ?? []);
+        }
+
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
     [MemberData(nameof(ChannelGames))]
     public void An_old_event_cannot_change_a_game(string name) => WithGame(name, async (t, cats, game, answer, taken) =>
     {

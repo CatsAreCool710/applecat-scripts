@@ -249,8 +249,8 @@ const answered = (game, { text, nick, key }) => {
 applecat.command("unscramble", {
   usage: "[NUMBER] [time SECONDS] [about SUBJECT, or from ADDRESS], or stop, again, scores, help, help channel, add WORDS, or remove WORDS",
   about: "Starts a game of 5 mixed-up words here, or as many as you say. time is how long there is for each word, about takes words about a subject, such as music, or about anything, and from takes those of a web page. stop ends it, again tells only you the letters once more, scores tells who has the most points here, add keeps words of your own and remove takes them out, and help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.at(-2)?.toLowerCase() === "about" ? ["anything", ...subjects.map(s => s.names.find(n => !n.includes(" ")))] : ws.length === 1 ? ["time", "about", "from", "stop", "again", "scores", "help", "add", "remove"]
-    : ws[0].toLowerCase() === "remove" ? own : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  complete: ws => ws.at(-1)?.toLowerCase() === "about" ? ["anything", ...subjects.map(s => s.names.find(n => !n.includes(" ")))] : ws.length === 1 ? ["time", "about", "from", "stop", "again", "scores", "help", "add", "remove"]
+    : ws[1].toLowerCase() === "remove" ? own : ws.length === 2 && ws[1].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const [, first, rest] = /^(\S*)\s*([^]*)$/.exec(text.trim());
     const what = first.toLowerCase();

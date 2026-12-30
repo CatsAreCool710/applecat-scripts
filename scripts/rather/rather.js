@@ -269,7 +269,7 @@ const mine = applecat.list("My questions for Would You Rather", {
 applecat.command("rather", {
   usage: "[gross] [QUESTIONS] [time SECONDS], or ask ONE or OTHER, next, again, stop, add ONE or OTHER, list, remove TEXT, help, or help channel",
   about: "Asks this channel which of two things people would rather do or have. They say 1 or 2, and then hear what the others chose. gross asks only disgusting ones. ask asks only a question of yours, next goes on now, again tells only you the question, and stop ends the game. add keeps a question of yours for later games, list shows yours to add, change or remove them, and remove takes one out. help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["gross", "time", "ask", "next", "again", "stop", "add", "list", "remove", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  complete: ws => ws.length === 1 ? ["gross", "time", "ask", "next", "again", "stop", "add", "list", "remove", "help"] : ws.length === 2 && ws[1].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const [, first, rest] = /^(\S*)\s*([^]*)$/.exec(text.trim());
     const verb = first.toLowerCase();

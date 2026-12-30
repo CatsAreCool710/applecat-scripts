@@ -345,7 +345,7 @@ const stateOf = game => game.phase !== "play"
 applecat.command("blackjack", {
   usage: "[ROUNDS] [time SECONDS], or alone, hit, stay, next, again, stop, help, or help channel",
   about: "Plays the card game Blackjack in this channel. People say in to join, and then hit for another card or stay to keep what they have. Who is closer to 21 than the dealer, and not over it, gets a point. alone plays it with only you, in a window. hit and stay are your own choice, next deals now or goes on without an answer, again tells only you the cards, and stop ends the game. help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["alone", "hit", "stay", "next", "again", "stop", "time", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  complete: ws => ws.length === 1 ? ["alone", "hit", "stay", "next", "again", "stop", "time", "help"] : ws.length === 2 && ws[1].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const what = text.trim().toLowerCase().replace(/\s+/g, " ");
     if (what === "help") {
