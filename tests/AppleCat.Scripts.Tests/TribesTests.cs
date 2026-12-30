@@ -41,6 +41,22 @@ public sealed partial class ScriptTests
         return Last(t)["known ".Length..];
     }
 
+    /// <summary>Play a few moves per call so even a whole game on a busy computer stays within the script's time limit.</summary>
+    private async Task<string> GameOfTribes(string level, string run)
+    {
+        await using var t = App();
+        Install(t, "tribes", Players(level) + run);
+        do
+        {
+            Assert.True(await Type(t, "/look"));
+            Assert.Empty(t.Failures);
+        }
+        while (Last(t) == "more turns");
+
+        Assert.StartsWith("known ", Last(t), StringComparison.Ordinal);
+        return Last(t)["known ".Length..];
+    }
+
     /// <summary>Players for whole games: one who thinks a little, one who does anything, and one who only gathers food.</summary>
     private static string Players(string level) => "const LEVEL = \"" + level + "\";\n" + """
         const find = key => choicesOf(game).find(c => c.key === key);
@@ -71,21 +87,26 @@ public sealed partial class ScriptTests
             ?? (incomeOf(game).food < 2 ? can("farm") : null) ?? can("soldiers") ?? (game.workshop < 2 ? can("workshop") : null) ?? can(game.food < game.wood ? "food" : "wood");
         };
         const anything = () => pick(choicesOf(game).filter(c => problemOf(game, c) === ""));
-        const play = (how, first = newGame()) => {
+        const play = (how, result, first = newGame()) => {
           game = Object.assign(first, { level: LEVEL });
-          for (let i = 0; i < 3000 && !game.over; i++) {
-            const problem = act(how());
-            if (problem || goods.some(kind => game[kind] < 0) || game.people < 0 || game.soldiers < 0) {
-              throw new Error(problem || JSON.stringify(game));
+          let moves = 0;
+          applecat.command("look", (_, where) => {
+            const stop = Math.min(moves + 10, 3000);
+            for (; moves < stop && !game.over; moves++) {
+              const problem = act(how());
+              if (problem || goods.some(kind => game[kind] < 0) || game.people < 0 || game.soldiers < 0) {
+                throw new Error(problem || JSON.stringify(game));
+              }
             }
-          }
 
-          return game;
+            where.print(game.over || moves === 3000 ? `known ${JSON.stringify(result(game))}` : "more turns");
+          });
         };
 
         """;
 
     /// <summary>Whoever plays, and however: nothing is ever below 0, and it comes to an end.</summary>
+    [Trait("Run", "Alone")]
     [Theory]
     [InlineData("easy", "thinks")]
     [InlineData("normal", "thinks")]
@@ -97,32 +118,31 @@ public sealed partial class ScriptTests
     [InlineData("hard", "() => can(\"food\") ?? choicesOf(game).at(-1)")]
     public void Every_game_of_tribes_comes_to_an_end(string level, string how) => OneThread.Run(async () =>
     {
-        Assert.Equal("[true,true,true,true]", await InTribes(Players(level) + $$"""
+        Assert.Equal("[true,true,true,true]", await GameOfTribes(level, $$"""
             store.set = () => {};
-            const g = play({{how}});
-            return [
+            play({{how}}, g => [
               ["stars", "alone", "time", "lost"].includes(g.over),
               g.turn <= g.turns + 1,
               rowsOf(g).length === 11 && rowsOf(g).every(r => !r.choice),
               /point/.test(g.news),
-            ];
+            ]);
             """));
     });
 
+    [Trait("Run", "Alone")]
     [Fact]
     public void Who_plays_tribes_well_gets_to_the_stars() => OneThread.Run(async () =>
     {
-        Assert.Equal("[\"stars\",1,true]", await InTribes(Players("normal") + """
+        Assert.Equal("[\"stars\",1,true]", await GameOfTribes("normal", """
             store.set = () => {};
-            const g = play(thinks);
-            return [g.over, rankOf(g), g.news.includes("Your ship flies to the stars. You win!")];
+            play(thinks, g => [g.over, rankOf(g), g.news.includes("Your ship flies to the stars. You win!")]);
             """));
 
         // Whoever does nothing but gather food is last, or loses their only town before the end.
-        Assert.Equal("[4,true]", await InTribes(Players("normal") + """
+        Assert.Equal("[4,true]", await GameOfTribes("normal", """
             store.set = () => {};
-            const g = play(() => can("food") ?? choicesOf(game).at(-1));
-            return [rankOf(g), g.over === "lost" || (g.over === "time" && g.news.includes("You are number 4 of 4."))];
+            play(() => can("food") ?? choicesOf(game).at(-1),
+              g => [rankOf(g), g.over === "lost" || (g.over === "time" && g.news.includes("You are number 4 of 4."))]);
             """));
     });
 
@@ -880,24 +900,25 @@ public sealed partial class ScriptTests
             """, "tribes.army on"));
     });
 
+    [Trait("Run", "Alone")]
     [Fact]
     public void Whole_games_of_tribes_with_every_rule_come_to_an_end() => OneThread.Run(async () =>
     {
         foreach (var how in new[] { "() => adviceOf(game).choice", "anything" })
         {
-            Assert.Equal("[true,true,[]]", await InTribes(Players("normal") + $$"""
+            Assert.Equal("[true,true,[]]", await GameOfTribes("normal", $$"""
                 store.set = () => {};
                 const wrong = [];
                 const how = {{how}};
-                const g = play(() => {
+                play(() => {
                   const text = `${game.news} ${adviceText(game)} ${statusOf(game)} ${peoplesOf(game)}`;
                   if (/undefined|NaN|\.\./.test(text) || game.joy < 0 || game.joy > 10 || game.archers < 0 || game.riders < 0) {
                     wrong.push(text);
                   }
 
                   return how();
-                }, newGame("mixed", LEVEL, [], Object.fromEntries(Object.keys(switches).map(name => [name, true]))));
-                return [g.over !== "", g.joy !== null && g.hasArmy && g.hasSeasons && g.hasDisasters && g.hasRoutes && g.hasLeaders, wrong.slice(0, 2)];
+                }, g => [g.over !== "", g.joy !== null && g.hasArmy && g.hasSeasons && g.hasDisasters && g.hasRoutes && g.hasLeaders, wrong.slice(0, 2)],
+                newGame("mixed", LEVEL, [], Object.fromEntries(Object.keys(switches).map(name => [name, true]))));
                 """));
         }
     });
