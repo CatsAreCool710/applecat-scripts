@@ -2074,6 +2074,10 @@ const giveChoices = (group, player, news = []) => {
   player.offers = offersOf(g, withOthers(group, player));
   whisper(group, player, [...news, totalsOf(g), `${g.question ? `${askOf(g)} ` : ""}${saysOf(player.offers)}`]);
 };
+// Give the notices time to reach the last player too.
+const roundTime = group => Math.max(group.seconds, 10 + 5 * group.players.length);
+const timeNotice = group => roundTime(group) > group.seconds ? `With ${group.players.length} players a turn has at least ${roundTime(group)} seconds.` : "";
+const waitForChoices = group => later(group, roundTime(group), () => endRound(group));
 const begin = group => {
   group.players = group.players.filter(p => channelOf(group)?.person(p.nick));
   if (group.players.length < 2) {
@@ -2083,10 +2087,10 @@ const begin = group => {
 
   group.phase = "play";
   group.news = [];
-  const told = tell(group, [`${join(group.players.map(p => p.nick))} each lead a people, for ${count(group.turns, "turn")}. Your choices come in a notice, which only you see. Say 1, 2 or 3 here. Nobody can attack before turn ${peaceful + 1}. Most points win.`, `Turn 1 of ${group.turns}.`]);
+  const told = tell(group, [`${join(group.players.map(p => p.nick))} each lead a people, for ${count(group.turns, "turn")}. Your choices come in a notice, which only you see. Say 1, 2 or 3 here. Nobody can attack before turn ${peaceful + 1}. Most points win.`, timeNotice(group), `Turn 1 of ${group.turns}.`]);
   keepGroup(group);
   group.players.forEach(p => giveChoices(group, p, [`You lead the people of ${nameOf(p.game)}.`]));
-  later(group, group.seconds, () => endRound(group));
+  waitForChoices(group);
   return told;
 };
 const endRound = group => {
@@ -2138,7 +2142,7 @@ const endRound = group => {
   const told = tell(group, [...news, turn % 5 === 0 ? standings(group) : "", `Turn ${turn + 1} of ${group.turns}.`]);
   keepGroup(group);
   group.players.forEach(p => giveChoices(group, p, heard.get(p)));
-  later(group, group.seconds, () => endRound(group));
+  waitForChoices(group);
   return told;
 };
 const goOnNow = group => group.kind === "vote" ? countVotes(group) : group.phase === "join" ? begin(group) : endRound(group);
@@ -2320,9 +2324,9 @@ const resume = async where => {
   }
 
   return goOn(() => {
-    const told = tell(group, [`Tribes goes on, with ${join(group.players.map(p => p.nick))}!`, `Turn ${group.players[0].game.turn} of ${group.turns}. Your choices come in a notice.`]);
+    const told = tell(group, [`Tribes goes on, with ${join(group.players.map(p => p.nick))}!`, `Turn ${group.players[0].game.turn} of ${group.turns}. Your choices come in a notice.`, timeNotice(group)]);
     group.players.forEach(p => giveChoices(group, p));
-    later(group, group.seconds, () => endRound(group));
+    waitForChoices(group);
     return told;
   });
 };

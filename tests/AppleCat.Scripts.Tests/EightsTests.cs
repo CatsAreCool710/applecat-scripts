@@ -168,6 +168,25 @@ public sealed partial class ScriptTests
     }, "time > 0 ? 100 : " + answer));
 
     [Fact]
+    public void Eights_leaves_time_for_the_cards_to_arrive() => OneThread.Run(async () =>
+        Assert.Equal("[40,10,60]", await InEights("""
+            const times = [];
+            applecat.after = time => times.push(time);
+            applecat.stop = () => {};
+            const game = { place: "cats", players: ["me", "ann", "bob", "cat", "dan", "eve"], turn: {}, times: { time: 5, pass: 5, warning: 0 } };
+            games.set("cats", game);
+            wait(game);
+            game.turn.hasDrawn = true;
+            wait(game);
+            game.turn.hasDrawn = false;
+            game.times.time = 60;
+            wait(game);
+            game.times.time = 0;
+            wait(game);
+            return times;
+            """)));
+
+    [Fact]
     public void Whoever_starts_eights_need_not_play_first() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
     {
         Assert.True(await Type(t, "/reverse", cats));
@@ -367,6 +386,14 @@ public sealed partial class ScriptTests
         Assert.False(await Type(t, "/eights", cats));
         Assert.False(await Type(t, "/eights stop", cats));
         Assert.Equal("There is no game here", Last(t));
+    }));
+
+    [Fact]
+    public void Help_for_eights_does_not_promise_a_turn_too_short_for_the_cards() => OneThread.Run(() => WithEights(async (t, _, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set eights.seconds 5", cats));
+        Assert.True(await Type(t, "/eights help channel", cats));
+        await says("#cats", @"How to play Crazy Eights: (?!.*You have 5 seconds).+ to leave\.");
     }));
 
     [Fact]

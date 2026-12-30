@@ -1596,6 +1596,36 @@ public sealed partial class ScriptTests
             return [first === peoples[1], newGame().rivals[0].name === peoples[0]];
             """)));
 
+    private const string SixPlayers = """
+            const kept = {};
+            store.set = (key, value) => { kept[key] = JSON.stringify(value); };
+            store.get = (key, usual) => key in kept ? JSON.parse(kept[key]) : usual;
+            const [said, times, heard] = [[], [], []];
+            applecat.after = time => times.push(time);
+            applecat.stop = () => {};
+            const network = { key: "n", nick: "me", isConnected: true, fold: n => n, same: (a, b) => a === b, whisper: async (n, m) => heard.push(m), find: () => place };
+            const place = { key: "cats", name: "#cats", kind: "channel", network, person: () => ({}), say: m => { said.push(m); return true; }, print: m => heard.push(m) };
+            applecat.network = () => network;
+            const group = { place: "cats", network: "n", channel: "#cats", seconds: 10, turns: 25, folk: "mixed", level: "normal", votes: new Map(), offers: [], players: [], news: [], missed: 0, helped: 0, kind: "together", phase: "join" };
+            groups.set("cats", group);
+            ["me", "ann", "bob", "cat", "dan", "eve"].forEach(n => seat(group, n, n, n === "me"));
+            begin(group);
+
+            """;
+
+    [Fact]
+    public void A_turn_in_tribes_leaves_time_for_everyones_notice() => OneThread.Run(async () =>
+        Assert.Equal("[40,true,40,40,true]", await InTribes(SixPlayers + """
+            const told = () => said.join(" ").includes("With 6 players a turn has at least 40 seconds");
+            const seen = [times.at(-1), told()];
+            endRound(group);
+            seen.push(times.at(-1));
+            drop(group, true);
+            said.length = 0;
+            await resume(place);
+            return [...seen, times.at(-1), told()];
+            """)));
+
     /// <summary>A town with another name is that everywhere, and nothing else is.</summary>
     [Fact]
     public void Another_name_for_a_town_of_tribes_changes_only_that_town() => OneThread.Run(async () =>

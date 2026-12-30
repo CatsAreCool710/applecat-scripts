@@ -87,6 +87,8 @@ There are two ways, and neither touches your own game.
 - **The channel leads one people**, with `/tribes vote`. Each turn there are three choices, everyone says 1, 2 or 3, and the one with the most votes is done. When nobody chooses in two turns, the game is over.
 - **Everyone leads their own people**, with `/tribes together`. Up to 6 people say "in" to join. Each turn everyone gets their own three choices in a private notice, and says 1, 2 or 3 in the channel. All choose at the same time, so nobody waits for a turn. They can trade with each other, and attack from turn 6 on. The most points win, or whoever flies to the stars first. Who goes first in a turn is drawn each time. Say "out" to leave. Who doesn't choose in two turns leaves too.
 
+In `/tribes together` each turn lasts at least 10 seconds plus 5 for each player, so everyone has time to get the notice and choose.
+
 After either, you can say how many turns, how many seconds to choose, and who is led: `/tribes vote 20 time 60 farmers`. You can add what else the game has, such as `seasons` or `disasters`.
 
 The game is kept after every turn. When AppleCat was closed, or after `/tribes pause`, `/tribes resume` goes on with it. Nothing goes on by itself. When everyone leads their own people, all of them have to be there again.

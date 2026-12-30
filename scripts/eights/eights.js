@@ -167,7 +167,7 @@ const games = channelGames({
       games.soon(game, () => act(game, word, wanted, { key, nick, isYou: isOwn, isTurn }));
     }
   },
-  help: game => howToPlay(game.times.time, game.rules),
+  help: game => howToPlay(game.phase === "play" ? turnSeconds(game) : 0, game.rules),
   helps: () => helps.value,
   again: game => game.phase === "play" ? turnOf(game, game.turn) : "",
   ended: game => {
@@ -500,14 +500,17 @@ const handOf = (game, player) => {
     many < player.cards.length ? `The others don't fit. ${bySuit(player.cards.filter(c => !fits(game, c)))}` : "",
   ];
 };
+// On the deal, everyone's cards go out before the first player can answer.
+const turnSeconds = game => game.times.time === 0 ? 0 : Math.max(game.times.time, 10 + 5 * game.players.length);
+const passSeconds = game => game.times.pass === 0 ? turnSeconds(game) : Math.max(game.times.pass, 10);
 const wait = game => {
   if (game.isAlone) {
     return;
   }
 
   const end = () => missed(game);
-  const { time, pass, warning: left } = game.times;
-  const all = game.turn.hasDrawn && pass > 0 ? pass : time;
+  const left = game.times.warning;
+  const all = game.turn.hasDrawn ? passSeconds(game) : turnSeconds(game);
   applecat.stop(game.timer ?? 0);
   if (all === 0) {
     return;
@@ -710,6 +713,10 @@ const deal = game => {
   game.suit = game.top.suit;
   const others = game.players.filter(p => !game.isAlone && !p.isBot && p !== game.players[0]);
   news.push(`${game.isAlone ? "You and AppleCat each have" : `${join(game.players.map(p => p.nick))} each have`} ${count(many, "card")}. The first card is ${nameOf(game.top)}.`);
+  if (!game.isAlone && turnSeconds(game) > game.times.time) {
+    news.push(`With ${game.players.length} players a turn has at least ${turnSeconds(game)} seconds.`);
+  }
+
   // Everyone can think already while the first one plays.
   others.forEach(p => whisper(game, p, ["Your cards.", bySuit(p.cards)]));
   return goOn(game, news, game.players[0]);
@@ -804,8 +811,8 @@ const changeTimes = (game, times) => {
   }
 
   const news = [
-    times.time === undefined ? "" : times.time === 0 ? "There is no time limit for a turn now." : `There are ${count(times.time, "second")} for each turn now.`,
-    times.pass === undefined ? "" : times.pass === 0 ? "After drawing there is as much time as for a turn." : `After drawing there are ${count(times.pass, "second")} to play or pass.`,
+    times.time === undefined ? "" : times.time === 0 ? "There is no time limit for a turn now." : `There are ${count(turnSeconds(game), "second")} for each turn now.`,
+    times.pass === undefined ? "" : times.pass === 0 ? "After drawing there is as much time as for a turn." : `After drawing there are ${count(passSeconds(game), "second")} to play or pass.`,
     until ? `The cards come in ${count(until, "second")}.` : "",
     !until && times.pause !== undefined ? `There are ${count(times.pause, "second")} between rounds.` : "",
     times.warning === undefined ? "" : times.warning === 0 ? "Nobody is told when the time is nearly up." : `You are told when ${count(times.warning, "second")} are left.`,
@@ -889,14 +896,14 @@ People say these as ordinary messages, with nothing else in them. You can too.
 - draw: take a card. pass: keep the card you took
 - out: leave the game
 
-${seconds.value > 0 ? `Who doesn't answer in ${count(timesOf().time, "second")} takes a card, and the second time leaves the game.` : "There is no limit for a turn, so \`/eights next\` goes on without someone."} The others get their cards in a private notice, and AppleCat doesn't show you those.
+${seconds.value > 0 ? `Who doesn't answer in time takes a card, and the second time leaves the game.` : "There is no limit for a turn, so \`/eights next\` goes on without someone."} The others get their cards in a private notice, and AppleCat doesn't show you those.
 
 ## Times
 
 Put these after \`/eights\`, one or more, to start a game with them. While a game is on, the same changes them for it, such as \`/eights time 90\`. The settings have them for all games. Alone there is no limit.
 
-- time 60: seconds for each turn. time 0 is no limit
-- pass 20: seconds to play or pass after drawing a card that fits. pass 0 is as long as a turn
+- time 60: seconds for each turn. Allow at least 10 seconds plus 5 per player for the notices. time 0 is no limit
+- pass 20: seconds to play or pass after drawing a card that fits, at least 10. pass 0 is as long as a turn
 - join 40: seconds to join before the cards come
 - pause 20: seconds between rounds, in a game for points
 - warning 10: how many seconds before the end people are told. warning 0 is no warning
@@ -1028,7 +1035,7 @@ applecat.command("eights", {
     switch (what) {
       case "help channel":
       case "help chan":
-        return howToPlay(game?.times.time ?? timesOf().time, game?.rules ?? rulesOf()).map(m => where.say(m))[0];
+        return howToPlay(game?.phase === "play" ? turnSeconds(game) : 0, game?.rules ?? rulesOf()).map(m => where.say(m))[0];
       case "stop":
         drop(game);
         return where.say("The game was stopped.");
