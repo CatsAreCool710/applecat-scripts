@@ -327,8 +327,8 @@ public sealed partial class ScriptTests
             Assert.True(await Type(t, first));
         }
 
-        await Type(t, "/look");
-        await Until(t, () => t.Failures.Count > 0 || Last(t).StartsWith("known", StringComparison.Ordinal), "the answer");
+        _ = Type(t, "/look");
+        await Until(t, () => t.Failures.Count > 0 || (t.Listener.Said.Count > 0 && Last(t).StartsWith("known", StringComparison.Ordinal)), "the answer");
         Assert.Empty(t.Failures);
         return Last(t)["known ".Length..];
     }
@@ -431,4 +431,18 @@ public sealed partial class ScriptTests
             return [first, own.map(textOf), spoken, store.get("own").length];
             """));
     });
+
+    /// <summary>The words are the same with colors and without, as many people listen to a channel.</summary>
+    [Fact]
+    public void Would_you_rather_can_be_seen_in_color() => OneThread.Run(() => WithRather(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set rather.inked on", cats));
+        Assert.True(await Type(t, "/rather 1", cats));
+        await says(".*Would you rather \u000300,021, fly\u000f, or \u000301,072, swim\u000f\\? Say 1 or 2\\. .*");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("Would you rather 1, fly, or 2, swim? Say 1 or 2.", StringComparison.Ordinal)), "the same words");
+        await Said(t, server, cats, "alice 1", "bob 2");
+        Assert.True(await Type(t, "/rather next", cats));
+        await says("The answers\\. \u000300,021, fly\u000f: alice\\. \u000301,072, swim\u000f: bob\\. That's a tie\\..*");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains('\u0003', StringComparison.Ordinal));
+    }));
 }
