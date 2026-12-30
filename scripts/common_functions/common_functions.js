@@ -53,10 +53,10 @@ const withArticle = word => `${article(word)} ${word}`;
 
 // ---- Chance.
 const pick = list => list[Math.floor(Math.random() * list.length)];
-const shuffled = list => {
+const shuffled = (list, random = Math.random) => {
   const all = [...list];
   for (let i = all.length - 1; i > 0; i--) {
-    const other = Math.floor(Math.random() * (i + 1));
+    const other = Math.floor(random() * (i + 1));
     [all[i], all[other]] = [all[other], all[i]];
   }
 

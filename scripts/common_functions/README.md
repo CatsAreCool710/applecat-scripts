@@ -26,7 +26,7 @@ const { when, closest } = applecat.use("common_functions");
 ## Chance
 
 - `pick(list)`: one of them.
-- `shuffled(list)`: all of them in another order. The list itself stays as it is.
+- `shuffled(list)`: all of them in another order. The list itself stays as it is. To use a chance of your own, give it as `shuffled(list, random)`. The function gives a number from 0 up to, but not including, 1.
 - `fresh(key, list, { by, many })`: one that didn't come lately, or several. It keeps what came in your script's `store` under this key. `by` gives the name of one, when they aren't texts.
 
 ## Days and times

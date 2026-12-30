@@ -1587,6 +1587,15 @@ public sealed partial class ScriptTests
             return [...costs, cost({ ...old, turns: 300 })];
             """)));
 
+    [Fact]
+    public void The_other_peoples_of_tribes_use_the_games_chance() => OneThread.Run(async () =>
+        Assert.Equal("[true,true]", await InTribes("""
+            random = () => 0;
+            const first = newGame().rivals[0].name;
+            random = () => 0.999;
+            return [first === peoples[1], newGame().rivals[0].name === peoples[0]];
+            """)));
+
     /// <summary>A town with another name is that everywhere, and nothing else is.</summary>
     [Fact]
     public void Another_name_for_a_town_of_tribes_changes_only_that_town() => OneThread.Run(async () =>

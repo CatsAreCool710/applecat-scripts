@@ -143,7 +143,7 @@ const rounds = applecat.setting("rounds", { tab: "With a channel", about: "With 
 const helps = applecat.setting("helps", { tab: "With a channel", about: "Tell the channel how to play when someone there says tribes help during a game", default: true });
 
 const { count, join } = applecat.phrases;
-const { channelGames } = applecat.use("game_functions");
+const { channelGames, shuffled } = applecat.use("game_functions");
 let random = Math.random;
 const between = (least, most) => least + Math.floor(random() * (most - least + 1));
 const pick = list => list[between(0, list.length - 1)];
@@ -388,7 +388,7 @@ const newGame = (who = folk.value, how = level.value, taken = [game, ...kept].fi
   people: 4, food: 12, wood: 10, gold: 5, knowledge: 0, soldiers: 2,
   towns: [pick(townNames.filter(n => !taken.includes(n)))], farm: 1, workshop: 0, market: 0, library: 0, wall: 0, ship: 0,
   skills: [], news: "", over: "",
-  rivals: peoples.slice().sort(() => random() - 0.5).slice(0, Number(rivals.value)).map(name => ({ name, towns: 2, power: between(7, 11), skills: 0, works: 0, mood: between(-1, 1), coming: 0, character: pick(Object.keys(characters)), deals: 0, isAlly: false, truce: 0, hasRoute: false })),
+  rivals: shuffled(peoples, random).slice(0, Number(rivals.value)).map(name => ({ name, towns: 2, power: between(7, 11), skills: 0, works: 0, mood: between(-1, 1), coming: 0, character: pick(Object.keys(characters)), deals: 0, isAlly: false, truce: 0, hasRoute: false })),
 });
 
 // What the user can do. Those that take no time leave the turn as it is.

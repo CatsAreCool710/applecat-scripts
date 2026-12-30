@@ -90,7 +90,7 @@ These are the options:
 
 ## Chance and cards
 
-- `shuffled(list)`: all of a list in another order.
+- `shuffled(list)`: all of a list in another order. To use a chance of your own, give it as `shuffled(list, random)`. The function gives a number from 0 up to, but not including, 1.
 - `deck(decks)`: 52 cards in no order, or several times as many. A card is `{ rank, suit }`.
 - `ranks` and `suits`: their names, from the ace to the king.
 - `cardName(card, hasSuit)` and `cardNames(cards, hasSuits)`: "queen of hearts", and "2 of clubs, 7 of spades, and ace of hearts".
