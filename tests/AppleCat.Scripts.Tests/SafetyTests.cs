@@ -160,7 +160,7 @@ public sealed partial class ScriptTests
             Assert.Equal("PRIVMSG #cats " + sent, (await server.Expect("PRIVMSG")).Replace(" :", " ", StringComparison.Ordinal));
         }
 
-        Assert.DoesNotContain(server.Received, l => l.StartsWith("PART", StringComparison.Ordinal));
+        Assert.DoesNotContain(await server.Rest(t), l => l.StartsWith("PART", StringComparison.Ordinal));
     });
 
     [Theory]
