@@ -181,6 +181,7 @@ tribes tribes.sounds
 tribes tribes.totals
 tribes tribes.turns
 trivia /trivia
+trivia trivia.inked
 trivia trivia.seconds
 trout /trout
 unscramble /unscramble

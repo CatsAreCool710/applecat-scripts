@@ -113,4 +113,40 @@ public sealed partial class ScriptTests
         Assert.All(questions, q => Assert.Matches(@"^[A-Z].+\? = \S.*$", q));
         Assert.Equal(questions.Length, questions.Distinct().Count());
     }
+
+    /// <summary>The words are the same with colors and without, as many people listen to a channel.</summary>
+    [Fact]
+    public void A_quiz_can_be_seen_in_color() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "trivia", """
+            const real = applecat.after;
+            applecat.after = (time, run) => real(time > 5 ? 2 : 0.01, run);
+            questions.splice(0, questions.length, "Which pet purrs? = The Cat | Kitty");
+            """);
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice bob", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 3, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        async Task Says(string expected)
+        {
+            var next = server.Expect("PRIVMSG");
+            await Until(t, () => next.IsCompleted, expected);
+            Assert.Matches($":{expected}$", await next);
+        }
+
+        Assert.True(await Type(t, "/set trivia.inked on", cats));
+        Assert.True(await Type(t, "/trivia 1", cats));
+        await Says("Quiz time! .*");
+        await Says("Question 1 of 1: \u000300,02Which pet purrs\\?\u000f");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.EndsWith("Question 1 of 1: Which pet purrs?", StringComparison.Ordinal)), "the same words");
+        await server.Send(":alice!a@h PRIVMSG #cats :cat");
+        await Says("alice is right: \u000300,03The Cat\u000f\\. That's 1 point\\.");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains('\u0003', StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
 }

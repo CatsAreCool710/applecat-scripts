@@ -1,5 +1,6 @@
 // Hold a quiz in a channel with /trivia. The first right answer gets the point
-// @version 1.2.0
+// @version 1.3.0
+// @change 1.3.0 A setting shows questions and answers in color to those who see the channel, with the same words. It is off at first
 // @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on
 // @change 1.2.0 Counts only what people say, and no bots, actions or notices, and who changes nick keeps their points
 // @change 1.2.0 /trivia list shows the questions you added, where you can change and remove them, and /trivia remove takes one out
@@ -23,6 +24,7 @@ applecat.help(`
 Everyone in the channel can answer, you too, by just saying it. Capitals, accents and punctuation don't matter. Each channel has its own points, kept on this computer only.
 - \`/trivia\`: starts a quiz of 10 questions in this channel
 - \`/set trivia.seconds 45\`: gives more time for each question
+- \`/set trivia.inked on\`: the channel sees questions on blue, and right answers on green
 See: unscramble, wordchain, rather
 
 ## /trivia
@@ -38,6 +40,7 @@ Everyone in the channel can answer, you too, by just saying it.
 `);
 
 const seconds = applecat.setting("seconds", { about: "Seconds to answer a question", default: 30, least: 10, most: 300 });
+const inked = applecat.setting("inked", { about: "Show questions and answers in color to those who see the channel, with the same words", default: false });
 const most = 50;
 // A question, and its answers with a | between them. The first is the one that is told.
 const questions = `
@@ -133,11 +136,13 @@ const own = ownList("own", {
   },
 });
 const points = keptScores();
+// For who looks at the channel. The words stay the same, since many people listen or see no colors.
+const ink = (color, text) => inked.value ? `\x03${color}${text}\x0f` : text;
 const games = channelGames({
   name: "Trivia",
   people: ["scores"],
   heard: (game, said) => answered(game, said),
-  again: game => game.asked ? `The question is: ${game.asked.question}` : "",
+  again: game => game.asked ? `The question is: ${ink("00,02", game.asked.question)}` : "",
 });
 
 const end = (where, game, start) => {
@@ -152,11 +157,11 @@ const next = (where, game) => {
 
   game.asked = parse(game.left.shift());
   game.number++;
-  where.say(`Question ${game.number} of ${game.total}: ${game.asked.question}`);
+  where.say(`Question ${game.number} of ${game.total}: ${ink("00,02", game.asked.question)}`);
   games.time(game, seconds.value, there => {
     const [answer] = game.asked.answers;
     game.asked = null;
-    there.say(`Time's up. The answer was: ${answer}.`);
+    there.say(`Time's up. The answer was: ${ink("00,03", answer)}.`);
     games.later(game, 5, again => next(again, game));
   });
 };
@@ -174,7 +179,7 @@ const answered = (game, { text, nick, key }) => {
 
   // After what they said is in the list.
   games.later(game, 0, there => {
-    there.say(`${nick} is right: ${answer}. That's ${count(total, "point")}.`);
+    there.say(`${nick} is right: ${ink("00,03", answer)}. That's ${count(total, "point")}.`);
     games.later(game, 5, again => next(again, game));
   });
 };
