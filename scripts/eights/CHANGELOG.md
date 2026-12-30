@@ -1,5 +1,9 @@
 # What is new in eights
 
+## 1.3.0
+
+- A setting shows the cards in red or black to those who see the channel, with the same words. It is off at first: `/set eights.inked on`.
+
 ## 1.2.1
 
 - Whoever starts the game doesn't always play first
