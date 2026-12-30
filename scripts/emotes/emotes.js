@@ -74,11 +74,11 @@ for (const [name, face] of Object.entries(faces)) {
   applecat.command(name, name === "tableflip" ? {
     about: `Says ${face}, after your message if there is one. With -at NICK it goes at someone`,
     words: { NICK: { one: true } },
-    forms: { "[-at NICK] [MESSAGE]": ({ nick, message }, where) => nick?.startsWith("-") || message?.startsWith("-")
+    forms: { "[-at NICK] [MESSAGE]": ({ nick, message }, where) => nick?.startsWith("-") || /^-[a-z]+(\s|$)/i.test(message ?? "")
       ? "Usage: /tableflip [-at NICK] [MESSAGE]" : where.tell(`${nick ? `You'd better run, ${nick}! ` : ""}${message ? `${message} ` : ""}${face}`) },
   } : {
     usage: "[MESSAGE]",
     about: `Says ${face}, after your message if there is one`,
-    run: (text, where) => text.startsWith("-") ? `Usage: /${name} [MESSAGE]` : where.tell(`${text} ${face}`.trim()),
+    run: (text, where) => /^-[a-z]+(\s|$)/i.test(text) ? `Usage: /${name} [MESSAGE]` : where.tell(`${text} ${face}`.trim()),
   });
 }

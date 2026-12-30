@@ -234,6 +234,7 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("dice", "/roll 2d6", @"^me rolls 2d6: [1-6] \+ [1-6] = \d+$")]
     [InlineData("dice", "/roll", "^me rolls 1d6: [1-6]$")]
     [InlineData("dice", "/roll 21d6", "^Usage", false)]
+    [InlineData("emotes", "/shrug -_- fine", @"^-_- fine ¯\\_\(ツ\)_/¯$")]
     [InlineData("emotes", "/shrug no idea", @"^no idea ¯\\_\(ツ\)_/¯$")]
     [InlineData("emotes", "/tableflip", @"^\(╯°□°\)╯︵ ┻━┻$")]
     [InlineData("fortune", "/fortune", "^me's fortune cookie says: .+")]

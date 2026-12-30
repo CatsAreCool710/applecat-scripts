@@ -37,8 +37,10 @@ let waiting = store.get("waiting", []).map(w => ({ ...w, network: applecat.netwo
 // Compare the server's times with its own. Use the local clock only for a buffer with no earlier line.
 const since = store.get("alive", Date.now());
 const previous = new Map(store.get("latest", []));
-// The time of the newest in each conversation since then, with those that came at that moment.
-const upTo = new Map();
+// The time of the newest line in each conversation since then.
+const newest = new Map();
+// What was looked at since AppleCat began. The history can come after newer lines, or a second time.
+const seen = new Set();
 const isIn = (one, where) => one.network === where.network.key && where.network.same(one.where, where.name);
 
 const list = applecat.list("Waiting for an answer", {
@@ -96,8 +98,8 @@ const save = () => {
 const alive = () => {
   const now = Date.now();
   const latest = new Map(previous);
-  for (const [key, last] of upTo) {
-    if (last.at > (latest.get(key) ?? 0)) latest.set(key, last.at);
+  for (const [key, at] of newest) {
+    if (at > (latest.get(key) ?? 0)) latest.set(key, at);
   }
 
   store.set("latest", [...latest].filter(([, at]) => now - at < longest));
@@ -113,28 +115,24 @@ applecat.every(60, () => {
 });
 applecat.on("unload", alive);
 
-const isNew = (where, time, isHistory, what) => {
+const pass = (where, time) => newest.set(where.key, Math.max(time.getTime(), newest.get(where.key) ?? 0));
+const isNew = (where, time, isHistory, id, words) => {
   const at = time.getTime();
-  const last = upTo.get(where.key) ?? { at: 0, seen: new Set() };
-  if (isHistory && (at <= (previous.get(where.key) ?? since) || at < last.at || (at === last.at && last.seen.has(what)))) {
+  const what = `${where.key} ${id ?? `${at} ${words}`}`;
+  if (isHistory && (at <= (previous.get(where.key) ?? since) || seen.has(what))) {
     return false;
   }
 
-  if (at === last.at) {
-    last.seen.add(what);
-  } else if (at > last.at) {
-    upTo.set(where.key, { at, seen: new Set([what]) });
-  }
-
+  seen.add(what);
+  if (seen.size > 5_000) seen.delete(seen.values().next().value);
   return true;
 };
 
 applecat.on("showing", ({ where, line }) => {
   const isPrivate = where.kind === "chat";
-  if (!["message", "action"].includes(line.kind) || !(isPrivate || where.kind === "channel")
-    || !isNew(where, line.time, line.isHistory, line.id ?? `${line.sender} ${line.text}`) || !(isPrivate || line.isMention)) {
-    return;
-  }
+  if (!["message", "action"].includes(line.kind) || !(isPrivate || where.kind === "channel")) return;
+  pass(where, line.time);
+  if (!(isPrivate || line.isMention) || !isNew(where, line.time, line.isHistory, line.id, `${line.sender} ${line.text}`)) return;
 
   const before = waiting.find(w => isIn(w, where) && where.network.same(w.nick, line.sender));
   waiting = waiting.filter(w => w !== before);
@@ -147,11 +145,12 @@ applecat.on("showing", ({ where, line }) => {
 });
 
 applecat.on("message", ({ where, text, kind, isOwn, isHistory, time, messageId, replyTo }) => {
-  if (!isOwn || kind === "notice" || !where || !isNew(where, time, isHistory, messageId ?? `me ${text}`)) {
-    return;
-  }
+  if (!isOwn || kind === "notice" || !where) return;
+  pass(where, time);
+  if (!isNew(where, time, isHistory, messageId, `me ${text}`)) return;
 
-  const here = waiting.filter(w => isIn(w, where));
+  // An answer from the history isn't one to what came after it.
+  const here = waiting.filter(w => isIn(w, where) && !(isHistory && w.at > time.getTime()));
   if (here.length === 0) {
     return;
   }
@@ -166,7 +165,7 @@ applecat.on("message", ({ where, text, kind, isOwn, isHistory, time, messageId, 
 applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory, time }) => {
   const before = `${network.key}/${network.fold(oldNick)}`;
   const after = `${network.key}/${network.fold(newNick)}`;
-  const at = Math.max(previous.get(before) ?? 0, upTo.get(before)?.at ?? 0);
+  const at = Math.max(previous.get(before) ?? 0, newest.get(before) ?? 0);
   if (at > (previous.get(after) ?? 0) && (!isHistory || time.getTime() > at)) {
     previous.set(after, at);
   }

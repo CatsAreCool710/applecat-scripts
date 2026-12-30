@@ -182,6 +182,31 @@ public sealed partial class ScriptTests
         Assert.Empty(await Waiting());
     });
 
+    [Fact]
+    public void A_newer_message_does_not_hide_what_the_history_brings_later() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "waiting");
+        var time = DateTimeOffset.UtcNow.AddSeconds(1);
+
+        // The connection is back, and someone writes before the server sends what was missed. Then it sends that twice.
+        t.Network.Handle(In("#cats", "carol", "good morning", "4", time: time.AddMinutes(3)));
+        t.Network.Handle(In("#cats", "dave", "me: new", "5", time: time.AddMinutes(4)));
+        for (var i = 0; i < 2; i++)
+        {
+            t.Network.Handle(In("#cats", "alice", "me: are you there?", "1", time: time, isHistory: true));
+            t.Network.Handle(In("#cats", "me", "alice: yes", "2", time: time.AddMinutes(1), isHistory: true));
+            t.Network.Handle(In("#cats", "bob", "me: hello?", "3", time: time.AddMinutes(2), isHistory: true));
+            t.Network.Handle(In("#cats", "dave", "me: new", "5", time: time.AddMinutes(4), isHistory: true));
+        }
+
+        Assert.True(await Type(t, "/waiting", cats));
+        Assert.Equal(["bob in #cats", "dave in #cats"], cats.Lines.TakeLast(2).Select(l => l.PlainText.Split(',')[0]).Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(cats.Lines.TakeLast(3), l => l.PlainText.Contains("2 messages", StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
+
     [Theory]
     [InlineData("1", "2")]
     [InlineData(null, null)]
