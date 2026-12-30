@@ -90,8 +90,9 @@ applecat.command("later", {
       return;
     }
 
-    const [, nick, message] = /^(\S+)\s+(.+)$/.exec(text) ?? [];
-    if (!nick || network.isChannel(nick)) {
+    const [, who, message] = /^(\S+)\s+(.+)$/.exec(text.replace(/\s*\n\s*/g, " ")) ?? [];
+    const nick = who?.replace(/[,:]$/, "");
+    if (!nick || nick.startsWith("-") || network.isChannel(nick)) {
       return "Usage: /later NICK MESSAGE";
     }
 

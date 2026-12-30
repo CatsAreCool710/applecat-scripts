@@ -133,6 +133,22 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("Dave, hello")]
+    [InlineData("Dave: hello")]
+    [InlineData("Dave one\ntwo")]
+    public void A_message_for_later_belongs_to_the_nick_without_punctuation(string message) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "later");
+        Assert.True(await Type(t, "/later " + message, cats));
+        Assert.True(await Type(t, "/later", cats));
+        Assert.StartsWith("For Dave, left ", Last(t), StringComparison.Ordinal);
+        Assert.EndsWith(message.Contains('\n') ? "one two" : "hello", Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Smileys_become_emoji_but_not_in_links_and_commands() => OneThread.Run(async () =>
     {
