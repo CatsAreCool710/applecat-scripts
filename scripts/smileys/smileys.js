@@ -51,7 +51,7 @@ applecat.command("smileys", {
   about: "Lists the smileys that are sent as emoji, or turns that on or off",
   forms: {
     "": () => applecat.page("Smileys", `# Smileys\n\nThese are ${works.value ? "sent as emoji. /smileys off turns that off" : "sent as you type them. /smileys on sends emoji"}.\n\n${Object.entries(faces).map(([text, [emoji, name]]) => `- \`${text}\`: ${emoji} ${name}`).join("\n")}\n`),
-    "on": (_, where) => { works.value = true; where.print("Smileys are sent as emoji now"); },
-    "off": (_, where) => { works.value = false; where.print("Smileys are sent as you type them now"); },
+    "on": (_, where) => { applecat.set("smileys.works", "on"); where.print("Smileys are sent as emoji now"); },
+    "off": (_, where) => { applecat.set("smileys.works", "off"); where.print("Smileys are sent as you type them now"); },
   },
 });

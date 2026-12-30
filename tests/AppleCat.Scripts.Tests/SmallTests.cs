@@ -185,23 +185,47 @@ public sealed partial class ScriptTests
     {
         await using var t = App();
         var cats = Cats(t);
-        Install(t, "smileys", """
-            const all = [":)", "Hi :-) there :D.", "http://x.org/:)", "\\:) :P", "/me waves ;)", "/topic :)", "a:) 8)", "<3 </3", "//say :)"];
-            applecat.command("look", (_, where) => where.print(all.map(text => { const e = { text }; heard.forEach(run => run(e)); return e.text; }).join(" | ")));
-            """);
-        // What it would send is asked from its own function.
-        await Type(t, "/set smileys.works on", cats);
-        t.Failures.Clear();
-        Install(t, "smileys", """
-            applecat.command("look", (_, where) => where.print([":)", "Hi :-) there :D.", "http://x.org/:)", "\\:) :P", "a:) x", "<3 </3"].map(changed).join(" | ")));
-            """);
-        await Type(t, "/look", cats);
-        Assert.Equal("🙂 | Hi 🙂 there 😃. | http://x.org/:) | :) 😛 | a:) x | ❤️ 💔", Last(t));
-        await Type(t, "/set smileys.nose off", cats);
-        await Type(t, "/look", cats);
-        Assert.Contains("Hi :-) there", Last(t), StringComparison.Ordinal);
-        await Type(t, "/smileys off", cats);
+        Install(t, "smileys");
+        string? Typed(string text) => t.App.Extensions.OnTyped(cats, text);
+        Assert.Equal("🙂", Typed(":)"));
+        Assert.Equal("Hi 🙂 there 😃.", Typed("Hi :-) there :D."));
+        Assert.Equal("http://x.org/:)", Typed("http://x.org/:)"));
+        Assert.Equal(":) 😛", Typed("\\:) :P"));
+        Assert.Equal("/me waves 😉", Typed("/me waves ;)"));
+        Assert.Equal("/topic :)", Typed("/topic :)"));
+        Assert.Equal("a:) 8)", Typed("a:) 8)"));
+        Assert.Equal("❤️ 💔", Typed("<3 </3"));
+        Assert.Equal("//say :)", Typed("//say :)"));
+        Assert.True(await Type(t, "/set smileys.nose off", cats));
+        Assert.Equal("Hi :-) there 😃.", Typed("Hi :-) there :D."));
+        Assert.True(await Type(t, "/smileys off", cats));
         Assert.Equal("Smileys are sent as you type them now", Last(t));
+        Assert.Equal(":)", Typed(":)"));
+        Assert.True(await Type(t, "/smileys on", cats));
+        Assert.Equal("🙂", Typed(":)"));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void The_smileys_command_changes_what_reaches_the_server() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "smileys");
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 1, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        foreach (var (choice, sent) in new[] { ("off", "hello :)"), ("on", "hello 🙂") })
+        {
+            Assert.True(await Type(t, "/smileys " + choice, cats));
+            Assert.True(await Type(t, "hello :)", cats));
+            Assert.Equal("PRIVMSG #cats :" + sent, await server.Expect("PRIVMSG"));
+        }
+
         Assert.Empty(t.Failures);
     });
 
