@@ -35,8 +35,8 @@ public sealed partial class ScriptTests
             Assert.True(await Type(t, "/set " + set));
         }
 
-        await Type(t, "/look");
-        await Until(t, () => t.Failures.Count > 0 || Last(t).StartsWith("known", StringComparison.Ordinal), "the answer");
+        _ = Type(t, "/look");
+        await Until(t, () => t.Failures.Count > 0 || (t.Listener.Said.Count > 0 && Last(t).StartsWith("known", StringComparison.Ordinal)), "the answer");
         Assert.Empty(t.Failures);
         return Last(t)["known ".Length..];
     }
@@ -71,9 +71,14 @@ public sealed partial class ScriptTests
             ?? (incomeOf(game).food < 2 ? can("farm") : null) ?? can("soldiers") ?? (game.workshop < 2 ? can("workshop") : null) ?? can(game.food < game.wood ? "food" : "wood");
         };
         const anything = () => pick(choicesOf(game).filter(c => problemOf(game, c) === ""));
-        const play = (how, first = newGame()) => {
+        // A script can only work for 2 seconds at once, and a whole game may take longer on a busy computer.
+        const play = async (how, first = newGame()) => {
           game = Object.assign(first, { level: LEVEL });
           for (let i = 0; i < 3000 && !game.over; i++) {
+            if (i % 10 === 9) {
+              await new Promise(done => applecat.after(0, done));
+            }
+
             const problem = act(how());
             if (problem || goods.some(kind => game[kind] < 0) || game.people < 0 || game.soldiers < 0) {
               throw new Error(problem || JSON.stringify(game));
@@ -99,7 +104,7 @@ public sealed partial class ScriptTests
     {
         Assert.Equal("[true,true,true,true]", await InTribes(Players(level) + $$"""
             store.set = () => {};
-            const g = play({{how}});
+            const g = await play({{how}});
             return [
               ["stars", "alone", "time", "lost"].includes(g.over),
               g.turn <= g.turns + 1,
@@ -114,14 +119,14 @@ public sealed partial class ScriptTests
     {
         Assert.Equal("[\"stars\",1,true]", await InTribes(Players("normal") + """
             store.set = () => {};
-            const g = play(thinks);
+            const g = await play(thinks);
             return [g.over, rankOf(g), g.news.includes("Your ship flies to the stars. You win!")];
             """));
 
         // Whoever does nothing but gather food is last, or loses their only town before the end.
         Assert.Equal("[4,true]", await InTribes(Players("normal") + """
             store.set = () => {};
-            const g = play(() => can("food") ?? choicesOf(game).at(-1));
+            const g = await play(() => can("food") ?? choicesOf(game).at(-1));
             return [rankOf(g), g.over === "lost" || (g.over === "time" && g.news.includes("You are number 4 of 4."))];
             """));
     });
@@ -887,7 +892,7 @@ public sealed partial class ScriptTests
                 store.set = () => {};
                 const wrong = [];
                 const how = {{how}};
-                const g = play(() => {
+                const g = await play(() => {
                   const text = `${game.news} ${adviceText(game)} ${statusOf(game)} ${peoplesOf(game)}`;
                   if (/undefined|NaN|\.\./.test(text) || game.joy < 0 || game.joy > 10 || game.archers < 0 || game.riders < 0) {
                     wrong.push(text);
@@ -1480,6 +1485,8 @@ public sealed partial class ScriptTests
     {
         const string Together = """
             const said = [];
+            const real = applecat.after;
+            const breathe = () => new Promise(done => real(0, done));
             applecat.after = () => 0;
             applecat.stop = () => {};
             const place = { name: "#cats", key: "cats", person: () => ({}), say: m => { said.push(m); return true; }, print: () => {}, network: { nick: "me", same: (one, other) => one === other, whisper: async (_, m) => said.push(m) } };
@@ -1499,6 +1506,7 @@ public sealed partial class ScriptTests
             const first = new Set();
             let isTold = true;
             for (let i = 0; i < 60; i++) {
+              await breathe();
               for (const p of [ann, bob]) {
                 Object.assign(p.game, { skills: ["writing"], wood: 200, gold: 200, food: 200, works: {}, turn: 2, question: null });
                 choose(p, `work ${work}`);
@@ -1524,6 +1532,7 @@ public sealed partial class ScriptTests
         // Every town has a name of its own, whoever builds it.
         Assert.Equal("[true]", await InTribes(Together + """
             for (let i = 0; i < 12; i++) {
+              await breathe();
               for (const p of [ann, bob]) {
                 Object.assign(p.game, { people: 9, wood: 300, food: 300, question: null });
                 step(p.game, choicesOf(p.game).find(c => c.key === "town"), true);
@@ -1650,4 +1659,18 @@ public sealed partial class ScriptTests
             return true;
         }
     }
+
+    /// <summary>The words are the same with colors and without, as many people listen to a channel.</summary>
+    [Fact]
+    public void Choices_of_tribes_can_be_seen_in_color() => OneThread.Run(() => WithTribes(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set tribes.inked on", cats));
+        Assert.True(await Type(t, "/tribes vote 5", cats));
+        await says("#cats", "Tribes! ");
+        await says("#cats", "\u000300,021: [^\u000f]+\\.\u000f \u000301,072: [^\u000f]+\\.\u000f \u000300,033: [^\u000f]+\\.\u000f Say 1, 2 or 3\\.");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.EndsWith(". Say 1, 2 or 3.", StringComparison.Ordinal) && !l.PlainText.Contains('\u000f', StringComparison.Ordinal)), "the same words");
+        Assert.True(await Type(t, "/tribes stop", cats));
+        await says("#cats", @"The game was stopped\.");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains('\u0003', StringComparison.Ordinal));
+    }));
 }
