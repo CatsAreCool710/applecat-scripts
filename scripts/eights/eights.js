@@ -155,6 +155,7 @@ const games = channelGames({
   calls: ["eights"],
   people: ["players"],
   seats: "players",
+  replaced: (game, player) => leave(game, player),
   // Who is behind a bridge isn't in the channel, and would lose the place when the cards come.
   bridged: false,
   // Everything else is left alone.
@@ -167,7 +168,7 @@ const games = channelGames({
       games.soon(game, () => act(game, word, wanted, { key, nick, isYou: isOwn, isTurn }));
     }
   },
-  help: game => howToPlay(game.times.time, game.rules),
+  help: game => howToPlay(game.phase === "play" ? turnSeconds(game) : 0, game.rules),
   helps: () => helps.value,
   again: game => game.phase === "play" ? turnOf(game, game.turn) : "",
   ended: game => {
@@ -500,14 +501,17 @@ const handOf = (game, player) => {
     many < player.cards.length ? `The others don't fit. ${bySuit(player.cards.filter(c => !fits(game, c)))}` : "",
   ];
 };
+// On the deal, everyone's cards go out before the first player can answer.
+const turnSeconds = game => game.times.time === 0 ? 0 : Math.max(game.times.time, 10 + 5 * game.players.length);
+const passSeconds = game => game.times.pass === 0 ? turnSeconds(game) : Math.max(game.times.pass, 10);
 const wait = game => {
   if (game.isAlone) {
     return;
   }
 
   const end = () => missed(game);
-  const { time, pass, warning: left } = game.times;
-  const all = game.turn.hasDrawn && pass > 0 ? pass : time;
+  const left = game.times.warning;
+  const all = game.turn.hasDrawn ? passSeconds(game) : turnSeconds(game);
   applecat.stop(game.timer ?? 0);
   if (all === 0) {
     return;
@@ -686,6 +690,11 @@ const deal = game => {
     return told;
   }
 
+  // Later rounds already rotate the first turn.
+  if (!game.deck && game.players.length > 1) {
+    game.players = shuffle(game.players);
+  }
+
   if (game.players.length === 1) {
     seat(game, "", bot, { isBot: true });
     news.push(game.isAlone ? "" : `Nobody else joined, so ${bot} plays too.`);
@@ -705,6 +714,10 @@ const deal = game => {
   game.suit = game.top.suit;
   const others = game.players.filter(p => !game.isAlone && !p.isBot && p !== game.players[0]);
   news.push(`${game.isAlone ? "You and AppleCat each have" : `${join(game.players.map(p => p.nick))} each have`} ${count(many, "card")}. The first card is ${nameOf(game.top)}.`);
+  if (!game.isAlone && turnSeconds(game) > game.times.time) {
+    news.push(`With ${game.players.length} players a turn has at least ${turnSeconds(game)} seconds.`);
+  }
+
   // Everyone can think already while the first one plays.
   others.forEach(p => whisper(game, p, ["Your cards.", bySuit(p.cards)]));
   return goOn(game, news, game.players[0]);
@@ -723,7 +736,7 @@ const hand = applecat.list("Crazy Eights, your cards", {
     "_Draw or pass": { needsRow: false, run: () => mine(draw) },
     "Say _last card": { needsRow: false, run() {
       const game = viewed && isPlaying(viewed) ? viewed : null;
-      const problem = game && youIn(game) ? callLast(game, youIn(game), false) : "There is no game now";
+      const problem = game && youIn(game) ? games.whyWait(game) ?? callLast(game, youIn(game), false) : "There is no game now";
       if (problem) {
         applecat.speak(problem);
       } else {
@@ -744,6 +757,12 @@ const hand = applecat.list("Crazy Eights, your cards", {
 // Does something with the game in the window, when it is the user's turn there.
 const mine = run => {
   const game = viewed && isPlaying(viewed) ? viewed : null;
+  const problem = game && games.whyWait(game);
+  if (problem) {
+    applecat.speak(problem);
+    return;
+  }
+
   if (!game?.turn?.isYou) {
     applecat.speak(game ? "It isn't your turn" : "There is no game now. New game starts one against AppleCat");
     return;
@@ -793,8 +812,8 @@ const changeTimes = (game, times) => {
   }
 
   const news = [
-    times.time === undefined ? "" : times.time === 0 ? "There is no time limit for a turn now." : `There are ${count(times.time, "second")} for each turn now.`,
-    times.pass === undefined ? "" : times.pass === 0 ? "After drawing there is as much time as for a turn." : `After drawing there are ${count(times.pass, "second")} to play or pass.`,
+    times.time === undefined ? "" : times.time === 0 ? "There is no time limit for a turn now." : `There are ${count(turnSeconds(game), "second")} for each turn now.`,
+    times.pass === undefined ? "" : times.pass === 0 ? "After drawing there is as much time as for a turn." : `After drawing there are ${count(passSeconds(game), "second")} to play or pass.`,
     until ? `The cards come in ${count(until, "second")}.` : "",
     !until && times.pause !== undefined ? `There are ${count(times.pause, "second")} between rounds.` : "",
     times.warning === undefined ? "" : times.warning === 0 ? "Nobody is told when the time is nearly up." : `You are told when ${count(times.warning, "second")} are left.`,
@@ -834,6 +853,7 @@ const helpPage = () => `# How to play Crazy Eights
 
 Be the first to get rid of all your cards.
 
+- Chance decides who goes first. Against AppleCat alone, you start.
 - With two players everyone gets 7 cards, and with more 5. Only you know your own.
 - One card lies on the table. On your turn, put one of yours on it that has the same suit or the same number. On the 7 of hearts goes any heart, and any 7.
 - An 8 fits on everything. Whoever plays it chooses the suit that comes next.
@@ -877,14 +897,14 @@ People say these as ordinary messages, with nothing else in them. You can too.
 - draw: take a card. pass: keep the card you took
 - out: leave the game
 
-${seconds.value > 0 ? `Who doesn't answer in ${count(timesOf().time, "second")} takes a card, and the second time leaves the game.` : "There is no limit for a turn, so \`/eights next\` goes on without someone."} The others get their cards in a private notice, and AppleCat doesn't show you those.
+${seconds.value > 0 ? `Who doesn't answer in time takes a card, and the second time leaves the game.` : "There is no limit for a turn, so \`/eights next\` goes on without someone."} The others get their cards in a private notice, and AppleCat doesn't show you those.
 
 ## Times
 
 Put these after \`/eights\`, one or more, to start a game with them. While a game is on, the same changes them for it, such as \`/eights time 90\`. The settings have them for all games. Alone there is no limit.
 
-- time 60: seconds for each turn. time 0 is no limit
-- pass 20: seconds to play or pass after drawing a card that fits. pass 0 is as long as a turn
+- time 60: seconds for each turn. Allow at least 10 seconds plus 5 per player for the notices. time 0 is no limit
+- pass 20: seconds to play or pass after drawing a card that fits, at least 10. pass 0 is as long as a turn
 - join 40: seconds to join before the cards come
 - pause 20: seconds between rounds, in a game for points
 - warning 10: how many seconds before the end people are told. warning 0 is no warning
@@ -899,6 +919,19 @@ Put these after \`/eights\`, one or more, to start a game with them. While a gam
 - \`/eights help channel\`: tells the channel how to play${helps.value ? ". So does anyone there who says: eights help" : ""}
 `;
 
+const leave = (game, player, text) => {
+  const next = game.turn === player ? nextOf(game, player) : game.turn;
+  remove(game, player);
+  if (game.phase === "play" && (next !== game.turn || game.players.length === 1 || game.players.every(p => p.isBot))) {
+    // The channel gets the new nick after the event.
+    if (text) goOn(game, [text], next);
+    else games.soon(game, () => goOn(game, [], next));
+  } else if (text && game.phase === "play") {
+    tell(game, [text]);
+  }
+
+  refresh(game);
+};
 const act = (game, word, wanted, { key, nick, isYou, isTurn }) => {
   const player = game.players.find(p => p.key === key);
   if (word === "in") {
@@ -907,15 +940,7 @@ const act = (game, word, wanted, { key, nick, isYou, isTurn }) => {
       tell(game, [`There is room for ${count(mostPlayers, "player")}, and they are all here.`]);
     }
   } else if (word === "out" && player) {
-    const next = game.turn === player ? nextOf(game, player) : game.turn;
-    remove(game, player);
-    if (game.phase === "play" && (next !== game.turn || game.players.length === 1 || game.players.every(p => p.isBot))) {
-      goOn(game, [`${nick} leaves the game.`], next);
-    } else if (game.phase === "play") {
-      tell(game, [`${nick} leaves the game.`]);
-    }
-
-    refresh(game);
+    leave(game, player, `${nick} leaves the game.`);
   } else if (wanted?.isLast) {
     const problem = player && game.phase === "play" && game.rules.calling ? callLast(game, player, true) : null;
     if (problem) {
@@ -932,7 +957,7 @@ const act = (game, word, wanted, { key, nick, isYou, isTurn }) => {
 applecat.command("eights", {
   usage: "[all, or RULES] [time, pass, join, pause or warning SECONDS], or alone [all, or RULES], cards, play CARD, draw, last, next, again, stop, help, or help channel",
   about: "Plays the card game Crazy Eights in this channel. People say in to join, and get their cards in a private notice. On their turn they say a card with the suit or number of the last one, or draw. Whoever has no cards left wins. all plays with every extra rule, and chain, together, twos, queens, aces, nasty, drawing, calling and points with only those. alone plays it against AppleCat, in a window. cards opens your cards in that window, time, pass, join, pause and warning set the seconds for those, also during a game. play and draw are your own turn, last says last card, next deals now or goes on without an answer, again tells only you how it stands, and stop ends the game. help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["alone", "all", "cards", "play", "draw", "last", "next", "again", "stop", "time", "pass", "join", "pause", "warning", "help", ...ruleWords.filter(w => w !== "all")] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : ws.length === 2 && ws[0].toLowerCase() === "alone" ? ruleWords : null,
+  complete: ws => ws.length === 1 ? ["alone", "all", "cards", "play", "draw", "last", "next", "again", "stop", "time", "pass", "join", "pause", "warning", "help", ...ruleWords.filter(w => w !== "all")] : ws.length === 2 && ws[1].toLowerCase() === "help" ? ["channel"] : ws.length === 2 && ws[1].toLowerCase() === "alone" ? ruleWords : null,
   async run(text, where) {
     const what = text.trim().toLowerCase().replace(/\s+/g, " ");
     if (what === "help") {
@@ -960,7 +985,9 @@ applecat.command("eights", {
         begin(rules);
       } else if (game) {
         view(game);
-        applecat.after(1, () => applecat.speak(stateOf(game)));
+        applecat.after(1, () => {
+          if (isPlaying(game)) applecat.speak(stateOf(game));
+        });
       } else {
         begin();
       }
@@ -970,6 +997,12 @@ applecat.command("eights", {
 
     const place = where.key;
     const game = games.get(place);
+
+    if (game && (what === "next" || (youIn(game) && /^(play .*|draw|pass|last( card)?)$/.test(what)))) {
+      const problem = games.whyWait(game);
+      if (problem) return problem;
+    }
+
     if (/^last( card)?$/.test(what)) {
       const its = game && youIn(game) ? game : games.get(placeAlone);
       const problem = its ? callLast(its, youIn(its), false) : "There is no game here";
@@ -1003,7 +1036,7 @@ applecat.command("eights", {
     switch (what) {
       case "help channel":
       case "help chan":
-        return howToPlay(game?.times.time ?? timesOf().time, game?.rules ?? rulesOf()).map(m => where.say(m))[0];
+        return howToPlay(game?.phase === "play" ? turnSeconds(game) : 0, game?.rules ?? rulesOf()).map(m => where.say(m))[0];
       case "stop":
         drop(game);
         return where.say("The game was stopped.");

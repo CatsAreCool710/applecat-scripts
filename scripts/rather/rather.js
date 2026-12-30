@@ -122,12 +122,22 @@ const ask = (where, game, start) => {
 
 // Those who chose the same more often than any other two. It takes three people to be more alike than others.
 const alike = game => {
-  const people = [...game.people].filter(([, p]) => p.chosen.size >= 3);
-  if (!names.value || people.length < 3) {
+  if (!names.value) return "";
+  try {
+    return compare(game);
+  } catch {
+    // The last answer still belongs in the channel even if the comparison fails.
+    return "";
+  }
+};
+const compare = game => {
+  const people = [...game.people.values()].filter(p => p.chosen.size >= 3)
+    .sort((a, b) => b.chosen.size - a.chosen.size).slice(0, 50);
+  if (people.length < 3) {
     return "";
   }
 
-  const pairs = people.flatMap(([, a], i) => people.slice(i + 1).map(([, b]) => {
+  const pairs = people.flatMap((a, i) => people.slice(i + 1).map(b => {
     const both = [...a.chosen.keys()].filter(at => b.chosen.has(at));
     return { a, b, both: both.length, equal: both.filter(at => a.chosen.get(at) === b.chosen.get(at)).length };
   })).filter(p => p.both >= 3).sort((p, q) => q.equal / q.both - p.equal / p.both || q.both - p.both);
@@ -196,6 +206,7 @@ Say 1 or 2 as an ordinary message, with nothing else in it. Everyone in the chan
 - There are ${count(seconds.value, "second")} for each question. Until then you can change your mind, and your last answer counts.
 - Then the channel hears ${names.value ? "who chose what" : "how many chose what"}, and has ${count(pause.value, "second")} to talk about it before the next question.
 - When nobody answers twice in a row, the game ends.
+- With names on, the game compares the 50 people who answered most often to see who chose alike.
 
 ## Start a game
 
@@ -269,7 +280,7 @@ const mine = applecat.list("My questions for Would You Rather", {
 applecat.command("rather", {
   usage: "[gross] [QUESTIONS] [time SECONDS], or ask ONE or OTHER, next, again, stop, add ONE or OTHER, list, remove TEXT, help, or help channel",
   about: "Asks this channel which of two things people would rather do or have. They say 1 or 2, and then hear what the others chose. gross asks only disgusting ones. ask asks only a question of yours, next goes on now, again tells only you the question, and stop ends the game. add keeps a question of yours for later games, list shows yours to add, change or remove them, and remove takes one out. help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["gross", "time", "ask", "next", "again", "stop", "add", "list", "remove", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  complete: ws => ws.length === 1 ? ["gross", "time", "ask", "next", "again", "stop", "add", "list", "remove", "help"] : ws.length === 2 && ws[1].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const [, first, rest] = /^(\S*)\s*([^]*)$/.exec(text.trim());
     const verb = first.toLowerCase();
@@ -318,6 +329,12 @@ applecat.command("rather", {
 
     const place = where.key;
     const game = games.get(place);
+
+    if (game && what === "next") {
+      const problem = games.whyWait(game);
+      if (problem) return problem;
+    }
+
     if (/^(stop|again|next)$/.test(what) && !game) {
       return "There is no game here";
     }

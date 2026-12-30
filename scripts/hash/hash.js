@@ -37,7 +37,7 @@ const takeSend = text => {
 applecat.command("hash", {
   usage: "[-send] [KIND] TEXT",
   about: "Works out the hash of a text. The kind is md5, sha1, sha256, sha384 or sha512, and sha256 when you name none. Only you see it, unless you add -send",
-  complete: words => words.length === 1 ? ["-send", ...kinds] : words.length === 2 && words[0].toLowerCase() === "-send" ? kinds : [],
+  complete: words => words.length === 1 ? ["-send", ...kinds] : words.length === 2 && words[1].toLowerCase() === "-send" ? kinds : [],
   run(typed, where) {
     const [isSent, text] = takeSend(typed);
     const [, first, rest] = /^(\S*)\s?(.*)$/s.exec(text);

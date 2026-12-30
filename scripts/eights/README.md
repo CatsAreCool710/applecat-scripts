@@ -40,7 +40,7 @@ In the window, cards that can go together are there as one row that begins with 
 
 `/eights cards` opens the window with your cards for this game too, so that you can play with Enter.
 
-Who doesn't answer in 45 seconds takes a card, and the second time leaves the game.
+Who doesn't answer in time takes a card, and the second time leaves the game. A turn normally lasts 45 seconds. With a shorter limit, each turn still has at least 10 seconds plus 5 for each player, so the notices have time to arrive. After drawing, a separate limit gives at least 10 seconds to play or pass.
 
 ## Times
 

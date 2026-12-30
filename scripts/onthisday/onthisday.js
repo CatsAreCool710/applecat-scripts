@@ -15,7 +15,7 @@ What happened comes from the English Wikipedia, which is asked only for the day.
 See: define, wiki
 
 ## /on_this_day
-Each time you get something else that happened, until there is no more.
+It tries to give you something different by remembering recent answers.
 - \`/on_this_day\`: tells only you something that happened today in some year
 - \`/on_this_day july 20\`: on another day. \`tomorrow\` works too
 - \`/on_this_day -s\`: says it here
@@ -47,7 +47,7 @@ applecat.command("on_this_day", {
   about: "Tells something that happened today in some year, or on another day. -s says it here, -all shows everything, and -births and -deaths tell of people",
   forms: {
     "[-s] [-all] [-births] [-deaths] [DAY]": async ({ s: says, all, births, deaths, day }, where) => {
-      const found = day ? when(day) : { at: new Date(), rest: "" };
+      const found = day ? when(day, { onlyDay: true }) : { at: new Date(), rest: "" };
       if (!found || found.rest) {
         return "Usage: /on_this_day july 20";
       }

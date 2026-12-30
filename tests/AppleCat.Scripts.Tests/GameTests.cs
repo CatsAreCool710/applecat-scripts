@@ -113,6 +113,86 @@ public sealed partial class ScriptTests
     });
 
     [Theory]
+    [InlineData("blackjack", "help", "channel")]
+    [InlineData("blanks", "help", "channel")]
+    [InlineData("eights", "help", "channel")]
+    [InlineData("eights", "alone", "chain")]
+    [InlineData("hash", "-send", "sha256")]
+    [InlineData("rather", "help", "channel")]
+    [InlineData("sayas", "-remove", "molly")]
+    [InlineData("tribes", "new", "farmers")]
+    [InlineData("tribes", "vote", "hard")]
+    [InlineData("tribes", "together", "easy")]
+    [InlineData("tribes", "level", "normal")]
+    [InlineData("tribes", "seasons", "on")]
+    [InlineData("tribes", "name", "people")]
+    [InlineData("unscramble", "about", "anything")]
+    [InlineData("unscramble", "time 10 about", "anything")]
+    [InlineData("unscramble", "remove", "lollipop")]
+    [InlineData("unscramble", "help", "channel")]
+    [InlineData("wordchain", "help", "channel")]
+    public void Tab_offers_the_next_word_of_a_script_command(string script, string first, string expected) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, script);
+        if (script == "sayas")
+        {
+            Assert.True(await Type(t, "/sayas molly Mollie", cats));
+        }
+        else if (first == "remove")
+        {
+            Assert.True(await Type(t, "/unscramble add lollipop", cats));
+        }
+
+        var text = $"/{script} {first} ";
+        Assert.Contains(expected, Completion.Start(cats, text, text.Length)?.Choices ?? []);
+        text += expected[0];
+        Assert.Contains(expected, Completion.Suggest(cats, text, text.Length)?.Choices ?? []);
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Tab_offers_saved_games_for_play_and_delete() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "tribes");
+        Assert.True(await Type(t, "/tribes new farmers easy", cats));
+        foreach (var command in new[] { "/tribes play ", "/tribes delete " })
+        {
+            Assert.Single(Completion.Start(cats, command, command.Length)?.Choices ?? []);
+        }
+
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [MemberData(nameof(ChannelGames))]
+    public void An_old_event_cannot_change_a_game(string name) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        var count = await taken();
+        const string places = "JSON.stringify(rigGame(), (_, v) => v instanceof Map || v instanceof Set ? [...v] : v)";
+        await Js(t, cats, $"void (rig.before = {places})");
+        foreach (var change in new IrcEvent[]
+        {
+            new NickChangedEvent("alice", "other", ["#cats"], false),
+            new PartedEvent("#cats", new("alice"), "", false),
+            new KickedEvent("#cats", "alice", null, "", false),
+            new QuitEvent(new("alice"), "", ["#cats"], false),
+            new PartedEvent("#cats", new("me"), "", true),
+            new KickedEvent("#cats", "me", null, "", true),
+        })
+        {
+            t.Network.Handle(change with { IsHistory = true, Time = DateTimeOffset.UtcNow.AddDays(-1) });
+            await Js(t, cats, "rig.settle()");
+            Assert.Equal("true", await Js(t, cats, $"rig.before === {places}"));
+            Assert.Equal(count, await taken());
+        }
+    });
+
+    [Theory]
     [MemberData(nameof(ChannelGames))]
     public void A_game_counts_only_what_people_say_to_everyone(string name) => WithGame(name, async (t, cats, game, answer, taken) =>
     {
@@ -155,6 +235,93 @@ public sealed partial class ScriptTests
         Assert.Equal(before + 2, await taken());
     });
 
+    [Theory]
+    [InlineData("blackjack", "next", "hit", "stay", "stand")]
+    [InlineData("eights", "next", "play 7h", "draw", "pass", "last")]
+    [InlineData("blanks", "undo", "skip")]
+    [InlineData("rather", "next")]
+    [InlineData("wordchain", "undo")]
+    [InlineData("tribes vote", "next")]
+    [InlineData("tribes together", "next")]
+    public void A_move_waits_for_the_channel(string name, params string[] moves) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        var count = await taken();
+        const string state = "JSON.stringify(rigGame(), (_, v) => v instanceof Map || v instanceof Set ? [...v] : v)";
+        await Js(t, cats, "rig.online = false; rig.said = []; void (rig.before = " + state + ")");
+        foreach (var move in moves)
+        {
+            Assert.False(await Type(t, $"/{game.Script} {move}", cats));
+            Assert.Equal("You aren't in this channel now", Last(t));
+            Assert.Equal("true", await Js(t, cats, "rig.before === " + state));
+            Assert.Equal("0", await Js(t, cats, "rig.said.length"));
+        }
+
+        await Js(t, cats, "rig.online = true");
+        Assert.Equal(count, await taken());
+        Assert.True(await Type(t, game.Stop, cats));
+    });
+
+    [Theory]
+    [InlineData("blackjack", false)]
+    [InlineData("eights", false)]
+    [InlineData("tribes together", false)]
+    [InlineData("blackjack", true)]
+    [InlineData("eights", true)]
+    [InlineData("tribes together", true)]
+    public void One_place_after_a_change_of_nick(string name, bool started) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        foreach (var nick in new[] { "alice", "bob" })
+        {
+            t.Network.Handle(In("#cats", nick, await answer()));
+        }
+
+        Assert.Equal(2, await taken());
+        if (started)
+        {
+            if (name == "blackjack")
+            {
+                await Js(t, cats, "newDeck = () => '8 5 9 2 10 6 10 7'.split(' ').map(rank => ({ rank, suit: 'clubs' }))");
+            }
+
+            Assert.True(await Type(t, $"/{game.Script} next", cats));
+            if (name != "tribes together")
+            {
+                await Js(t, cats, "rigGame().turn = rigGame().players.find(p => p.key === 'alice')");
+            }
+        }
+
+        await Js(t, cats, "rigGame().players.find(p => p.key === 'bob').wasBob = true; rig.said = []");
+        t.Network.Handle(new PartedEvent("#cats", new("alice"), "", false));
+        t.Network.Handle(new NickChangedEvent("bob", "alice", ["#cats"], false));
+        Assert.Equal(1, await taken());
+        Assert.Equal("true", await Js(t, cats, "rigGame().players.find(p => p.key === 'alice').wasBob"));
+        Assert.Contains("alice", await Js(t, cats, "rig.said.join()"), StringComparison.Ordinal);
+        if (started)
+        {
+            Assert.Equal("true", await Js(t, cats, name == "tribes together"
+                ? "paused()[0].players.filter(p => p.key === 'alice').length === 1"
+                : "rigGame().players.includes(rigGame().turn)"));
+        }
+    });
+
+    [Theory]
+    [InlineData("eights")]
+    [InlineData("tribes together")]
+    public void A_game_ends_when_the_last_other_player_loses_their_place(string name) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        Assert.True(await Type(t, $"/{game.Script} next", cats));
+        t.Network.Handle(new PartedEvent("#cats", new("alice"), "", false));
+        t.Network.Handle(new NickChangedEvent("me", "alice", ["#cats"], true));
+        Assert.Equal("false", await Js(t, cats, "rig.settle(); Boolean(rigGame())"));
+        if (game.Script == "tribes")
+        {
+            Assert.Equal("0", await Js(t, cats, "paused().length"));
+        }
+    });
+
     /// <summary>A connection can be gone for a moment, and the game is still there. After some minutes it isn't, and the user hears so.</summary>
     [Theory]
     [MemberData(nameof(ChannelGames))]
@@ -176,6 +343,18 @@ public sealed partial class ScriptTests
         Assert.Equal("false", await Js(t, cats, "Boolean(rigGame())"));
         Assert.True(cats.Lines.Skip(lines).Any(l => l.PlainText.Contains("over", StringComparison.Ordinal)), "the user isn't told that the game is over");
         Assert.Equal("0", await Js(t, cats, "rig.timers.length"));
+    });
+
+    public static TheoryData<string> GamesThatEndOnLeaving => [.. Played.Keys.Where(name => name != "poll")];
+
+    [Theory]
+    [MemberData(nameof(GamesThatEndOnLeaving))]
+    public void A_game_says_when_you_were_kicked(string name) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(new KickedEvent("#cats", "me", null, "", true));
+        await Js(t, cats, "rig.settle()");
+        Assert.Equal("false 0", await Js(t, cats, "Boolean(rigGame()) + ' ' + rig.timers.length"));
+        Assert.Contains(cats.Lines, l => l.PlainText.EndsWith("because you were kicked.", StringComparison.Ordinal));
     });
 
     [Theory]

@@ -18,5 +18,5 @@ See: dice, choose, 8ball, bind
 
 applecat.command("coin", {
   about: "Flips a coin",
-  run: (text, where) => where.tell(`/me flips a coin: ${Math.random() < 0.5 ? "heads" : "tails"}`),
+  run: (text, where) => text ? "Usage: /coin" : where.tell(`/me flips a coin: ${Math.random() < 0.5 ? "heads" : "tails"}`),
 });

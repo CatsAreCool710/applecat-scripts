@@ -28,21 +28,30 @@ Write numbers with a point, as in 19.99, and without anything between the thousa
 // What can't be worked out, with what to say about it.
 const wrong = said => Object.assign(new RangeError(said), { said });
 
-// What is left of one number divided by another, with their digits as whole numbers. The computer has 0.3 as a
-// little less than that, which would leave 0.1 of 0.3 % 0.1.
-const remainder = (one, other) => {
-  // An answer such as 0.1 + 0.2 isn't exact in its last digits. Whole numbers and large ones have none too many.
-  const [a, b] = [one, other].map(number => {
-    const near = Number(number.toPrecision(15));
-    const isNear = !Number.isInteger(number) && Math.abs(number) < 1e14 && Math.abs(number - near) <= Math.abs(number) * 2 * Number.EPSILON;
-    const [, sign, whole, part = "", power = 0] = /^(-?)(\d+)(?:\.(\d+))?(?:e(.+))?$/.exec(String(isNear ? near : number));
-    return { digits: BigInt(sign + whole + part), places: part.length - Number(power) };
-  });
+// Keep the digits together until the answer has its point. Otherwise 50 - 49.99 can be a little less than 0.01.
+const decimal = number => {
+  // A division can leave 2.9999999999999996 for 0.3 / 0.1.
+  const near = Number(number.toPrecision(15));
+  const isNear = !Number.isInteger(number) && Math.abs(number) < 1e14 && Math.abs(number - near) <= Math.abs(number) * 2 * Number.EPSILON;
+  const [, sign, whole, part = "", power = 0] = /^(-?)(\d+)(?:\.(\d+))?(?:e(.+))?$/.exec(String(isNear ? near : number));
+  return { digits: BigInt(sign + whole + part), places: part.length - Number(power) };
+};
 
-  // No number has more than about 340 places.
+const calculate = (one, sign, other) => {
+  if (!Number.isFinite(one) || !Number.isFinite(other) || (sign === "%" && other === 0)) {
+    return NaN;
+  }
+
+  const a = decimal(one), b = decimal(other);
+  if (sign === "*") {
+    return Number(`${a.digits * b.digits}e${-a.places - b.places}`);
+  }
+
+  // Put both points in the same place for a sum, a difference or a remainder.
   const places = Math.max(a.places, b.places);
-  const [left, by] = [a, b].map(n => n.digits * 10n ** BigInt(places - n.places));
-  return Number(`${left % by}e${-places}`);
+  const [left, right] = [a, b].map(n => n.digits * 10n ** BigInt(places - n.places));
+  const answer = sign === "+" ? left + right : sign === "-" ? left - right : left % right;
+  return Number(`${answer}e${-places}`);
 };
 
 // sum = product [+ product]..., product = value [* value]..., value = a number, (sum) or -value.
@@ -82,7 +91,7 @@ const work = text => {
         throw wrong("Nothing can be divided by zero");
       }
 
-      result = checked(sign === "*" ? result * next : sign === "/" ? result / next : remainder(result, next));
+      result = checked(sign === "/" ? result / next : calculate(result, sign, next));
     }
 
     return result;
@@ -90,7 +99,7 @@ const work = text => {
   const sum = () => {
     let result = product();
     while (parts[at] === "+" || parts[at] === "-") {
-      result = checked(parts[at++] === "+" ? result + product() : result - product());
+      result = checked(calculate(result, parts[at++], product()));
     }
 
     return result;
@@ -119,8 +128,7 @@ applecat.command("calc", {
       return "Usage: /calc [-s] SUM, such as /calc (2 + 3) * 4";
     }
 
-    // Without the last digits, 0.1 + 0.2 is 0.3. Whole numbers have none too many, and large ones
-    // would lose what is after the point.
+    // A division can leave extra digits. Large numbers would lose what is after the point.
     const line = `${asked} = ${Number.isInteger(answer) || Math.abs(answer) >= 1e14 ? answer : Number(answer.toPrecision(15))}`;
     return says ? where.tell(line) : where.print(line);
   },

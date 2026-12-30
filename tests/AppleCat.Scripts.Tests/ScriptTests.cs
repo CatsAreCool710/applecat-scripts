@@ -33,19 +33,32 @@ public sealed partial class ScriptTests : IDisposable
     /// <summary>Free licenses that go with AppleCat's.</summary>
     private static readonly string[] Free = ["GPL-3.0-or-later", "GPL-3.0-only", "GPL-2.0-or-later", "LGPL-3.0-or-later", "LGPL-2.1-or-later", "AGPL-3.0-or-later", "MIT", "ISC", "0BSD", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "MPL-2.0", "Unlicense", "CC0-1.0"];
 
-    /// <summary>The headings that the website sorts scripts under.</summary>
-    private static readonly string[] Groups =
-    [
-        "Channel games", "Games for yourself", "Fun", "Text and faces", "Channel tools", "People", "Look things up", "Notes and reminders", "Writing and sending", "Music and computer", "For script writers",
-    ];
-
     public static TheoryData<string> All => [.. Directory.EnumerateDirectories(Scripts).Select(f => Path.GetFileName(f))];
 
     private static string PathOf(string name, string file) => Path.Combine(Scripts, name, file);
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private TestApp App(NetworkConfig? config = null, ScriptedServer? server = null) => new(config, folder: Path.Combine(_folder, "data")) { Server = server };
+    private sealed class NoWeb : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromException<HttpResponseMessage>(new HttpRequestException("There are no websites in tests"));
+    }
+
+    // The short timers for sending replies must keep running between two calls of /pass.
+    private sealed class HelpClock : TimeProvider
+    {
+        private long _passed;
+
+        public override long GetTimestamp() => base.GetTimestamp() + _passed;
+
+        public void PassLimit() => _passed += 31 * TimestampFrequency;
+    }
+
+    private static void PassHelpLimit(TestApp t) => Assert.IsType<HelpClock>(t.App.Clock).PassLimit();
+
+    private TestApp App(NetworkConfig? config = null, ScriptedServer? server = null, TimeProvider? clock = null) =>
+        new(config, clock: clock, folder: Path.Combine(_folder, "data"), web: new NoWeb()) { Server = server };
 
     /// <summary>Packs a script as it is given out, installs it with the libraries that it needs, and loads it. <paramref name="first"/> runs before it, to stand in for a site.</summary>
     private Extension Install(TestApp t, string name, string first = "")
@@ -92,6 +105,30 @@ public sealed partial class ScriptTests : IDisposable
 
     private static Task<bool> Type(TestApp t, string text, Conversation? where = null) => Commands.TypedAsync(t.App, where ?? t.Network.Server, text);
 
+    [Fact]
+    public void A_script_cannot_fetch_a_page_during_tests() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        Install(t, "coin", """
+            applecat.command("visit", async (_, where) => {
+              try { await fetch("http://127.0.0.1:0/"); }
+              catch (error) { where.print(error.message); }
+            });
+            """);
+        Assert.True(await Type(t, "/visit").WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        Assert.Equal("There are no websites in tests", Last(t));
+    });
+
+    [Fact]
+    public void A_script_can_use_each_group_in_the_guide()
+    {
+        var line = File.ReadLines(Path.Combine(Scripts, "..", "CONTRIBUTING.md")).Single(l => l.StartsWith("- `@group`", StringComparison.Ordinal));
+        var groups = line.Split('`').Where((_, i) => i % 2 == 1).Skip(1).ToArray();
+        Assert.NotEmpty(groups);
+        Assert.All(groups, group => Assert.Contains(group, Categories.All));
+    }
+
     [Theory, MemberData(nameof(All))]
     public void Every_script_says_what_it_is_and_loads(string name) => OneThread.Run(async () =>
     {
@@ -102,7 +139,7 @@ public sealed partial class ScriptTests : IDisposable
         Assert.Empty(t.App.Extensions.Check(name, isPlugin: false));
         Assert.True(info is { Version.Length: > 0, About.Length: > 10, Author.Length: > 0 });
         Assert.Contains(info.License, Free);
-        Assert.Contains(File.ReadLines(PathOf(name, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Groups);
+        Assert.Contains(File.ReadLines(PathOf(name, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Categories.All);
         Assert.True(info.AppNames.Length > 0 || info.IsLibrary, "Say with @apps whether it works in the desktop version, gui, and in the terminal version, cli");
         Assert.True(info.Version == "1.0.0" || info.Changes.FirstOrDefault()?.Version == info.Version, "What is new in it has to be said");
         Assert.Matches(info.IsLibrary ? "^[a-z]+(_[a-z]+)*$" : "^[a-z0-9]+$", name);
@@ -154,6 +191,16 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("calc", "/calc 2 + 3 * 4", @"^2 \+ 3 \* 4 = 14$")]
     [InlineData("calc", "/calc -(1.5 - 4) / 2 % 2", "= 1.25$")]
     [InlineData("calc", "/calc 0.1 + 0.2", "= 0.3$")]
+    [InlineData("calc", "/calc 50 - 49.99", @"= 0\.01$")]
+    [InlineData("calc", "/calc 0.3 - 0.1", @"= 0\.2$")]
+    [InlineData("calc", "/calc 1.1 * 3", @"= 3\.3$")]
+    [InlineData("calc", "/calc 0.1 + 0.2 - 0.3", "= 0$")]
+    [InlineData("calc", "/calc 1.1 * 3 - 3.3", "= 0$")]
+    [InlineData("calc", "/calc 0.07 * 100 - 7", "= 0$")]
+    [InlineData("calc", "/calc 1e20 + 1", "^Usage", false)]
+    [InlineData("calc", "/calc 0.3 / 0.1 % 1", "= 0$")]
+    [InlineData("calc", "/calc 0.3 / 0.1 - 3", "= 0$")]
+    [InlineData("calc", "/calc 1 / 3 * 3 % 1", "= 0$")]
     [InlineData("calc", "/calc 010 - 1 - 2", "= 7$")]
     [InlineData("calc", "/calc 1.1 * 1.1 * 1.1", "= 1.331$")]
     [InlineData("calc", "/calc 1234567890123 + 0.5", "= 1234567890123.5$")]
@@ -172,6 +219,11 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("calc", "/calc 0.0000001 % 0.00000003", "= 1e-8$")]
     [InlineData("calc", "/calc 1234567890123.456 % 1", "= 0.456$")]
     [InlineData("calc", "/calc 9007199254740991 % 2.5", "= 1$")]
+    [InlineData("calc", "/calc 10%", "^Usage", false)]
+    [InlineData("calc", "/calc 1 %", "^Usage", false)]
+    [InlineData("calc", "/calc 5 % 0", "^Nothing can be divided by zero$", false)]
+    [InlineData("calc", "/calc 5 % (", "^Usage", false)]
+    [InlineData("calc", "/calc 1 % * 2", "^Usage", false)]
     [InlineData("calc", "/calc 2 3", "^Usage", false)]
     [InlineData("calc", "/calc (2", "^Usage", false)]
     [InlineData("calc", "/calc alert(1)", "^Usage", false)]
@@ -231,6 +283,112 @@ public sealed partial class ScriptTests : IDisposable
         Text = text,
         Kind = MessageKind.Message,
     };
+
+    [Theory]
+    [InlineData("new", false)]
+    [InlineData("", false)]
+    [InlineData("new", true)]
+    [InlineData("", true)]
+    public void A_note_stays_with_the_person_it_was_about_when_the_question_opened(string reply, bool removed) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        t.App.Client = new Windows();
+        Install(t, "notes", """
+            let answer;
+            applecat.ask = () => new Promise(resolve => { answer = resolve; });
+            applecat.command("reply", text => { answer({ text }); });
+            """);
+        void Ann(string account) => cats.SetPeople([new(new("ann", "a", "h", account), "")]);
+
+        Ann("second");
+        Assert.True(await Type(t, "/note ann hers", cats));
+        Ann("first");
+        Assert.True(await Type(t, "/note ann old", cats));
+        Assert.True(await Type(t, "/edit_note ann", cats));
+        if (removed)
+        {
+            Assert.True(await Type(t, "/note ann -delete", cats));
+        }
+
+        Ann("second");
+        t.Listener.Take();
+        Assert.True(await Type(t, "/reply " + reply, cats));
+        await Until(t, () => t.Listener.Said.Any(s => s.EndsWith("note on ann", StringComparison.Ordinal)), "the answer");
+        Assert.True(await Type(t, "/note ann", cats));
+        Assert.Equal("ann: hers", Last(t));
+        Ann("first");
+        Assert.Equal(reply.Length > 0, await Type(t, "/note ann", cats));
+        Assert.Equal(reply.Length > 0 ? "ann: new" : "There is no note on ann", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void A_blank_note_in_the_list_takes_just_that_note_away() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var program = new Windows();
+        t.App.Client = program;
+        Install(t, "notes", """applecat.ask = async () => ({ text: " \n " });""");
+        Assert.True(await Type(t, "/note ann tea", cats));
+        Assert.True(await Type(t, "/note bob cats", cats));
+        Assert.True(await Type(t, "/notes", cats));
+        await Until(t, () => program.Shown is { IsOpen: true }, "the list");
+        var list = program.Shown!;
+        list.Use(list.Buttons[0], [list.Rows[0]]);
+        await Until(t, () => list.Rows.Count == 1, "one note");
+        Assert.Equal("No note on ann", Last(t));
+        Assert.False(await Type(t, "/note ann", cats));
+        Assert.True(await Type(t, "/note bob", cats));
+        Assert.Equal("bob: cats", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void A_note_kept_while_the_editor_is_open_is_not_replaced_or_duplicated(bool list, bool account) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var program = new Windows();
+        t.App.Client = program;
+        Install(t, "notes", """
+            let answer;
+            applecat.ask = () => new Promise(resolve => { answer = resolve; });
+            applecat.command("reply", text => { answer({ text }); });
+            """);
+        if (account)
+        {
+            cats.SetPeople([new(new("ann", "a", "h", "first"), "")]);
+        }
+
+        Assert.True(await Type(t, "/note ann tea", cats));
+        Assert.True(await Type(t, "/notes", cats));
+        await Until(t, () => program.Shown is { IsOpen: true }, "the list");
+        var notes = program.Shown!;
+        if (list)
+        {
+            notes.Use(notes.Buttons[0], [notes.Rows[0]]);
+        }
+        else
+        {
+            Assert.True(await Type(t, "/edit_note ann", cats));
+        }
+
+        Assert.True(await Type(t, "/note ann coffee", cats));
+        t.Listener.Take();
+        Assert.True(await Type(t, "/reply milk", cats));
+        await Until(t, () => t.Listener.Said.Count > 0, "the answer");
+        Assert.Contains("changed", Last(t), StringComparison.Ordinal);
+        Assert.Single(notes.Rows);
+        Assert.True(await Type(t, "/note ann", cats));
+        Assert.Equal("ann: coffee", Last(t));
+        Assert.Empty(t.Failures);
+    });
 
     [Fact]
     public void Notes_are_shown_in_a_whois_and_follow_the_account() => OneThread.Run(async () =>
@@ -310,6 +468,61 @@ public sealed partial class ScriptTests : IDisposable
         Assert.True(await Type(t, "/replace"));
     });
 
+    [Theory]
+    [InlineData("greet", "greet", "1 greeting")]
+    [InlineData("quote", "quotes", "2 quotes")]
+    public void Dropping_old_entries_spares_the_new_ones_and_other_networks(string script, string command, string amount) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        t.App.Extensions.Unload(Install(t, script, script == "greet"
+            ? """store.set("greetings", { "work/#cats": "Old", "work/#dogs": "Woof", "my/work/#cats": "Other" });"""
+            : """store.set("work/#cats", ["Old"]); store.set("work/#dogs", ["Woof"]); store.set("work/side/#cats", ["Other"]);"""));
+        Install(t, script, """
+            let yes = false;
+            applecat.confirm = async (title, text) => { applecat.current.print(title + " " + text); return yes; };
+            applecat.command("agree", () => { yes = true; });
+            """);
+        var greet = script == "greet";
+        Assert.True(await Type(t, greet ? "/greet #cats New" : "/quotes add New", cats));
+        if (greet)
+        {
+            Assert.True(await Type(t, "/greet take Work", cats));
+            Assert.Contains("#cats has a greeting on this network already", Last(t), StringComparison.Ordinal);
+        }
+
+        async Task<string[]> List()
+        {
+            var start = cats.Lines.Count;
+            Assert.True(await Type(t, greet ? "/greet" : "/quotes find", cats));
+            return [.. cats.Lines.Skip(start).Select(l => l.PlainText)];
+        }
+
+        var before = await List();
+        Assert.Contains(before, line => line.Contains("/" + command + " drop work", StringComparison.Ordinal));
+        var at = cats.Lines.Count;
+        await Type(t, $"/{command} drop Work", cats);
+        Assert.Contains(cats.Lines.Skip(at), line => line.PlainText.Contains(amount, StringComparison.Ordinal));
+        Assert.Equal(before, await List());
+        await Type(t, "/agree", cats);
+        Assert.True(await Type(t, $"/{command} drop Work", cats));
+        Assert.Contains(amount, Last(t), StringComparison.Ordinal);
+        var after = await List();
+        Assert.DoesNotContain(after, line => line.Contains("Old", StringComparison.Ordinal) || line.EndsWith("drop work", StringComparison.Ordinal));
+        Assert.Contains(after, line => line.EndsWith("New", StringComparison.Ordinal));
+        Assert.Contains(after, line => line.EndsWith("Other", StringComparison.Ordinal));
+        if (greet)
+        {
+            Assert.Contains(after, line => line.EndsWith("Woof", StringComparison.Ordinal));
+        }
+        else
+        {
+            Assert.False(await Type(t, "/quotes take Work", cats));
+        }
+
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Quotes_are_kept_found_and_deleted() => OneThread.Run(async () =>
     {
@@ -344,6 +557,22 @@ public sealed partial class ScriptTests : IDisposable
         await Until(t, () => t.Listener.Said.Contains("Reminder: take the pizza out"), "the reminder");
         Assert.Contains(t.Alerts, a => a.Text == "Reminder: take the pizza out");
         Assert.False(await Type(t, "/remind"));
+    });
+
+    [Fact]
+    public void The_link_of_an_uploaded_picture_stays_when_the_message_cannot_go() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var picture = Path.Combine(_folder, "cat.png");
+        File.WriteAllText(picture, "cat");
+        Install(t, "imgpaste", """
+            globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => '{"upload":{"file":"https://p.test/1.png"}}' });
+            for (const where of applecat.conversations) where.say = async link => { where.print("Tried " + link); return false; };
+            """);
+        Assert.False(await Type(t, $"/img {picture}", cats));
+        Assert.Single(cats.Lines, l => l.Text == "Tried https://p.test/1.png");
+        Assert.Equal("The link wasn't sent: https://p.test/1.png", cats.Lines[^1].Text);
     });
 
     [Fact]
@@ -388,6 +617,84 @@ public sealed partial class ScriptTests : IDisposable
         await Type(t, "/set translate.server https://t.test/translate/");
         Assert.Equal("From fr: hello", await Ask("/tr bonjour", """{"translatedText":"hello","detectedLanguage":{"language":"fr","confidence":90}}"""));
         Assert.StartsWith("https://t.test/translate {", File.ReadAllText(asked), StringComparison.Ordinal);
+    });
+
+    [Theory]
+    [InlineData("login")]
+    [InlineData("logout")]
+    [InlineData("rename")]
+    [InlineData("history")]
+    [InlineData("address")]
+    [InlineData("account")]
+    public void A_vote_follows_the_person_here(string change) => WithGame("poll", async (t, cats, game, answer, taken) =>
+    {
+        var loggedIn = change is "logout" or "account";
+        t.Network.Handle(In("#cats", "alice", "!vote 1") with { Account = loggedIn ? "alice" : null });
+        if (change is "rename" or "history")
+        {
+            t.Network.Handle(new NickChangedEvent("alice", "ally", ["#cats"], false) { IsHistory = change == "history" });
+        }
+
+        var nick = change is "login" or "logout" ? "alice" : "ally";
+        t.Network.Handle(In("#cats", nick, "!vote 2") with
+        {
+            Account = change is "login" or "account" ? "Alice" : null,
+            Sender = new IrcSource(nick, "u", change == "address" ? "example.org" : "another.test"),
+        });
+        Assert.True(await Type(t, "/poll results", cats));
+        Assert.Equal(change == "history" ? "Tea? yes: 1 vote, no: 1 vote" : "Tea? yes: 0 votes, no: 1 vote", Last(t));
+    });
+
+    [Theory]
+    [InlineData("roulette", "/roulette stop", "^Usage: /roulette")]
+    [InlineData("roulette", "/roulette help", "^Usage: /roulette")]
+    [InlineData("slots", "/slots help", "^Usage: /slots")]
+    [InlineData("coin", "/coin help", "^Usage: /coin")]
+    public void Asking_about_a_game_does_not_play_it(string name, string typed, string expected) =>
+        Commands_answer(name, typed, expected, isDone: false);
+
+    [Fact]
+    public void A_bridge_can_bring_more_than_one_vote() => WithGame("poll", async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", "!vote 1") with { RelayedBy = "relay" });
+        t.Network.Handle(In("#cats", "bob", "!vote 2") with { RelayedBy = "relay" });
+        t.Network.Handle(In("#cats", "ALICE", "!vote 2") with { RelayedBy = "relay" });
+        Assert.Equal(2, await taken());
+        Assert.True(await Type(t, "/poll results", cats));
+        Assert.Equal("Tea? yes: 0 votes, no: 2 votes", Last(t));
+    });
+
+    [Fact]
+    public void Hangman_counts_a_wrong_word_of_the_right_length_only_once() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "hangman", """
+            applecat.command("look", (_, where) => {
+              const game = { word: "river", tried: new Set(), wrong: 0 };
+              const heard = [];
+              const here = { say: text => heard.push(text) };
+              for (const word of ["raven", "raven", "cat", "i see", "a whole sentence", "z"]) guess(here, game, "ann", word);
+              where.print(heard.join(" | "));
+            });
+            """);
+        Assert.True(await Type(t, "/look", cats));
+        Assert.Equal("No raven: _ _ _ _ _, 5 wrong guesses left. | No z: _ _ _ _ _, 4 wrong guesses left.", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Only_ordinary_talk_changes_karma() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "karma", Rig);
+        var point = In("#cats", "alice", "bob++");
+        t.Network.Handle(point with { Kind = MessageKind.Notice });
+        t.Network.Handle(point with { Kind = MessageKind.Action });
+        t.Network.Handle(point with { IsFromBot = true });
+        t.Network.Handle(point);
+        Assert.Equal("1", await Js(t, cats, "karma[keyOf(applecat.current.network, 'bob')]"));
     });
 
     [Fact]

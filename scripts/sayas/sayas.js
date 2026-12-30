@@ -58,7 +58,7 @@ applecat.on("spoken", e => {
 applecat.command("sayas", {
   usage: "[WORD HOW IT SOUNDS, or -remove WORD]",
   about: "Speaks a name or word in another way, such as /sayas xX_d4rk_Xx dark. Alone, it lists them",
-  complete: (ws, where) => ws.length === 1 ? [...where.people.map(p => p.nick), "-remove"] : ws[0] === "-remove" ? Object.keys(words) : null,
+  complete: (ws, where) => ws.length === 1 ? [...where.people.map(p => p.nick), "-remove"] : ws.length === 2 && ws[1].toLowerCase() === "-remove" ? Object.keys(words) : null,
   run(text, where) {
     if (!text) {
       Object.keys(words).sort().forEach(w => tell(where, `${w} is said as ${words[w]}`));

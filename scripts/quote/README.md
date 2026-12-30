@@ -9,6 +9,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 ## Commands
 
 - `/quotes [NUMBER, add TEXT, find WORD or delete NUMBER]`: Says one of the quotes kept for this channel, or keeps, finds or deletes one.
+- `/quotes drop NETWORK` asks before deleting the old quotes kept by that network name across all buffers. Current quotes stay as they are.
 - `/quotes take [NETWORK]`: Makes those quotes of this network that the first versions kept for a network of that name, in all its channels. Without a name, it is the name of this one.
 
 The first versions kept quotes by the name of their network. Another network can have that name now, so those are only shown to you, by `/quotes find`, until you say with `/quotes take` that this is the one.

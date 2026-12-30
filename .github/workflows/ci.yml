@@ -29,7 +29,7 @@ jobs:
       - run: dotnet restore --locked-mode
       - run: dotnet format --verify-no-changes --no-restore --exclude applecat.core
       - run: dotnet build --no-restore --configuration Release
-      - run: '"$(find tests/AppleCat.Scripts.Tests/bin/Release -name AppleCat.Tests -type f | head -n 1)"'
+      - run: tools/test.sh
       - run: tools/pack.sh
 
   repository:

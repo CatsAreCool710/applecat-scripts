@@ -75,17 +75,19 @@ All of these are off until you turn them on. Alt+X in the window lists them. Ent
 - **Archers and riders**: besides soldiers. Archers are best at guarding your towns, and riders at attacking.
 - **Seasons**: 3 turns each. Farms bring 1 more food in summer and autumn, and 2 less in winter. You hear when winter is near, so you can save food.
 - **Disasters**: a drought, a plague or a volcano. You hear of it 4 turns before, and can get ready with wood, gold or food. Then there is little harm.
-- **Trade routes**: a people who like you can get one, up to 3 at a time. Each brings 3 gold each turn, or 5 once you know sailing, until they are angry with you.
+- **Trade routes**: a people who like you can get one, up to 3 at a time. Each brings 3 gold each turn, or 5 once you know sailing, until they are angry or send soldiers.
 - **Great people**: now and then someone joins you for 20 turns, up to 2 at a time. A wise farmer, an inventor or a merchant brings 3 more food, knowledge or gold each turn. With a master builder you need less wood, with a general your soldiers fight better, and with a healer nobody dies of sickness.
 - **Ways to rule**: a council brings knowledge, everyone together brings gold, and with a king or queen your soldiers fight better. You can change it after 10 turns.
-- **Your own names**: you are asked for a name for your people, and for each new town. Without this, Alt+M gives them names at any time.
+- **Your own names**: you are asked for a name for your people, and for each new town. Without this, Alt+M gives them names at any time. A town can't be called a number or something the game counts, such as food.
 
 ## With a channel
 
 There are two ways, and neither touches your own game.
 
 - **The channel leads one people**, with `/tribes vote`. Each turn there are three choices, everyone says 1, 2 or 3, and the one with the most votes is done. When nobody chooses in two turns, the game is over.
-- **Everyone leads their own people**, with `/tribes together`. Up to 6 people say "in" to join. Each turn everyone gets their own three choices in a private notice, and says 1, 2 or 3 in the channel. All choose at the same time, so nobody waits for a turn. They can trade with each other, and attack from turn 6 on. The most points win, or whoever flies to the stars first. Who goes first in a turn is drawn each time. Say "out" to leave. Who doesn't choose in two turns leaves too.
+- **Everyone leads their own people**, with `/tribes together`. Up to 6 people say "in" to join. Each turn everyone gets their own three choices in a private notice, and says 1, 2 or 3 in the channel. All choose at the same time, so nobody waits for a turn. They can trade with each other, and attack from turn 6 on. The most points win, or whoever flies to the stars first. Who goes first in a turn is drawn each time. Say "out" to leave. Without a choice your people gather food. If you get a question instead, the notice says which answer counts if you miss it. Who doesn't choose in two turns leaves too.
+
+In `/tribes together` each turn lasts at least 10 seconds plus 5 for each player, so everyone has time to get the notice and choose.
 
 After either, you can say how many turns, how many seconds to choose, and who is led: `/tribes vote 20 time 60 farmers`. You can add what else the game has, such as `seasons` or `disasters`.
 
@@ -178,7 +180,7 @@ For numbers there is a list to choose from. Where there are many, the list has s
 
 ### New game
 
-- **Turns in a new game** (`tribes.turns`): 80 unless you change it, from 30 to 300. Learning costs more in a longer game, and less in a shorter one. The other peoples don't grow faster in a short one.
+- **Turns in a new game** (`tribes.turns`): 80 unless you change it, from 30 to 300. Learning costs more in a longer game, up to 300 turns, and less in a shorter one. Games already under way keep their costs. The other peoples don't grow faster in a short one.
 - **Other peoples in a new game** (`tribes.rivals`): 3 unless you change it, from 1 to 5
 - **How hard a new game is** (`tribes.level`): normal unless you change it. The others are easy and hard. The other peoples grow and attack more on hard, have more towns, and learning costs you more.
 - **Who you lead in a new game** (`tribes.folk`): a bit of everything unless you change it. The others are farmers, traders, builders, scholars and fighters.

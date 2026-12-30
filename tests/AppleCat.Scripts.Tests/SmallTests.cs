@@ -18,6 +18,7 @@
 using AppleCat.Core;
 using AppleCat.Core.Tests;
 using AppleCat.Irc.Session;
+using Microsoft.Extensions.Time.Testing;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -40,7 +41,7 @@ public sealed partial class ScriptTests
     [InlineData("wiki", "/wiki -s Guide dog", @"^https://en\.wikipedia\.org/wiki/Guide_dog$")]
     [InlineData("wiki", "/wiki -s [[Dog#Working dogs|dogs]]", @"^https://en\.wikipedia\.org/wiki/Dog#Working_dogs$")]
     [InlineData("wiki", "/wiki", "^Nobody named a page here lately", false)]
-    [InlineData("wiki", "/wiki address wiki", "^Usage: /wiki address", false)]
+    [InlineData("wiki", "/wiki address wiki", @"^https://en\.wikipedia\.org/wiki/address_wiki$")]
     public void The_new_small_ones_answer(string name, string command, string expected, bool works = true) => OneThread.Run(async () =>
     {
         await using var t = App();
@@ -53,6 +54,46 @@ public sealed partial class ScriptTests
             """);
         Assert.Equal(works, await Type(t, command, cats));
         Assert.Matches(expected, Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void A_link_added_by_wiki_is_shown_without_being_spoken() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "wiki");
+        Assert.True(await Type(t, "/set wiki.links on", cats));
+        t.Listener.Take();
+        t.Network.Handle(In("#cats", "alice", "See [[Cat]]"));
+        await Until(t, () => cats.Lines.Any(l => l.PlainText == "Cat: https://en.wikipedia.org/wiki/Cat"), "the address");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains("wikipedia", StringComparison.Ordinal));
+        Assert.Contains(t.Listener.Said, s => s.Contains("[[Cat]]", StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData("Address book", "Address_book")]
+    [InlineData("address", "")]
+    public void A_wiki_page_can_begin_with_address(string page, string ending) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var opened = new List<string>();
+        t.App.WindowAsked += (_, _, address) => opened.Add(address);
+        Install(t, "wiki");
+        Assert.True(await Type(t, "/wiki " + page, cats));
+        const string Wiki = "https://en.wikipedia.org/wiki/";
+        if (ending.Length == 0)
+        {
+            Assert.Contains(Wiki, Last(t), StringComparison.Ordinal);
+            Assert.Empty(opened);
+        }
+        else
+        {
+            Assert.Equal([Wiki + ending], opened);
+        }
+
         Assert.Empty(t.Failures);
     });
 
@@ -76,29 +117,155 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("quote", "/quotes delete")]
+    [InlineData("notes", "/note -delete dave")]
+    [InlineData("follow", "/follow -x")]
+    [InlineData("emotes", "/tableflip -at")]
+    [InlineData("emotes", "/shrug -at bob")]
+    [InlineData("lookup", "/let_me -to ann")]
+    public void A_missing_word_or_a_misplaced_option_gives_the_usage(string name, string text) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, name, """for (const where of applecat.conversations) { where.tell = async () => { where.print("said"); return true; }; }""");
+        Assert.False(await Type(t, text, cats));
+        Assert.StartsWith("Usage: " + text.Split(' ')[0], Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData("Dave, hello")]
+    [InlineData("Dave: hello")]
+    [InlineData("Dave one\ntwo")]
+    public void A_message_for_later_belongs_to_the_nick_without_punctuation(string message) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "later");
+        Assert.True(await Type(t, "/later " + message, cats));
+        Assert.True(await Type(t, "/later", cats));
+        Assert.StartsWith("For Dave, left ", Last(t), StringComparison.Ordinal);
+        Assert.EndsWith(message.Contains('\n') ? "one two" : "hello", Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData("define", "/define cat", "null")]
+    [InlineData("define", "/define cat", "[{\"meanings\":[{\"definitions\":[{}]}]}]")]
+    [InlineData("translate", "/tr cat", "{}")]
+    [InlineData("translate", "/tr cat", "{\"translatedText\":12}")]
+    public void An_unexpected_answer_from_a_site_is_told_in_words(string name, string command, string answer) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, name, $$"""globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({{answer}}) });""");
+        if (name == "translate")
+        {
+            await Type(t, "/set translate.server https://t.test/translate/", cats);
+        }
+
+        Assert.False(await Type(t, command, cats));
+        Assert.Contains("something else", Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Turning_a_greeting_off_says_whether_there_was_one() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "greet");
+        Assert.True(await Type(t, "/greet #cats off", cats));
+        Assert.Equal("Nobody was greeted in #cats", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData("a) tea b) coffee", "a) tea b) coffee")]
+    [InlineData("B) B-) b)", "😎 😎 b)")]
+    [InlineData("\\:)", ":)")]
+    public void A_list_is_not_a_smiley(string typed, string sent) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "smileys");
+        Assert.Equal(sent, t.App.Extensions.OnTyped(cats, typed));
+        Assert.True(await Type(t, "/help script smileys", cats));
+        Assert.Contains(cats.Lines, l => l.PlainText.Contains("With \\ before it, as in \\:)", StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Smileys_become_emoji_but_not_in_links_and_commands() => OneThread.Run(async () =>
     {
         await using var t = App();
         var cats = Cats(t);
-        Install(t, "smileys", """
-            const all = [":)", "Hi :-) there :D.", "http://x.org/:)", "\\:) :P", "/me waves ;)", "/topic :)", "a:) 8)", "<3 </3", "//say :)"];
-            applecat.command("look", (_, where) => where.print(all.map(text => { const e = { text }; heard.forEach(run => run(e)); return e.text; }).join(" | ")));
-            """);
-        // What it would send is asked from its own function.
-        await Type(t, "/set smileys.works on", cats);
-        t.Failures.Clear();
-        Install(t, "smileys", """
-            applecat.command("look", (_, where) => where.print([":)", "Hi :-) there :D.", "http://x.org/:)", "\\:) :P", "a:) x", "<3 </3"].map(changed).join(" | ")));
-            """);
-        await Type(t, "/look", cats);
-        Assert.Equal("🙂 | Hi 🙂 there 😃. | http://x.org/:) | :) 😛 | a:) x | ❤️ 💔", Last(t));
-        await Type(t, "/set smileys.nose off", cats);
-        await Type(t, "/look", cats);
-        Assert.Contains("Hi :-) there", Last(t), StringComparison.Ordinal);
-        await Type(t, "/smileys off", cats);
+        Install(t, "smileys");
+        string? Typed(string text) => t.App.Extensions.OnTyped(cats, text);
+        Assert.Equal("🙂", Typed(":)"));
+        Assert.Equal("Hi 🙂 there 😃.", Typed("Hi :-) there :D."));
+        Assert.Equal("http://x.org/:)", Typed("http://x.org/:)"));
+        Assert.Equal(":) 😛", Typed("\\:) :P"));
+        Assert.Equal("/me waves 😉", Typed("/me waves ;)"));
+        Assert.Equal("/topic :)", Typed("/topic :)"));
+        Assert.Equal("a:) 8)", Typed("a:) 8)"));
+        Assert.Equal("❤️ 💔", Typed("<3 </3"));
+        Assert.Equal("//say :)", Typed("//say :)"));
+        Assert.True(await Type(t, "/set smileys.nose off", cats));
+        Assert.Equal("Hi :-) there 😃.", Typed("Hi :-) there :D."));
+        Assert.True(await Type(t, "/smileys off", cats));
         Assert.Equal("Smileys are sent as you type them now", Last(t));
+        Assert.Equal(":)", Typed(":)"));
+        Assert.True(await Type(t, "/smileys on", cats));
+        Assert.Equal("🙂", Typed(":)"));
         Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void The_smileys_command_changes_what_reaches_the_server() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "smileys");
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 1, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        foreach (var (choice, sent) in new[] { ("off", "hello :)"), ("on", "hello 🙂") })
+        {
+            Assert.True(await Type(t, "/smileys " + choice, cats));
+            Assert.True(await Type(t, "hello :)", cats));
+            Assert.Equal("PRIVMSG #cats :" + sent, await server.Expect("PRIVMSG"));
+        }
+
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData("https://example.org/a https://example.org/b", "b")]
+    [InlineData("https://example.org/a https://is.gd/b", "a")]
+    [InlineData("https://is.gd/a https://example.org/b", "b")]
+    [InlineData("https://example.org/Cat_(animal)", "Cat_(animal)")]
+    [InlineData("(https://example.org/Cat_(animal)).", "Cat_(animal)")]
+    [InlineData("(https://example.org/cat)", "cat")]
+    public void Shorten_uses_the_last_whole_link(string text, string end) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "shorten", """
+            globalThis.fetch = async address => {
+              applecat.conversations.find(c => c.name === "#cats").print("Asked " + decodeURIComponent(address.split("&url=")[1]));
+              return { ok: true, status: 200, text: async () => "https://is.gd/short" };
+            };
+            """);
+        Heard(t, In("#cats", "alice", "https://example.org/older"), In("#cats", "bob", text));
+        Assert.True(await Type(t, "/shorten", cats));
+        Assert.Equal("Asked https://example.org/" + end, Assert.Single(cats.Lines, l => l.Text.StartsWith("Asked ", StringComparison.Ordinal)).Text);
+        Assert.Equal("https://is.gd/short", Last(t));
     });
 
     [Fact]
@@ -147,6 +314,23 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("february 29", true)]
+    [InlineData("20", false)]
+    [InlineData("2h", false)]
+    [InlineData("9am", false)]
+    public void Only_a_day_has_an_entry_in_history(string day, bool works) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "onthisday", """
+            globalThis.fetch = async () => ({ ok: true, json: async () => ({ events: [{ year: 2000, text: "A day" }] }) });
+            """);
+        Assert.Equal(works, await Type(t, "/on_this_day " + day, cats));
+        Assert.Equal(works ? "February 29, 2000: A day." : "Usage: /on_this_day july 20", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void A_day_in_history_tells_something_else_each_time() => OneThread.Run(async () =>
     {
@@ -176,9 +360,131 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
-    public void Rules_run_commands_for_what_others_say_and_never_what_they_say() => OneThread.Run(async () =>
+    public void A_rule_whose_words_start_with_off_is_not_an_off_copy() => OneThread.Run(async () =>
     {
         await using var t = App();
+        var cats = Cats(t);
+        Install(t, "rules", """
+            applecat.command("result", (_, where) => where.print(rules.all.map(textOf).join(" | ")));
+            """);
+        Assert.True(await Type(t, "/rules add hi = /echo hello", cats));
+        Assert.True(await Type(t, "/rules add off hi = /echo hello", cats));
+        Assert.False(await Type(t, "/rules off 1", cats));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("hi = /echo hello | off hi = /echo hello", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData(1, "off", "")]
+    [InlineData(2, "on", "hello")]
+    public void A_rule_that_is_already_there_keeps_just_one_number(int number, string state, string expected) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "rules", """
+            applecat.after = (_, run) => { run(); return 1; };
+            let heard = "";
+            applecat.command("heard", text => { heard += text; });
+            applecat.command("result", (_, where) => where.print(rules.length + ":" + heard));
+            """);
+        Assert.True(await Type(t, "/rules add hi = /heard hello", cats));
+        Assert.True(await Type(t, "/rules add -off hi = /heard hello", cats));
+        Assert.True(await Type(t, $"/rules {state} {number}", cats));
+        Assert.StartsWith($"Rule 1 is {state}:", Last(t), StringComparison.Ordinal);
+        t.Network.Handle(In("#cats", "ann", "hi"));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("1:" + expected, Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void A_split_ending_is_not_a_new_join_for_rules() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "rules", """
+            applecat.after = (_, run) => { run(); return 1; };
+            const heard = [];
+            applecat.leadsTo = () => ["say"];
+            applecat.command("heard", text => { heard.push(text); });
+            applecat.command("result", (_, where) => where.print("heard " + heard.join(" ")));
+            """);
+        Assert.True(await Type(t, "/rules add -join * = /heard join-$nick", cats));
+        Assert.True(await Type(t, "/rules add -new 5m hi = /heard new-$nick", cats));
+        t.Network.Handle(new JoinedEvent("#cats", new UserInfo("ann"), false) { IsNetjoin = true });
+        t.Network.Handle(In("#cats", "ann", "hi"));
+        t.Network.Handle(new JoinedEvent("#cats", new UserInfo("carol"), false));
+        t.Network.Handle(In("#cats", "carol", "hi"));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("heard join-carol new-carol", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Rules_leave_bots_and_notices_alone(bool bot) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "rules", """
+            applecat.after = (_, run) => { run(); return 1; };
+            const heard = [];
+            applecat.leadsTo = () => ["say"];
+            applecat.command("heard", text => { heard.push(text); });
+            applecat.command("result", (_, where) => where.print("heard " + heard.join(" ")));
+            """);
+        Assert.True(await Type(t, "/rules add hi = /heard $nick", cats));
+        t.Network.Handle(In("#cats", "ann", "hi") with { IsFromBot = bot, Kind = bot ? MessageKind.Message : MessageKind.Notice });
+        t.Network.Handle(In("#cats", "carol", "hi"));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("heard carol", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void After_five_answers_a_rule_waits_a_minute_for_that_person() => OneThread.Run(async () =>
+    {
+        var time = new FakeTimeProvider();
+        await using var t = App(clock: time);
+        var cats = Cats(t);
+        Install(t, "rules", """
+            let now = 1_000_000;
+            Date.now = () => now;
+            applecat.after = (_, run) => { run(); return 1; };
+            const heard = [];
+            applecat.leadsTo = () => ["say"];
+            applecat.command("heard", text => { heard.push(text); });
+            applecat.command("later", text => { now += Number(text) * 1000; });
+            applecat.command("result", (_, where) => where.print(heard.join(" ")));
+            """);
+        Assert.True(await Type(t, "/rules add hi = /heard $nick", cats));
+        for (var i = 0; i < 5; i++)
+        {
+            t.Network.Handle(In("#cats", "ann", "hi"));
+            Assert.True(await Type(t, "/later 11", cats));
+            time.Advance(TimeSpan.FromSeconds(11));
+        }
+
+        t.Network.Handle(In("#cats", "ANN", "hi"));
+        Assert.True(await Type(t, "/later 21", cats));
+        time.Advance(TimeSpan.FromSeconds(21));
+        t.Network.Handle(In("#cats", "ann", "hi"));
+        t.Network.Handle(In("#cats", "bob", "hi"));
+        Assert.True(await Type(t, "/later 30", cats));
+        time.Advance(TimeSpan.FromSeconds(30));
+        t.Network.Handle(In("#cats", "ann", "hi"));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("ann ann ann ann ann bob ann", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Rules_run_commands_for_what_others_say_and_never_what_they_say() => OneThread.Run(async () =>
+    {
+        var time = new FakeTimeProvider();
+        await using var t = App(clock: time);
         var cats = Cats(t);
         Install(t, "rules", """
             let clock = 1_000_000;
@@ -211,8 +517,10 @@ public sealed partial class ScriptTests
         await Type(t, "/others bob http://x.org", cats);
         await Ran("");
         await Type(t, "/comes guest12", cats);
+        t.Network.Handle(new NickChangedEvent("guest12", "other", ["#cats"], false) { IsHistory = true });
         await Type(t, "/others guest12 http://x.org", cats);
         await Type(t, "/later 400", cats);
+        time.Advance(TimeSpan.FromSeconds(400));
         await Type(t, "/others guest12 http://x.org", cats);
         await Ran("/notice guest12 Welcome | /echo link from guest12");
 
@@ -237,6 +545,7 @@ public sealed partial class ScriptTests
         Assert.Equal("You have 5 rules. /rules shows them", Last(t));
         Assert.True(await Type(t, "/rules off 1", cats));
         await Type(t, "/later 60", cats);
+        time.Advance(TimeSpan.FromSeconds(60));
         await Type(t, "/others bob free coins", cats);
         await Ran("");
         Assert.True(await Type(t, "/rules on 1", cats));

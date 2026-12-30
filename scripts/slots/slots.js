@@ -46,6 +46,8 @@ applecat.command("slots", {
       return;
     }
 
+    if (word) return "Usage: /slots, /slots coins or /slots reset";
+
     if (coins < 5) {
       return "You are out of coins. /slots reset gives you 100";
     }

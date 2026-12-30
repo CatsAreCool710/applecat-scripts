@@ -10,7 +10,7 @@
 // It works by itself, on what you type. Nothing changes in what others say.
 
 applecat.help(`
-A smiley that stands alone becomes an emoji when you press Enter: :) ;) :D :( :'( :P :O :| :/ B) <3 </3 and more. With \\\\ before it, as in \\\\:), it stays as you typed it.
+A smiley that stands alone becomes an emoji when you press Enter: :) ;) :D :( :'( :P :O :| :/ B) <3 </3 and more. Use a capital B in B). With \\ before it, as in \\:), it stays as you typed it.
 Links and commands stay as they are, and so does what others say.
 - \`/smileys\`: lists them all
 - \`/set smileys.nose off\`: leaves :-) alone, and changes only :)
@@ -29,7 +29,7 @@ const faces = {
   "B)": ["😎", "sunglasses"], "O:)": ["😇", "angel"], ">:(": ["😠", "angry"], ">:)": ["😈", "up to no good"], "<3": ["❤️", "heart"], "</3": ["💔", "broken heart"], "(y)": ["👍", "thumbs up"], "(n)": ["👎", "thumbs down"],
 };
 const byText = new Map(Object.entries(faces).map(([text, [emoji]]) => [text.toUpperCase(), emoji]));
-const emojiOf = word => byText.get((nose.value ? word.replace(/([:;=8B])-(?=[^-])/i, "$1") : word).toUpperCase());
+const emojiOf = word => word === "b)" || word === "b-)" ? undefined : byText.get((nose.value ? word.replace(/([:;=8B])-(?=[^-])/i, "$1") : word).toUpperCase());
 const changed = text => text.split(/(\s+)/).map(word => {
   if (word.startsWith("\\") && emojiOf(word.slice(1))) {
     return word.slice(1);
@@ -51,7 +51,7 @@ applecat.command("smileys", {
   about: "Lists the smileys that are sent as emoji, or turns that on or off",
   forms: {
     "": () => applecat.page("Smileys", `# Smileys\n\nThese are ${works.value ? "sent as emoji. /smileys off turns that off" : "sent as you type them. /smileys on sends emoji"}.\n\n${Object.entries(faces).map(([text, [emoji, name]]) => `- \`${text}\`: ${emoji} ${name}`).join("\n")}\n`),
-    "on": (_, where) => { works.value = true; where.print("Smileys are sent as emoji now"); },
-    "off": (_, where) => { works.value = false; where.print("Smileys are sent as you type them now"); },
+    "on": (_, where) => { applecat.set("smileys.works", "on"); where.print("Smileys are sent as emoji now"); },
+    "off": (_, where) => { applecat.set("smileys.works", "off"); where.print("Smileys are sent as you type them now"); },
   },
 });

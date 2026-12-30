@@ -28,10 +28,10 @@ public sealed partial class ScriptTests
     public void What_blanks_cannot_do_is_told(string typed, string expected) => Commands_answer("blanks", typed, expected, isDone: false);
 
     /// <summary>A channel with a game in it, whose clock only goes on with /pass SECONDS.</summary>
-    private async Task WithBlanks(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Func<string, string, Task>, Task> play, string timers = "time > 5 ? 100 : 0.01")
+    private async Task WithBlanks(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Func<string, string, Task>, Task> play, string timers = "time > 5 ? 100 : 0.01", TimeProvider? clock = null)
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, clock);
         Install(t, "blanks", $$"""
             const real = applecat.after;
             applecat.after = (time, run) => real({{timers}}, run);
@@ -177,20 +177,28 @@ public sealed partial class ScriptTests
         // Nobody else gets an answer while there is no game.
         const string Help = @"How to play Blanks: .* 30 seconds for each\. .*";
         await server.Send(":bob!b@h PRIVMSG #cats :blanks help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "blanks help"), "the request before the game");
         Assert.True(await Type(t, "/blanks help channel", cats));
         await says(Help);
         Assert.True(await Type(t, "/blanks", cats));
         await says(BlanksStart);
         await answers("bob", "Blanks  help?");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "Blanks  help?"), "Bob's request for help");
+        await says(Help);
         await server.Send(":alice!a@h PRIVMSG #cats :blanks help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "alice" && l.Text == "blanks help"), "Alice's request for help");
+        Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
+        await server.Send(":bob!b@h PRIVMSG #cats :blanks help");
         await says(Help);
         Assert.True(await Type(t, "/set blanks.helps off", cats));
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         await server.Send(":bob!b@h PRIVMSG #cats :blanks help", ":bob!b@h PRIVMSG #cats :this is the last one");
         await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("the last one", StringComparison.Ordinal)), "the last message");
         Assert.True(await Type(t, "/blanks stop", cats));
         await says(@"The game was stopped\.");
-    }));
+    }, clock: new HelpClock()));
 
     /// <summary>What a piece of the script gives, as JSON.</summary>
     private async Task<string> InBlanks(string run)
@@ -242,6 +250,21 @@ public sealed partial class ScriptTests
     [InlineData("A {a thing}.", "a thing", "useful hat", "A useful hat.")]
     public void Words_fit_into_the_text_of_blanks(string line, string asked, string word, string expected) => OneThread.Run(async () =>
         Assert.Equal($"\"{expected}\"", await InBlanks($$"""return fill({ lines: ["{{line}}"], asked: ["{{asked}}"] }, [wordOf("{{word}}", "{{asked}}")])[0];""")));
+
+    [Theory]
+    [InlineData("1.5", false)]
+    [InlineData("0", false)]
+    [InlineData(" 1", false)]
+    [InlineData("1e0", false)]
+    [InlineData("01", false)]
+    [InlineData("3", false)]
+    [InlineData("1", true)]
+    [InlineData("2", true)]
+    public void A_story_can_reuse_only_a_word_it_asked_for(string number, bool good) => OneThread.Run(async () =>
+    {
+        var result = await InBlanks("""return parse("Mine\n{a cat} and {a dog} and {=NUMBER}.").good.length;""".Replace("NUMBER", number, StringComparison.Ordinal));
+        Assert.Equal(good ? "1" : "0", result);
+    });
 
     [Fact]
     public void Blanks_takes_stories_of_the_user() => OneThread.Run(async () =>

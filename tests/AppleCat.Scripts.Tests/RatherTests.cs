@@ -33,10 +33,10 @@ public sealed partial class ScriptTests
     public void What_rather_cannot_do_is_told(string typed, string expected) => Commands_answer("rather", typed, expected, isDone: false);
 
     /// <summary>A channel with a game in it, whose clock only goes on with /pass SECONDS.</summary>
-    private async Task WithRather(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 2 ? 100 : 0.01")
+    private async Task WithRather(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 2 ? 100 : 0.01", TimeProvider? clock = null)
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, clock);
         Install(t, "rather", $$"""
             const real = applecat.after;
             applecat.after = (time, run) => real({{timers}}, run);
@@ -300,12 +300,17 @@ public sealed partial class ScriptTests
         await says(RatherStart);
         await Said(t, server, cats, "bob Rather  help?", "alice rather help");
         await says(Help);
+        Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
+        await Said(t, server, cats, "bob rather help");
+        await says(Help);
         Assert.True(await Type(t, "/set rather.helps off", cats));
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         await Said(t, server, cats, "bob rather help");
         Assert.True(await Type(t, "/rather stop", cats));
         await says(@"The game was stopped\.");
-    }));
+    }, clock: new HelpClock()));
 
     /// <summary>What a piece of the script gives, as JSON.</summary>
     private async Task<string> InRather(string run, string? first = null)
@@ -342,6 +347,57 @@ public sealed partial class ScriptTests
 
             return [lines.length, known.length, new Set(known.map(textOf)).size, odd, new Set(asked).size, new Set(choose(20)).size];
             """));
+    });
+
+    [Fact]
+    public void Rather_compares_the_fifty_who_answered_most_often() => OneThread.Run(async () =>
+    {
+        var result = await InRather("""
+            const game = { people: new Map() };
+            let compared = 0;
+            for (let i = 0; i <= 50; i++) {
+              const chosen = new Map([[0, 1], [1, 2], [2, 2]]);
+              if (i > 0) chosen.set(3, 1);
+              chosen.keys = () => { compared++; return Map.prototype.keys.call(chosen); };
+              if (i === 0) chosen.keys = () => { throw Error("only three answers"); };
+              game.people.set(i, { nick: "p" + i, chosen });
+            }
+            alike(game);
+            return compared;
+            """);
+        Assert.Equal("1225", result);
+    });
+
+    [Fact]
+    public void Rather_can_finish_even_if_the_comparison_fails() => OneThread.Run(async () =>
+    {
+        var result = await InRather("""
+            let said = "";
+            const where = { say: text => { said = text; return true; } };
+            const game = { at: 2, asked: Array(3).fill(["fly", "swim"]), missed: 0, votes: new Map(),
+              get people() { throw Error("cannot compare"); } };
+            tell(where, game, "Time's up.");
+            return said;
+            """);
+        Assert.Equal("\"Time's up. Nobody answered, so the game is over.\"", result);
+    });
+
+    [Fact]
+    public void A_large_game_of_rather_reaches_the_end() => OneThread.Run(async () =>
+    {
+        var result = await InRather("""
+            let said = "";
+            const where = { say: text => { said = text; return true; } };
+            const game = { at: 19, asked: Array(20).fill(["fly", "swim"]), people: new Map(), missed: 0, votes: new Map() };
+            for (let i = 0; i < 300; i++) {
+              const nick = "p" + i;
+              game.people.set(nick, { nick, chosen: new Map(Array.from({ length: 19 }, (_, j) => [j, 1 + ((i >> (j % 8)) & 1)])) });
+              game.votes.set(nick, { key: nick, nick, choice: 1 });
+            }
+            tell(where, game, "Time's up.");
+            return said.includes("That was the last question.");
+            """);
+        Assert.Equal("true", result);
     });
 
     [Fact]

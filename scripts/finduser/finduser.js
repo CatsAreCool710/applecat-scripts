@@ -25,6 +25,10 @@ See: who, whois, masks, common
 Sharing a host can also mean the same web chat, bouncer or school.
 - \`/clones\`: lists the nicks here with the same host or account
 - \`/clones -all\`: in all your channels of this network
+
+## /user_clones
+Another name for /clones. Use this one when ChannelGuard has /clones.
+- \`/user_clones -all\`: lists the nicks that share a host or account in all your channels of this network
 `);
 
 const { count } = applecat.phrases;
@@ -79,14 +83,14 @@ applecat.command("find_user", {
   },
 });
 
-applecat.command("clones", {
+const clones = name => ({
   usage: "[-all]",
   about: "Lists the nicks here that share a host or an account, which can be one person who is here twice. -all looks in all your channels of this network",
   complete: words => words.length === 1 ? ["-all"] : [],
   run(text, where) {
     const isEverywhere = text.trim().toLowerCase() === "-all";
     if (text.trim() && !isEverywhere) {
-      return "Usage: /clones [-all]";
+      return `Usage: /${name} [-all]`;
     }
 
     const channels = (isEverywhere ? where.network.conversations : [where]).filter(c => c.kind === "channel");
@@ -130,3 +134,6 @@ applecat.command("clones", {
     }
   },
 });
+
+applecat.command("clones", clones("clones"));
+applecat.command("user_clones", clones("user_clones"));

@@ -56,7 +56,7 @@ See: rather, wordchain
 - \`/tribes together 20 time 60\`: everyone who joins leads their own people, for 20 turns with 60 seconds each
 - \`/tribes next\`: goes on in the channel without waiting
 - \`/tribes again\`: tells only you how the game with the channel is
-- \`/tribes pause\`: keeps the game with the channel for later, and \`/tribes resume\` goes on with it. Players whose account isn't known say in again then
+- \`/tribes pause\`: keeps the game with the channel for later, and \`/tribes resume\` goes on with it. Players whose account isn't known say in again then. You can have games with up to five channels at a time, including paused games
 - \`/tribes stop\`: ends the game with the channel
 - \`/tribes help channel\`: tells the channel how to play
 
@@ -89,7 +89,7 @@ A drought, a plague or a volcano comes 4 turns after a warning. Who gets ready f
 - \`/set tribes.disasters on\`: for new games
 
 ## routes
-A people who like you can get a trade route, which brings gold each turn until they are angry.
+A people who like you can get a trade route, which brings gold each turn until they are angry or send soldiers.
 - \`/set tribes.routes on\`: for new games
 
 ## leaders
@@ -101,7 +101,7 @@ You choose a council, a king or queen, or everyone together. Each is good for so
 - \`/set tribes.rule on\`: for new games
 
 ## names
-You are asked for a name for your people, and for each new town.
+You are asked for a name for your people, and for each new town. A town can't be called a number or something the game counts, such as food.
 - \`/set tribes.names on\`: for new games
 
 ## repeats
@@ -143,7 +143,7 @@ const rounds = applecat.setting("rounds", { tab: "With a channel", about: "With 
 const helps = applecat.setting("helps", { tab: "With a channel", about: "Tell the channel how to play when someone there says tribes help during a game", default: true });
 
 const { count, join } = applecat.phrases;
-const { channelGames } = applecat.use("game_functions");
+const { channelGames, shuffled } = applecat.use("game_functions");
 let random = Math.random;
 const between = (least, most) => least + Math.floor(random() * (most - least + 1));
 const pick = list => list[between(0, list.length - 1)];
@@ -248,7 +248,7 @@ const paceOf = g => Math.max(g.turns, 80);
 // They begin slowly, and do more later on.
 const lateOf = g => 0.5 + g.turn / paceOf(g);
 // Learning costs more in a long game, so that it lasts.
-const skillCost = (g, name) => Math.round(skills[name].cost * (g.folk === "scholars" ? 0.9 : 1) * levelOf(g).learning * Math.max(0.5, Math.min(g.turns / 80, 2)));
+const skillCost = (g, name) => Math.round(skills[name].cost * (g.folk === "scholars" ? 0.9 : 1) * levelOf(g).learning * Math.max(0.5, Math.min(g.turns / 80, g.longLearning ? 3.75 : 2)));
 const knows = (g, skill) => g.skills.includes(skill);
 // Whose a great work is: a name, or this for the one who plays. Nobody can be called so.
 const mine = "*";
@@ -288,6 +288,12 @@ const lose = (g, many) => {
   }
 
   return lost;
+};
+// The kinds lost can be different in the same fight.
+const losses = (g, many) => {
+  const before = Object.entries(troops).map(([kind, one]) => [kind, one, g[kind]]);
+  if (!lose(g, many)) return "";
+  return join(before.filter(([kind, , had]) => had > g[kind]).map(([kind, one, had]) => count(had - g[kind], one)));
 };
 // How happy the people are, from 0 to 10, in a game that has this. It goes to the middle by itself, and lower with many people.
 const cheer = (g, by) => {
@@ -331,6 +337,13 @@ const switches = { happiness, army, seasons, disasters, routes, leaders, rule, n
 const usually = () => Object.fromEntries(Object.entries(switches).map(([name, { value }]) => [name, value]));
 // A game that was kept by another version, or by hand, may not fit.
 const isWhole = g => g?.kind === 1 && Array.isArray(g.rivals) && Array.isArray(g.towns) && g.towns.length > 0 && Array.isArray(g.skills)
+  && g.rivals.every(r => typeof r?.name === "string" && r.name.trim()
+    && ["towns", "power", "skills", "mood", "coming"].every(key => Number.isFinite(r[key]))
+    && ["deals", "works", "truce"].every(key => r[key] === undefined || Number.isFinite(r[key]))
+    && (r.character === undefined || known(characters, r.character)))
+  && (g.story === undefined || (Array.isArray(g.story) && g.story.every(s => typeof s?.text === "string" && typeof s.year === "string" && Number.isFinite(s.turn))))
+  && (g.greats === undefined || (Array.isArray(g.greats) && g.greats.every(p => known(greats, p?.kind) && typeof p.name === "string" && Number.isFinite(p.until))))
+  && (g.seen === undefined || ["hills", "forest", "sea"].every(place => Number.isFinite(g.seen?.[place])))
   && ["turn", "turns", "people", "soldiers", ...goods, ...Object.keys(buildings), "ship"].every(kind => Number.isFinite(g[kind]));
 // What belongs to a name that isn't there would stop the game from opening, so it is left out.
 const known = (all, name) => typeof name === "string" && Object.hasOwn(all, name);
@@ -371,11 +384,11 @@ const freeName = (g, taken = [...g.towns, ...(g.taken?.() ?? [])]) => {
 };
 const newGame = (who = folk.value, how = level.value, taken = [game, ...kept].filter(g => g).map(nameOf), also = usually()) => ({
   ...extras(also),
-  kind: 1, turn: 1, turns: turns.value, level: how, folk: who, works: {}, question: null,
+  kind: 1, turn: 1, turns: turns.value, longLearning: true, level: how, folk: who, works: {}, question: null,
   people: 4, food: 12, wood: 10, gold: 5, knowledge: 0, soldiers: 2,
   towns: [pick(townNames.filter(n => !taken.includes(n)))], farm: 1, workshop: 0, market: 0, library: 0, wall: 0, ship: 0,
   skills: [], news: "", over: "",
-  rivals: peoples.slice().sort(() => random() - 0.5).slice(0, Number(rivals.value)).map(name => ({ name, towns: 2, power: between(7, 11), skills: 0, works: 0, mood: between(-1, 1), coming: 0, character: pick(Object.keys(characters)), deals: 0, isAlly: false, truce: 0, hasRoute: false })),
+  rivals: shuffled(peoples, random).slice(0, Number(rivals.value)).map(name => ({ name, towns: 2, power: between(7, 11), skills: 0, works: 0, mood: between(-1, 1), coming: 0, character: pick(Object.keys(characters)), deals: 0, isAlly: false, truce: 0, hasRoute: false })),
 });
 
 // What the user can do. Those that take no time leave the turn as it is.
@@ -560,10 +573,10 @@ const choicesOf = g => {
   }
 
   for (const r of g.rivals.filter(r => g.hasRoutes && !r.hasRoute && r.mood >= 2 && routesOf(g).length < mostRoutes)) {
-    add(`route ${r.name}`, `Set up a trade route with ${r.name}: ${routeGold(g)} more gold each turn, until they are angry`, { wood: 10, gold: 4 }, () => {
+    add(`route ${r.name}`, `Set up a trade route with ${r.name}: ${routeGold(g)} more gold each turn, until they are angry or send soldiers`, { wood: 10, gold: 4 }, () => {
       r.hasRoute = true;
       note(g, `A trade route to ${r.name} was opened.`);
-      return `Your carts go to ${r.name} and back now. That brings ${routeGold(g)} gold each turn, until they are angry with you.`;
+      return `Your carts go to ${r.name} and back now. That brings ${routeGold(g)} gold each turn, until they are angry or send soldiers.`;
     });
   }
 
@@ -583,6 +596,7 @@ const dangers = {
     comes(g) {
       const lost = Math.ceil(g.food * (g.disaster.isReady ? 0.1 : 0.7));
       g.food -= lost;
+      if (!lost) return g.disaster.isReady ? "The drought is here. Your wells help." : "The drought is here.";
       return `The drought is here. ${g.disaster.isReady ? "Your wells help, and you" : "You"} lose ${lost} food.`;
     },
   },
@@ -600,17 +614,19 @@ const dangers = {
     comes(g) {
       const wood = Math.floor(g.wood * (g.disaster.isReady ? 0.1 : 0.4));
       g.wood -= wood;
-      const gone = [];
+      const gone = {};
       for (let i = 0; i < (g.disaster.isReady ? 0 : 2); i++) {
         const kinds = Object.keys(buildings).filter(kind => g[kind] > (kind === "farm" ? 1 : 0));
         if (kinds.length > 0) {
           const kind = pick(kinds);
           g[kind]--;
-          gone.push(`a ${kind}`);
+          gone[kind] = (gone[kind] ?? 0) + 1;
         }
       }
 
-      return `The volcano throws out fire and stones. You lose ${join([`${wood} wood`, ...gone])}.`;
+      const lost = Object.entries(gone).map(([kind, many]) => many === 1 ? `a ${kind}` : count(many, kind, plural[kind]));
+      if (wood) lost.unshift(`${wood} wood`);
+      return `The volcano throws out fire and stones.${lost.length ? ` You lose ${join(lost)}.` : ""}`;
     },
   },
 };
@@ -671,14 +687,14 @@ const attack = (g, r) => {
   // A few soldiers don't do much harm.
   const harm = 0.1 * Math.min(1, strengthOf(g) / homeOf(r));
   if (strengthOf(g) * luck() <= homeOf(r) * luck()) {
-    const lost = lose(g, Math.ceil(armyOf(g) / 2));
+    const lost = losses(g, Math.ceil(armyOf(g) / 2));
     cheer(g, -1);
     note(g, `You attacked ${r.name}, and lost.`);
     r.power *= 1 - harm;
-    return `You attack ${r.name}, and they are too strong. You lose ${count(lost, "soldier")}.`;
+    return `You attack ${r.name}, and they are too strong. You lose ${lost}.`;
   }
 
-  const lost = lose(g, Math.ceil(armyOf(g) / 5));
+  const lost = losses(g, Math.ceil(armyOf(g) / 5));
   cheer(g, 1);
   r.towns--;
   r.power *= 0.6;
@@ -690,7 +706,7 @@ const attack = (g, r) => {
 
   const gold = between(5, 12);
   g.gold += gold;
-  const news = `You win against ${r.name}, and lose ${count(lost, "soldier")}. You get their town, which is called ${name} now, and ${gold} gold.`;
+  const news = `You win against ${r.name}, and lose ${lost}. You get their town, which is called ${name} now, and ${gold} gold.`;
   note(g, `You won against ${r.name}${r.towns > 0 ? "" : ", and they joined your people"}.`);
   if (r.towns > 0) {
     return news;
@@ -768,8 +784,8 @@ const questions = {
           return `You find ${gold} gold.`;
         }
 
-        const lost = lose(g, 2);
-        return lost > 0 ? `The roof comes down, and you lose ${count(lost, "soldier")}.` : "The roof comes down, and everyone runs home.";
+        const lost = losses(g, 2);
+        return lost ? `The roof comes down, and you lose ${lost}.` : "The roof comes down, and everyone runs home.";
       }],
       ["Stay away", {}, () => "You will never know what was in it."],
     ],
@@ -823,8 +839,8 @@ const questions = {
           return "The hunt goes well, and you get 12 food.";
         }
 
-        const lost = lose(g, 1);
-        return lost > 0 ? "The wolves are faster, and you lose 1 soldier." : "The wolves are faster, and everyone runs home.";
+        const lost = losses(g, 1);
+        return lost ? `The wolves are faster, and you lose ${lost}.` : "The wolves are faster, and everyone runs home.";
       }],
     ],
   },
@@ -852,8 +868,8 @@ const questions = {
           return `You drive them off, and find ${gold} gold in their camp.`;
         }
 
-        const lost = lose(g, 2);
-        return `They are too many${lost > 0 ? `, and you lose ${count(lost, "soldier")}` : ", and everyone runs home"}.`;
+        const lost = losses(g, 2);
+        return `They are too many${lost ? `, and you lose ${lost}` : ", and everyone runs home"}.`;
       }],
     ],
   },
@@ -893,15 +909,15 @@ const questions = {
     isAway: true, at: ["sea"],
     ask: () => "A storm catches your boat.",
     answers: g => [
-      ["Throw food over board", { food: 6 }, () => "The boat gets lighter, and comes home."],
+      ["Throw food overboard", { food: 6 }, () => "The boat gets lighter, and comes home."],
       ["Hold on", {}, () => {
         if (isChance(55)) {
           g.gold += 9;
           return "The storm takes you to an island, where you find 9 gold.";
         }
 
-        const lost = lose(g, 1);
-        return lost > 0 ? "The boat comes home, with 1 soldier less." : "The boat comes home, with nothing in it.";
+        const lost = losses(g, 1);
+        return lost ? `The boat comes home without ${lost}.` : "The boat comes home, with nothing in it.";
       }],
     ],
   },
@@ -928,12 +944,12 @@ const loseTown = g => {
 const raid = (g, r) => {
   if (defenseOf(g) * luck() >= r.power * luck()) {
     const helpers = alliesOf(g).map(a => a.name);
-    const lost = lose(g, Math.ceil(armyOf(g) / 6));
+    const lost = losses(g, Math.ceil(armyOf(g) / 6));
     r.power *= 0.7;
     change(r, 1);
     cheer(g, 1);
     note(g, `${capital(r.name)} attacked, and you drove them off.`);
-    return `${capital(r.name)} attack, and you drive them off${helpers.length > 0 ? ` with the help of ${join(helpers)}` : ""}${lost > 0 ? `. You lose ${count(lost, "soldier")}` : ""}.`;
+    return `${capital(r.name)} attack, and you drive them off${helpers.length > 0 ? ` with the help of ${join(helpers)}` : ""}${lost ? `. You lose ${lost}` : ""}.`;
   }
 
   lose(g, Math.ceil(armyOf(g) / 2));
@@ -1072,7 +1088,7 @@ const endTurn = g => {
       news.push(`${capital(r.name)} aren't your allies any more.`);
     }
 
-    if (r.hasRoute && (r.mood < 0 || r.coming > 0)) {
+    if (r.hasRoute && (r.mood <= -2 || r.coming > 0)) {
       r.hasRoute = false;
       news.push(`Your trade route to ${r.name} is over.`);
     }
@@ -1654,13 +1670,15 @@ const nameProblem = (name, others) => name.length > 30 ? "A name can have 30 let
     : others.some(o => o.toLowerCase() === name.toLowerCase()) ? `${name} is there already` : "";
 // Changes it in what can be taken back too, so that it stays when the user does that.
 const renameAll = (g, from, to) => {
-  const change = its => { its.towns = its.towns.map(n => n === from ? to : n); };
   // Only as a whole name: Oakford isn't New Oakford, and a town called A isn't every a.
   const names = [...new Set([...g.towns, from])].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const called = new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.join("|")})(?![\\p{L}\\p{N}])`, "gu");
   const inText = text => text.replace(called, name => name === from ? to : name);
+  const change = its => {
+    its.towns = its.towns.map(n => n === from ? to : n);
+    its.news = inText(its.news);
+  };
   change(g);
-  g.news = inText(g.news);
   g.story.forEach(s => { s.text = inText(s.text); });
   history.forEach(h => {
     const its = JSON.parse(h.game);
@@ -1669,11 +1687,17 @@ const renameAll = (g, from, to) => {
   });
 };
 const tidy = name => String(name ?? "").trim().replace(/\s+/g, " ");
+const counted = new Set([...goods, ...Object.keys(troops), ...Object.values(troops), ...Object.keys(buildings), ...Object.values(plural),
+  "person", "people", "town", "towns", "turn", "turns", "point", "points", "skill", "skills", "part", "parts", "ship", "stranger", "strangers"]);
 // The answer is a problem, or nothing.
 const callTown = (g, from, name) => {
   const to = tidy(name);
   if (to === "" || to === from) {
     return "";
+  }
+
+  if (/^\p{N}+$/u.test(to) || counted.has(to.toLowerCase())) {
+    return "Give the town a name other than a number or something the game counts";
   }
 
   const problem = nameProblem(to, [...g.towns.filter(n => n !== from), ...kept.map(nameOf)]);
@@ -1890,11 +1914,12 @@ const forgetPaused = place => {
 const keepGroup = ({ place, network, channel, kind, seconds, turns, folk, level, also, missed, game, players }) => store.set("channels", [
   { place, network, channel, kind, seconds, turns, folk, level, also, missed, game, players: players.map(({ key, nick, isYou, missed, game, who }) => ({ key, nick, isYou, missed, account: who?.account ?? null, game: { ...game, taken: undefined } })) },
   ...paused().filter(g => g.place !== place),
-].slice(0, mostPaused));
+]);
 const groups = channelGames({
   name: "Tribes",
   people: ["players", "votes"],
   seats: "players",
+  replaced: (group, player) => leaveGroup(group, player),
   // Who is behind a bridge can't get a notice, and isn't in the channel.
   bridged: false,
   heard: (group, said) => takeChoice(group, said),
@@ -1925,7 +1950,8 @@ const isBuilt = key => key === "town" || key === "ship" || key.startsWith("work 
 const offersOf = (g, others = []) => {
   const all = choicesOf(g).filter(c => problemOf(g, c) === "");
   if (g.question) {
-    return all;
+    // Leave the safer answer last, if the player can afford it.
+    return ["flood", "wolves", "bandits", "storm"].includes(g.question.name) ? all.reverse() : all;
   }
 
   const isGood = c => {
@@ -2025,10 +2051,10 @@ const fight = (group, player, other) => {
   }
 
   if (strengthOf(g) * luck() <= defenseOf(its) * luck()) {
-    const lost = lose(g, Math.ceil(armyOf(g) / 2));
+    const lost = losses(g, Math.ceil(armyOf(g) / 2));
     lose(its, Math.floor(armyOf(its) / 5));
     group.news.push(`${player.nick} attacks ${other.nick}, and is driven off.`);
-    return `You are driven off by ${other.nick}, and lose ${count(lost, "soldier")}.`;
+    return `You are driven off by ${other.nick}, and lose ${lost}.`;
   }
 
   lose(g, Math.ceil(armyOf(g) / 5));
@@ -2044,12 +2070,19 @@ const standings = group => {
   const sorted = group.players.slice().sort((a, b) => scoreOf(b.game) - scoreOf(a.game));
   return `${join(sorted.map(p => `${p.nick} has ${scoreOf(p.game)}`))} points.`;
 };
+const choicesFor = player => player.game.question
+  ? `${askOf(player.game)} ${saysOf(player.offers)} Without an answer it is ${player.offers.length}.`
+  : saysOf(player.offers);
 const giveChoices = (group, player, news = []) => {
   const g = player.game;
   player.vote = null;
   player.offers = offersOf(g, withOthers(group, player));
-  whisper(group, player, [...news, totalsOf(g), `${g.question ? `${askOf(g)} ` : ""}${saysOf(player.offers)}`]);
+  whisper(group, player, [...news, totalsOf(g), choicesFor(player)]);
 };
+// Give the notices time to reach the last player too.
+const roundTime = group => Math.max(group.seconds, 10 + 5 * group.players.length);
+const timeNotice = group => roundTime(group) > group.seconds ? `With ${group.players.length} players a turn has at least ${roundTime(group)} seconds.` : "";
+const waitForChoices = group => later(group, roundTime(group), () => endRound(group));
 const begin = group => {
   group.players = group.players.filter(p => groups.here(group, p));
   if (group.players.length < 2) {
@@ -2059,10 +2092,10 @@ const begin = group => {
 
   group.phase = "play";
   group.news = [];
-  const told = tell(group, [`${join(group.players.map(p => p.nick))} each lead a people, for ${count(group.turns, "turn")}. Your choices come in a notice, which only you see. Say 1, 2 or 3 here. Nobody can attack before turn ${peaceful + 1}. Most points win.`, `Turn 1 of ${group.turns}.`]);
+  const told = tell(group, [`${join(group.players.map(p => p.nick))} each lead a people, for ${count(group.turns, "turn")}. Your choices come in a notice, which only you see. Say 1, 2 or 3 here. Nobody can attack before turn ${peaceful + 1}. Most points win.`, timeNotice(group), `Turn 1 of ${group.turns}.`]);
   keepGroup(group);
   group.players.forEach(p => giveChoices(group, p, [`You lead the people of ${nameOf(p.game)}.`]));
-  later(group, group.seconds, () => endRound(group));
+  waitForChoices(group);
   return told;
 };
 const endRound = group => {
@@ -2114,7 +2147,7 @@ const endRound = group => {
   const told = tell(group, [...news, turn % 5 === 0 ? standings(group) : "", `Turn ${turn + 1} of ${group.turns}.`]);
   keepGroup(group);
   group.players.forEach(p => giveChoices(group, p, heard.get(p)));
-  later(group, group.seconds, () => endRound(group));
+  waitForChoices(group);
   return told;
 };
 // A place in a game from before belongs to who had it, and someone else can have the nick by now.
@@ -2137,9 +2170,9 @@ const comeBack = (group, player, account) => {
 };
 const goOnAgain = group => {
   group.phase = "play";
-  const told = tell(group, [`Tribes goes on, with ${join(group.players.map(p => p.nick))}!`, `Turn ${group.players[0].game.turn} of ${group.turns}. Your choices come in a notice.`]);
+  const told = tell(group, [`Tribes goes on, with ${join(group.players.map(p => p.nick))}!`, `Turn ${group.players[0].game.turn} of ${group.turns}. Your choices come in a notice.`, timeNotice(group)]);
   group.players.forEach(p => giveChoices(group, p));
-  later(group, group.seconds, () => endRound(group));
+  waitForChoices(group);
   return told;
 };
 const waitForAll = group => {
@@ -2168,11 +2201,25 @@ const stateOf = group => {
 
   const you = group.players.find(p => p.isYou);
   const waiting = group.players.filter(p => p.vote === null).map(p => p.nick);
-  return `${standings(group)} ${you ? `${statusOf(you.game)} ${saysOf(you.offers)} ` : ""}${join(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} chosen yet. Time left: ${left}.`;
+  return `${standings(group)} ${you ? `${statusOf(you.game)} ${choicesFor(you)} ` : ""}${join(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} chosen yet. Time left: ${left}.`;
 };
 const howToPlay = isVote => isVote
   ? "Tribes: this channel leads a people from the Stone Age on. Each turn, say 1, 2 or 3 for one of the choices. The one with the most votes is done. People, towns, buildings and knowledge give points. Without enough food, people leave."
-  : `Tribes: everyone leads their own people. Say "in" to join before it starts, and "out" to leave. Your choices come in a notice each turn: say 1, 2 or 3 here. Without a choice your people gather food. Towns, people, buildings and knowledge give points, and most points win.`;
+  : `Tribes: everyone leads their own people. Say "in" to join before it starts, and "out" to leave. Your choices come in a notice each turn: say 1, 2 or 3 here. Without a choice your people gather food. For a question the notice says which answer counts if you miss it. Towns, people, buildings and knowledge give points, and most points win.`;
+
+const leaveGroup = (group, player, text) => {
+  group.players = group.players.filter(p => p !== player);
+  if (group.phase !== "play") return;
+  if (group.players.length >= 2) keepGroup(group);
+  const turn = group.players[0]?.game.turn;
+  // The answer comes after the message.
+  groups.soon(group, () => {
+    if (text) tell(group, [text]);
+    if (group.players[0]?.game.turn === turn && (group.players.length < 2 || group.players.every(p => p.vote !== null))) {
+      group.players.length === 0 ? drop(group) : endRound(group);
+    }
+  });
+};
 
 // Everything else that people say is left alone.
 const takeChoice = (group, { text, key, nick, isOwn, account }) => {
@@ -2205,16 +2252,7 @@ const takeChoice = (group, { text, key, nick, isOwn, account }) => {
       groups.soon(group, () => tell(group, [`There is room for ${count(mostPlayers, "player")}, and they are all here.`]));
     }
   } else if (word === "out" && player) {
-    group.players = group.players.filter(p => p !== player);
-    // The answer comes after the message.
-    groups.soon(group, () => {
-      if (group.phase === "play") {
-        tell(group, [`${nick} leaves the game.`]);
-        if (group.players.length < 2 || group.players.every(p => p.vote !== null)) {
-          group.players.length === 0 ? drop(group) : endRound(group);
-        }
-      }
-    });
+    leaveGroup(group, player, `${nick} leaves the game.`);
   } else if (player?.offers?.[word - 1]) {
     player.vote = word - 1;
     const { turn } = player.game;
@@ -2262,6 +2300,12 @@ const startGroup = async (where, kind, words) => {
     return "There is a game here from before. /tribes resume goes on with it, and /tribes stop deletes it";
   }
 
+  const kept = new Map(paused().map(g => [g.place, g.channel]));
+  for (const game of groups.values()) kept.set(game.place, game.channel);
+  if (kept.size >= mostPaused) {
+    return `You already have games in ${join([...kept.values()])}. Use /tribes stop in one of those channels to end its game`;
+  }
+
   const { network } = where;
   const group = {
     after: "forget",
@@ -2291,6 +2335,10 @@ const resume = async where => {
   const old = pausedAt(where.key);
   if (groups.has(where.key) || !old) {
     return old ? "It is on already. /tribes again tells how it is" : "There is no game here from before. /tribes vote starts one";
+  }
+
+  if (old.players.some(p => p.isYou) && old.players.some(p => !p.isYou && where.network.same(p.nick, where.network.nick))) {
+    return `Another player has the nick ${where.network.nick} in this game. Change your nick and try /tribes resume again`;
   }
 
   const group = {
@@ -2362,11 +2410,11 @@ const helpPage = () => [
   "## Peace and allies",
   `- A people who are angry can be asked for peace. When they agree, they don't attack you for ${peaceTurns} turns.\n- Good friends can become your allies, up to ${mostAllies} at a time. They help when you are attacked, as long as they stay friends.`,
   "## If you want more",
-  `All of these are off until you turn them on, ${isWindow() ? "with Alt+X" : "with /tribes extras"} or in the settings. They count from your next game on.\n\n- Happy and unhappy people: hunger and lost fights make them unhappy, and then they work less. Festivals, great works and won fights cheer them up.\n- Archers and riders: archers are best at guarding your towns, and riders at attacking.\n- Seasons: 3 turns each. Farms bring 1 more food in summer and autumn, and 2 less in winter. You hear when winter is near.\n- Disasters: a drought, a plague or a volcano. You hear of it ${dangerTurns} turns before, and can get ready.\n- Trade routes: friends bring you gold each turn, until they are angry. You can have ${mostRoutes}.\n- Great people: now and then someone such as an inventor helps you for ${greatTurns} turns, and there can be ${mostGreats} at a time.\n- Ways to rule: a council, a king or queen, or everyone together. You can change it after ${ruleTurns} turns.\n- Your own names: you are asked for the names of your people and towns.`,
+  `All of these are off until you turn them on, ${isWindow() ? "with Alt+X" : "with /tribes extras"} or in the settings. They count from your next game on.\n\n- Happy and unhappy people: hunger and lost fights make them unhappy, and then they work less. Festivals, great works and won fights cheer them up.\n- Archers and riders: archers are best at guarding your towns, and riders at attacking.\n- Seasons: 3 turns each. Farms bring 1 more food in summer and autumn, and 2 less in winter. You hear when winter is near.\n- Disasters: a drought, a plague or a volcano. You hear of it ${dangerTurns} turns before, and can get ready.\n- Trade routes: friends bring you gold each turn, until they are angry or send soldiers. You can have ${mostRoutes}.\n- Great people: now and then someone such as an inventor helps you for ${greatTurns} turns, and there can be ${mostGreats} at a time.\n- Ways to rule: a council, a king or queen, or everyone together. You can change it after ${ruleTurns} turns.\n- Your own names: you are asked for the names of your people and towns.`,
   "## Good to know",
   `- Each town has room for ${buildings.farm.most} farms, ${buildings.workshop.most} workshops, and one market, library and wall. Then you need another town.\n- Libraries early on help all game long.\n- Peoples who are angry can attack. You hear of it 2 turns before, so you can train soldiers or give a gift. In the first tenth of a game nobody does.\n- Trading makes friends.\n- Each people has a character. Deal with them twice to find out.\n- Now and then something happens and you decide. The list then has only the answers.\n- A new game keeps the one you had. \`/tribes games\` has them all.`,
   "## With a channel",
-  `- \`/tribes vote\`: the whole channel leads one people. Each turn there are three choices, everyone says 1, 2 or 3, and the most votes win.\n- \`/tribes together\`: everyone who says "in" leads their own people. Their choices come in a private notice each turn, and all choose at the same time. They can trade, and attack each other after turn ${peaceful}.\n- After either, you can put how many turns, how many seconds, and who is led: \`/tribes vote 20 time 60 farmers\`.\n- \`/tribes next\` goes on without waiting, \`/tribes again\` tells only you how it is, and \`/tribes stop\` ends it.\n- \`/tribes pause\` keeps it for later, and so does closing AppleCat. \`/tribes resume\` goes on.`,
+  `- \`/tribes vote\`: the whole channel leads one people. Each turn there are three choices, everyone says 1, 2 or 3, and the most votes win.\n- \`/tribes together\`: everyone who says "in" leads their own people. Their choices come in a private notice each turn, and all choose at the same time. They can trade, and attack each other after turn ${peaceful}.\n- After either, you can put how many turns, how many seconds, and who is led: \`/tribes vote 20 time 60 farmers\`.\n- \`/tribes next\` goes on without waiting, \`/tribes again\` tells only you how it is, and \`/tribes stop\` ends it.\n- \`/tribes pause\` keeps it for later, and so does closing AppleCat. \`/tribes resume\` goes on. You can have games with up to five channels at a time, including paused games.`,
   "## Commands",
   "- `/tribes new farmers hard` starts a game without asking. The words are farmers, traders, builders, scholars or fighters, and easy, normal or hard. You can add what else it has, such as seasons.\n- `/tribes lesson` starts the first lesson.\n- `/tribes level hard` changes how hard your next game is. `/tribes extras` lists what else it can have, and `/tribes seasons on` turns one on. The others are happiness, army, disasters, routes, leaders, rule and names. `/tribes settings` opens all settings.\n- `/tribes name people Cat Folk` and `/tribes name windmere Catville` give names, and `/tribes name` asks for all of them.\n- `/tribes do build a farm` does what a row says, without the window. The first words are enough. `/tribes do gather food 5 times` does it for 5 turns, until something happens.\n- `/tribes advice` tells what would be good now. `/tribes story`, `/tribes goals` and `/tribes best` show those.\n- `/tribes status`, `/tribes peoples` and `/tribes last` tell what the buttons do.\n- `/tribes undo` takes back the last thing you did.\n- `/tribes games` shows your games, `/tribes play windmere` goes on with one, and `/tribes delete windmere` deletes it.\n- `/tribes tell` tells this channel or private chat how you are doing.",
 ].filter(part => part).join("\n\n");
@@ -2379,7 +2427,7 @@ applecat.command("tribes", {
   usage: "[new [WHO] [LEVEL] [seasons], lesson, level [LEVEL], extras, settings, seasons [on or off], do WHAT [5 times], advice, undo, status, peoples, last, story, goals, best, name people NAME, name TOWN NAME, games, play TOWN, delete TOWN, tell, vote, together, next, again, pause, resume, stop, help or help channel]",
   about: "Opens a game in which you lead a people from the Stone Age to the stars. Enter on a row does it, and takes a turn. It goes on where you were the last time. new starts another game and keeps this one, do does what a row says, such as /tribes do build a farm, undo takes it back, advice tells what would be good, story, goals and best show yours, lesson teaches you to play, level and extras change your next game, settings has everything that you can set, name gives your people and towns names, status tells how you are doing, peoples tells of the others, last tells what happened, games has all your games, tell tells this channel how you are doing. vote lets this channel lead one people, and together gives everyone their own. next goes on, again tells only you how that is, pause and resume keep it for later, and stop ends it. help tells how to play",
   complete: ws => ws.length === 1 ? ["new", "lesson", "extras", "settings", ...Object.keys(nexts), "do", "advice", "undo", "status", "peoples", "last", "story", "goals", "best", "name", "games", "play", "delete", "tell", "vote", "together", "next", "again", "pause", "resume", "stop", "help"]
-    : /^(new|vote|together)$/i.test(ws[0]) ? [...Object.keys(folks), ...Object.keys(levels), ...Object.keys(switches)] : known(nexts, ws[0].toLowerCase()) ? nexts[ws[0].toLowerCase()].words : /^(play|delete)$/i.test(ws[0]) ? gameRows().map(r => r.name) : /^name$/i.test(ws[0]) ? ["people", ...(game?.towns ?? [])] : [],
+    : /^(new|vote|together)$/i.test(ws[1]) ? [...Object.keys(folks), ...Object.keys(levels), ...Object.keys(switches)] : known(nexts, ws[1].toLowerCase()) ? nexts[ws[1].toLowerCase()].words : /^(play|delete)$/i.test(ws[1]) ? gameRows().map(r => r.name) : /^name$/i.test(ws[1]) ? ["people", ...(game?.towns ?? [])] : [],
   async run(text, where) {
     const what = text.trim().toLowerCase().replace(/\s+/g, " ");
     if (what === "help") {
@@ -2561,7 +2609,7 @@ applecat.command("tribes", {
         return where.say("The game was stopped.");
       }
 
-      return goOnNow(group);
+      return groups.whyWait(group) ?? goOnNow(group);
     }
 
     if (/^(status|peoples|last|tell|undo|advice|story|do( .*)?)$/.test(what) && !game) {

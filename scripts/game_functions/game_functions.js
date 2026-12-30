@@ -54,7 +54,7 @@ const isSame = (network, was, now, tellsAccounts = false) => {
 
 // The games of one script, by the keys of their channels.
 const channelGames = ({
-  name, command = applecat.name, calls = [command], help = null, helps = () => true, heard = () => {}, people = [], seats = null, left = null, renamed: changed = null, ended = null, again = null, bridged = true,
+  name, command = applecat.name, calls = [command], help = null, helps = () => true, heard = () => {}, people = [], seats = null, left = null, renamed: changed = null, replaced = null, ended = null, again = null, bridged = true,
 }) => {
   const games = new Map();
   const asks = new RegExp(`^\\W*(?:${calls.map(c => c.replace(/[^\p{L}\p{N}]+/gu, "\\s*")).join("|")})\\s+help\\W*$`, "iu");
@@ -67,6 +67,7 @@ const channelGames = ({
     const where = network?.isConnected ? network.find(game.channel) : null;
     return where?.person(network.nick) ? where : null;
   };
+  const whyWait = game => game.isAlone || channelOf(game) ? null : "You aren't in this channel now";
   const drop = game => {
     applecat.stop(game.timer ?? 0);
     if (isOn(game)) {
@@ -255,35 +256,40 @@ const channelGames = ({
     }
   });
   // Whoever changes nick is still the same person.
-  applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
+  applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory }) => {
+    if (isHistory) return;
     const [old, key] = [network.fold(oldNick), network.fold(newNick)];
     for (const game of games.values()) {
       if (game.network !== network.key) continue;
       // Two people can't have one place: a player got the nick of one who left.
-      const before = old === key || !seatOf(game, old) ? null : seatOf(game, key);
-      if (before) lose(game, before);
+      const former = old === key || !seatOf(game, old) ? null : seatOf(game, key);
+      if (former) lose(game, former);
       // Only in another way of writing it, it is the same key.
       people.forEach(what => renamed(game[what], old, key, newNick));
       changed?.(game, { old, key, nick: newNick });
+      if (former && replaced) {
+        say(game, [`${oldNick} is now ${newNick}. The earlier player called ${former.nick} has left the game.`]);
+        replaced(game, former);
+      }
     }
   });
-  const gone = (network, channels, nick, isSelf) => {
+  const gone = (network, channels, nick, isSelf, why = "you left") => {
     for (const game of [...games.values()]) {
       if (game.network !== network.key || game.isAlone || !channels.some(c => network.same(c, game.channel))) continue;
       if (isSelf) {
-        over(game, "you left");
+        over(game, why);
       } else if (left) {
         const key = network.fold(nick);
         soon(game, where => { if (!where.person(nick)) left(game, { where, nick, key }); });
       }
     }
   };
-  applecat.on("parted", ({ network, channel, user, isSelf }) => gone(network, [channel], user.nick, isSelf));
-  applecat.on("kicked", ({ network, channel, nick, isSelf }) => gone(network, [channel], nick, isSelf));
-  if (left) applecat.on("quit", ({ network, channels, user }) => gone(network, Array.from(channels), user.nick, false));
+  applecat.on("parted", ({ network, channel, user, isSelf, isHistory }) => !isHistory && gone(network, [channel], user.nick, isSelf));
+  applecat.on("kicked", ({ network, channel, nick, isSelf, isHistory }) => !isHistory && gone(network, [channel], nick, isSelf, "you were kicked"));
+  if (left) applecat.on("quit", ({ network, channels, user, isHistory }) => !isHistory && gone(network, Array.from(channels), user.nick, false));
   applecat.on("unload", () => games.clear());
 
-  return Object.assign(games, { isOn, channelOf, here, drop, over, say, whisper, later, time, soon, leftOf, whyNot, begin });
+  return Object.assign(games, { isOn, channelOf, whyWait, here, drop, over, say, whisper, later, time, soon, leftOf, whyNot, begin });
 };
 
 // ---- Points. They are in an object by the keys of nicks, without what objects bring along, since a nick can be __proto__ too.
@@ -328,10 +334,10 @@ const keptScores = (key = "points") => {
 };
 
 // ---- Chance and cards.
-const shuffled = list => {
+const shuffled = (list, random = Math.random) => {
   const all = [...list];
   for (let i = all.length - 1; i > 0; i--) {
-    const other = Math.floor(Math.random() * (i + 1));
+    const other = Math.floor(random() * (i + 1));
     [all[i], all[other]] = [all[other], all[i]];
   }
 

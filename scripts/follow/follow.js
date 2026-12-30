@@ -35,7 +35,8 @@ applecat.on("showing", e => {
   }
 });
 
-applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
+applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory }) => {
+  if (isHistory) return;
   const start = `${network.key}/`;
   for (const [place, nicks] of followed) {
     if (place.startsWith(start)) {
@@ -67,7 +68,12 @@ applecat.command("follow", {
 
       nicks = [];
     } else {
-      for (const nick of text.split(/[\s,]+/).filter(n => n)) {
+      const asked = text.split(/[\s,]+/).filter(n => n);
+      if (!asked.length || asked.some(n => n.startsWith("-"))) {
+        return "Usage: /follow NICK, or /follow off";
+      }
+
+      for (const nick of asked) {
         nicks = nicks.some(n => where.network.same(n, nick)) ? nicks.filter(n => !where.network.same(n, nick)) : [...nicks, where.person(nick)?.nick ?? nick];
       }
     }

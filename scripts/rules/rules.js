@@ -3,7 +3,7 @@
 // @change 1.0.0 The first version
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 11
+// @needs 0.1.0, API 12
 // @uses common_functions 1.0.0
 // @group Channel tools
 // @apps gui cli
@@ -12,7 +12,7 @@
 // says what the rule waits for. Your own messages, old ones and private replies in a channel never count.
 
 applecat.help(`
-A rule has words to wait for, and a command for when someone says them. It never counts what you say yourself, nor old messages. The same rule runs 3 times in half a minute at most, so nobody can make you flood a channel.
+A rule has words to wait for, and a command for when someone says them. It only counts public messages from other people, never old ones, notices or messages from bots. The same rule runs at most 3 times in half a minute in each channel. After 5 answers in a row to one person it waits a minute before answering them again.
 Only commands that say something, or do something to someone in a channel, can have $nick, $text or $channel in them, since others choose what these are. An alias counts as what it leads to.
 To only hide messages, use /filter. To only hear about them, use /hilight.
 See: filter, hilight, ignore
@@ -22,9 +22,9 @@ See: filter, hilight, ignore
 - \`/rules add *free coins* = /kick $nick No advertising\`: whoever says something with free coins is kicked. Without a * the words can be anywhere in a message
 - \`/rules add -in #cats -new 5m *http* = /echo A link from someone new: $nick\`: only in #cats, and only of people who joined less than 5 minutes ago
 - \`/rules add -from ann lunch? = /msg ann yes!\`: only when ann says it. Names can have a *, as in guest*
-- \`/rules add -join -in #cats guest* = /notice $nick Welcome! /nick gives you a name\`: when someone with such a nick joins. The words are for the nick here
+- \`/rules add -join -in #cats guest* = /notice $nick Welcome! /nick gives you a name\`: when someone with such a nick joins. Coming back after a split doesn't count as joining. The words are for the nick here
 - \`/rules add release = /msg me $nick in $channel: $text\`: sends it on. $text is the whole message, and $network the network
-- \`/rules remove 2\`: takes the second one out. \`/rules off 2\` and \`/rules on 2\` turn it off and on
+- \`/rules remove 2\`: takes the second one out. \`/rules off 2\` and \`/rules on 2\` turn it off and on. If both forms are there, only the one you chose stays
 `);
 
 const { ownList } = applecat.use("common_functions");
@@ -101,6 +101,25 @@ applecat.on("ready", ({ network }) => tell(applecat.current ?? network.server));
 const joined = new Map();
 const keyOf = (where, network, nick) => `${where.key} ${network.fold(nick)}`;
 const often = applecat.limit(3, 30);
+const resting = applecat.limit(1, 60);
+const runs = new Map();
+const mayRun = (rule, where, network, nick) => {
+  const key = `${textOf(rule)} ${where.key}`;
+  const person = `${key} ${network.fold(nick)}`;
+  if (resting.left(person) || !often.allows(key)) return false;
+  const last = runs.get(key);
+  const now = Date.now();
+  const times = last?.person === person && now - last.at < 60_000 ? last.times + 1 : 1;
+  if (times === 5) {
+    resting.allows(person);
+    runs.delete(key);
+  } else {
+    runs.set(key, { person, times, at: now });
+    if (runs.size > 1000) runs.delete(runs.keys().next().value);
+  }
+
+  return true;
+};
 const contains = (words, text) => applecat.matches(words.includes("*") ? words : `*${words}*`, text);
 // Someone else chose these, so nothing in them means anything: no variables, no second line, and no command of its own.
 const safe = text => applecat.plain(text).replace(/[\r\n\0]+/g, " ").replace(/\$/g, "").trim();
@@ -110,7 +129,7 @@ const follow = (where, network, nick, text, isJoin) => {
   for (const rule of rules.all) {
     if (!rule.on || rule.join !== isJoin || (rule.in && !network.same(rule.in, where.name)) || (rule.from && !applecat.matches(rule.from, nick))
       || (rule.isNew && !(Date.now() - (joined.get(keyOf(where, network, nick)) ?? 0) < rule.isNew * 1000))
-      || !(isJoin ? applecat.matches(rule.words, nick) : contains(rule.words, text)) || !often.allows(`${textOf(rule)} ${where.key}`)) {
+      || !(isJoin ? applecat.matches(rule.words, nick) : contains(rule.words, text)) || !mayRun(rule, where, network, nick)) {
       continue;
     }
 
@@ -128,13 +147,13 @@ const follow = (where, network, nick, text, isJoin) => {
   }
 };
 
-applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPrivateInChannel, onlyFor }) => {
-  if (where && !isOwn && !isHistory && !isPrivateInChannel && !onlyFor && sender.name) {
+applecat.on("message", ({ where, network, sender, text, isOwn, isTalk }) => {
+  if (where && !isOwn && isTalk && sender.name) {
     follow(where, network, sender.name, applecat.plain(text), false);
   }
 });
-applecat.on("joined", ({ where, network, user, isSelf, isHistory }) => {
-  if (where && !isSelf && !isHistory) {
+applecat.on("joined", ({ where, network, user, isSelf, isHistory, isNetjoin }) => {
+  if (where && !isSelf && !isHistory && !isNetjoin) {
     joined.set(keyOf(where, network, user.nick), Date.now());
     if (joined.size > 5_000) {
       joined.delete(joined.keys().next().value);
@@ -143,7 +162,8 @@ applecat.on("joined", ({ where, network, user, isSelf, isHistory }) => {
     follow(where, network, user.nick, "", true);
   }
 });
-applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
+applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory }) => {
+  if (isHistory) return;
   for (const where of network.conversations) {
     const at = joined.get(keyOf(where, network, oldNick));
     if (at !== undefined) {
@@ -154,14 +174,24 @@ applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
 });
 
 const turn = (number, isOn, where) => {
-  const rule = rules.all[number - 1];
+  let rule = rules.all[number - 1];
   if (!rule) {
     return rules.length === 0 ? "You have no rules yet" : `You have ${count(rules.length, "rule")}. /rules shows them`;
   }
 
   const why = isOn ? whyNot(rule) : null;
   if (why) return why;
-  rules.replace(rule, textOf({ ...rule, on: isOn }));
+  const next = textOf({ ...rule, on: isOn });
+  const wrong = rules.replace(rule, next);
+  if (wrong) {
+    const other = rules.all.find(one => one !== rule && textOf(one) === next);
+    if (!other) return wrong;
+    const problem = rules.remove(textOf(rule), { print() {} });
+    if (problem) return problem;
+    rule = other;
+    number = rules.all.indexOf(other) + 1;
+  }
+
   where.print(`Rule ${number} is ${isOn ? "on" : "off"}: ${rule.words} = ${rule.command}`);
 };
 applecat.command("rules", {

@@ -19,7 +19,7 @@ All channels of a network count together. The points are kept on this computer o
 - \`/karma ann\`: says how many points ann has
 
 ## /karma
-Points come from messages in your channels that are only ann++ or ann--.
+Only ordinary messages like ann++ or ann-- in your channels count. Actions, notices and bots don't count.
 - \`/karma ann\`: says here how many points ann has
 - \`/karma\`: says how many you have
 `);
@@ -40,9 +40,11 @@ upgrade();
 applecat.on("ready", upgrade);
 const keyOf = (network, nick) => `${network.key}/${network.fold(nick)}`;
 
-applecat.on("message", ({ network, where, sender, text, isOwn, isHistory, isPublic }) => {
+applecat.on("message", ({ network, where, sender, text, isOwn, isHistory, isPublic, kind, isFromBot, relayedBy }) => {
   const [, nick, sign] = /^([^\s+-][^\s+]*?)(\+\+|--)$/.exec(applecat.plain(text).trim()) ?? [];
-  if (isHistory || !isPublic || !nick || !where.person(nick) || network.same(nick, isOwn ? network.nick : sender.name)) {
+  // The same test as the games, also on API 10.
+  const counts = isPublic && !isHistory && kind === "message" && (!isFromBot || relayedBy);
+  if (!counts || !nick || !where.person(nick) || network.same(nick, isOwn ? network.nick : sender.name)) {
     return;
   }
 

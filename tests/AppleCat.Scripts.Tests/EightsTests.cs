@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using AppleCat.Core;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -31,10 +32,10 @@ public sealed partial class ScriptTests
     /// A channel with a game in it, whose server sends back what we say. <c>/deck</c> has the cards of each player in turn,
     /// then the first one on the table, then those to take.
     /// </summary>
-    private async Task WithEights(Func<TestApp, ScriptedServer, Conversation, Func<string, string, Task>, Task> play, string timers = "time > 0 ? 100 : 0.01", string people = "alice bob carol")
+    private async Task WithEights(Func<TestApp, ScriptedServer, Conversation, Func<string, string, Task>, Task> play, string timers = "time > 0 ? 100 : 0.01", string people = "alice bob carol", TimeProvider? clock = null)
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, clock);
         Install(t, "eights", $$"""
             const real = applecat.after;
             const running = new Map();
@@ -61,6 +62,7 @@ public sealed partial class ScriptTests
             applecat.command("deck", text => { deck = text; });
             newDeck = () => cardsOf(deck);
             shuffle = cards => cards;
+            applecat.command("reverse", () => { shuffle = list => [...list].reverse(); });
             applecat.command("believe", (_, where) => { applecat.network = () => ({ isConnected: true, nick: "me", find: () => ({ person: () => ({}), say: text => where.say(text) }) }); });
             globalThis.fetch = async () => { throw new Error("No site is asked"); };
             """);
@@ -166,6 +168,39 @@ public sealed partial class ScriptTests
     }, "time > 0 ? 100 : " + answer));
 
     [Fact]
+    public void Eights_leaves_time_for_the_cards_to_arrive() => OneThread.Run(async () =>
+        Assert.Equal("[40,10,60]", await InEights("""
+            const times = [];
+            applecat.after = time => times.push(time);
+            applecat.stop = () => {};
+            const game = { place: "cats", players: ["me", "ann", "bob", "cat", "dan", "eve"], turn: {}, times: { time: 5, pass: 5, warning: 0 } };
+            games.set("cats", game);
+            wait(game);
+            game.turn.hasDrawn = true;
+            wait(game);
+            game.turn.hasDrawn = false;
+            game.times.time = 60;
+            wait(game);
+            game.times.time = 0;
+            wait(game);
+            return times;
+            """)));
+
+    [Fact]
+    public void Whoever_starts_eights_need_not_play_first() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/reverse", cats));
+        Assert.True(await Type(t, "/deck 7c kh 3c 9c qs jh 2c 2s 3s 4s kc 5d 6d 9d 7h 4c 5c", cats));
+        Assert.True(await Type(t, "/eights", cats));
+        await says("#cats", EightsStart);
+        await Said(t, server, cats, "alice in");
+        await EightsHas(t, cats, "me and alice play. The cards come in 20 seconds");
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("#cats", @"alice and me each have 7 cards\. The first card is 7 of hearts\. alice, your turn on 7 of hearts\.");
+        await says("alice", "You can play .*");
+    }));
+
+    [Fact]
     public void AppleCat_plays_eights_when_nobody_else_does() => OneThread.Run(() => WithEights(async (t, _, cats, says) =>
     {
         Assert.True(await Type(t, "/deck 2h 3h 4h 5h 6h 9h 10h 2c 3c 4c 5c 6c 9c 8c 8s jh 7s ah qh kh jd ad", cats));
@@ -206,6 +241,32 @@ public sealed partial class ScriptTests
         await Said(t, server, cats, "relay <alice> draw", "alice kc");
         await says("#cats", "alice plays king of clubs, with 6 cards left\\..*");
     }, people: "alice bob carol relay"));
+
+    [Fact]
+    public void A_past_change_of_nick_does_not_redirect_cards() => WithGame("eights", async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        t.Network.Handle(new NickChangedEvent("alice", "other", ["#cats"], false) { IsHistory = true });
+        await Js(t, cats, "whisper(rigGame(), rigGame().players[1], ['Your cards'])");
+        Assert.Equal("alice", await Js(t, cats, "rig.to.join()"));
+    }, "\nrig.to = []; networks.whisper = async nick => { rig.to.push(nick); return true; };");
+
+    [Fact]
+    public void Buttons_in_eights_wait_for_the_channel() => WithGame("eights", async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        await Js(t, cats, "shuffle = players => players");
+        Assert.True(await Type(t, "/eights next", cats));
+        await Js(t, cats, "viewed = rigGame(); rig.online = false; applecat.speak = text => rig.printed.push(text)");
+        Assert.Equal("true", await Js(t, cats, "viewed.turn.isYou"));
+        await Js(t, cats, "mine(() => rig.moved = true)");
+        Assert.Equal("You aren't in this channel now", await Js(t, cats, "rig.printed.at(-1)"));
+        Assert.Equal("false", await Js(t, cats, "Boolean(rig.moved)"));
+        await Js(t, cats, "rig.online = true; mine(() => rig.moved = true)");
+        Assert.Equal("true", await Js(t, cats, "rig.moved"));
+    });
 
     /// <summary>A server cuts off what is longer than a message, and AppleCat doesn't send what is far too long.</summary>
     [Fact]
@@ -328,6 +389,14 @@ public sealed partial class ScriptTests
     }));
 
     [Fact]
+    public void Help_for_eights_does_not_promise_a_turn_too_short_for_the_cards() => OneThread.Run(() => WithEights(async (t, _, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set eights.seconds 5", cats));
+        Assert.True(await Type(t, "/eights help channel", cats));
+        await says("#cats", @"How to play Crazy Eights: (?!.*You have 5 seconds).+ to leave\.");
+    }));
+
+    [Fact]
     public void Eights_tells_how_to_play_it() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
     {
         t.App.Current = t.Network.Server;
@@ -344,12 +413,17 @@ public sealed partial class ScriptTests
         await says("#cats", EightsStart);
         await Said(t, server, cats, "bob Eights  help?", "alice eights help");
         await says("#cats", Help);
+        Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
+        await Said(t, server, cats, "bob eights help");
+        await says("#cats", Help);
         Assert.True(await Type(t, "/set eights.helps off", cats));
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         await Said(t, server, cats, "bob eights help");
         Assert.True(await Type(t, "/eights stop", cats));
         await says("#cats", @"The game was stopped\.");
-    }));
+    }, clock: new HelpClock()));
 
     /// <summary>What a piece of the script gives, as JSON.</summary>
     private async Task<string> InEights(string run)
@@ -408,6 +482,7 @@ public sealed partial class ScriptTests
     });
 
     /// <summary>The computer has nothing to say when it never ends, so many whole games are played. A script may only use so much memory at once.</summary>
+    [Trait("Run", "Alone")]
     [Theory]
     [InlineData("", "good ? { rank: good.rank, suit: good.suit } : { isDraw: true }")]
     [InlineData("chain", "good ? { rank: good.rank, suit: good.suit } : { isDraw: true }")]
@@ -768,6 +843,37 @@ public sealed partial class ScriptTests
             mine(draw);
             return [...seen, ...said.slice(0, 4), rowsOf(game), said[4]];
             """))));
+
+    [Fact]
+    public void Winning_eights_before_the_hand_is_read_cancels_the_reminder() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        Install(t, "eights", """
+            const after = applecat.after;
+            const waiting = [];
+            applecat.after = (time, run) => time === 1 ? waiting.push(run) : after(time, run);
+            applecat.command("second", (_, where) => {
+              const calls = waiting.splice(0);
+              calls.forEach(run => run());
+              where.print("reminders " + calls.length);
+            });
+            applecat.command("lastone", () => {
+              const game = games.get(placeAlone);
+              game.turn.cards = [parse("7h")];
+              game.top = parse("3h");
+              game.suit = "hearts";
+            });
+            """);
+        Assert.True(await Type(t, "/eights alone"));
+        Assert.True(await Type(t, "/second"));
+        Assert.True(await Type(t, "/lastone"));
+        Assert.True(await Type(t, "/eights alone"));
+        Assert.True(await Type(t, "/eights play 7h"));
+        Assert.Contains(t.Listener.Said, s => s.Contains("You win!", StringComparison.Ordinal));
+        Assert.True(await Type(t, "/second"));
+        Assert.Equal("reminders 1", Last(t));
+        Assert.Empty(t.Failures);
+    });
 
     /// <summary>Its window works in a terminal too.</summary>
     [Fact]

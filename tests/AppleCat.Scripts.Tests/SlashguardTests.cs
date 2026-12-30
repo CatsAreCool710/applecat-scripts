@@ -28,6 +28,7 @@ public sealed partial class ScriptTests
     {
         await using var t = App();
         var cats = Cats(t);
+        cats.TextWaiting += () => cats.Draft = string.Join(' ', new[] { cats.Draft, cats.TakeWaiting() }.Where(s => s.Length > 0));
         Install(t, "slashguard", """
             applecat.confirm = async (title, text) => { store.set("asked", store.get("asked", 0) + 1); return text.includes("echo"); };
             applecat.command("asked", (_, where) => where.print(`asked ${store.get("asked", 0)}`));

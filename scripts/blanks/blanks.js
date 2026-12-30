@@ -85,7 +85,7 @@ const parse = text => {
         asked.push(what.trim());
         isGood &&= what.trim().length > 0;
       } else {
-        isGood &&= Number(what.slice(1)) >= 1 && Number(what.slice(1)) <= asked.length;
+        isGood &&= /^=[1-9]\d*$/.test(what) && Number(what.slice(1)) <= asked.length;
       }
     }
 
@@ -289,7 +289,7 @@ const alone = async () => {
 applecat.command("blanks", {
   usage: "[time SECONDS], or alone, stop, again, undo, skip, help, or help channel",
   about: "Starts a story with words missing here. Everyone fills them in without knowing the story, and then it is told. time is how long there is for each word. alone asks only you for the words, and shows the story only to you. stop ends the game, again tells only you which word is wanted, undo takes the last word out, skip lets AppleCat find this one, and help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["time", "alone", "stop", "again", "undo", "skip", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  complete: ws => ws.length === 1 ? ["time", "alone", "stop", "again", "undo", "skip", "help"] : ws.length === 2 && ws[1].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const what = text.trim().toLowerCase().replace(/\s+/g, " ");
     if (what === "help") {
@@ -309,6 +309,12 @@ applecat.command("blanks", {
 
     const place = where.key;
     const game = games.get(place);
+
+    if (game && /^(undo|skip)$/.test(what)) {
+      const problem = games.whyWait(game);
+      if (problem) return problem;
+    }
+
     if (/^(stop|again|undo|skip)$/.test(what) && !game) {
       return "There is no game here";
     }

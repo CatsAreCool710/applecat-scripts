@@ -68,6 +68,7 @@ applecat.command("guess", {
 - `leftOf(game)`: how many seconds are left. `soon(game, run, seconds)` is for an answer to someone, and doesn't change the time.
 - `drop(game)`: ends it. Nothing of the game comes after that, so say the last words before or after it. `over(game, why)` is for a game that can't go on, and tells only you: "The game of Guess in #cats is over, because you left."
 - `isOn(game)`: whether it is still going on, such as after a wait. `channelOf(game)` is its channel, or `null`.
+- `whyWait(game)`: what to tell the user when the channel is gone, or `null` when the game can go on. Ask before a move from a command or a button. A game played alone can always go on.
 
 These are the options:
 
@@ -77,6 +78,7 @@ These are the options:
 - `people`: the names of what the game keeps by these keys, such as `points`. They go along when someone changes their nick.
 - `seats`: the name of the list of players, such as `players`, in a game where someone has a place, cards or turns. It has to be in `people` too. Each player in it has `key` and `nick`, and the library adds `who`. A place belongs to the person: the same account, or the same user and host for those without one. When someone else speaks with the nick of a player who left, the place gets another key, so that nothing of it counts for the new one, and `here` is `false` for it.
 - `left(game, { where, nick, key })`: someone is gone. `renamed(game, { old, key, nick })` tells of a new nick.
+- `replaced(game, player)`: for games with `seats`. One player took the nick of another who left. Everyone was told, and here the old player leaves the game. Look for that object and not the nick, since both have the same one now. Without this, the place stays in the game, and `here` is `false` for it.
 - `ended(game)`: the game is gone, however that came about. Close a window of it here, or the like.
 - `again(game)`: what to say when the connection is back, such as the question that everyone waits for.
 - `bridged: false`: people of other networks, who write through a bridge, don't play. That is for games with secret cards, since they can't get a private notice.
@@ -90,7 +92,7 @@ These are the options:
 
 ## Chance and cards
 
-- `shuffled(list)`: all of a list in another order.
+- `shuffled(list)`: all of a list in another order. To use a chance of your own, give it as `shuffled(list, random)`. The function gives a number from 0 up to, but not including, 1.
 - `deck(decks)`: 52 cards in no order, or several times as many. A card is `{ rank, suit }`.
 - `ranks` and `suits`: their names, from the ace to the king.
 - `cardName(card, hasSuit)` and `cardNames(cards, hasSuits)`: "queen of hearts", and "2 of clubs, 7 of spades, and ace of hearts".

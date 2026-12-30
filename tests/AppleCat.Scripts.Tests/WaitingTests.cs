@@ -17,6 +17,7 @@
 
 using AppleCat.Core.Extensions;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -26,6 +27,118 @@ public sealed partial class ScriptTests
     [InlineData("/waiting", "^Nobody waits for an answer$")]
     [InlineData("/waiting alice", "^Usage")]
     public void What_waiting_cannot_do_is_told(string typed, string expected) => Commands_answer("waiting", typed, expected, isDone: false);
+
+    [Theory]
+    [InlineData(-1, "alice")]
+    [InlineData(0, "alice")]
+    [InlineData(1, "ally")]
+    public void A_waiting_message_follows_only_a_later_nick_change(int seconds, string expected) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "waiting");
+        var time = DateTimeOffset.UtcNow.AddSeconds(2);
+        t.Network.Handle(In("#cats", "alice", "me: hello?", time: time, isHistory: true));
+        t.Network.Handle(new NickChangedEvent("alice", "ally", ["#cats"], false) { IsHistory = true, Time = time.AddSeconds(seconds) });
+        Assert.True(await Type(t, "/waiting", cats));
+        Assert.StartsWith("Waiting for an answer: " + expected + " in #cats,", Last(t), StringComparison.Ordinal);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_away_answer_leaves_a_private_message_waiting(bool echo) => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config(), server);
+        Install(t, "waiting");
+        t.App.Preferences.AnswersWhenAway = true;
+        t.App.Current = t.Network.Server;
+        await t.Network.ConnectAsync();
+        await server.Accept(echo ? "echo-message" : "");
+        await Until(t, () => t.Network.IsConnected, "connected");
+        Assert.True(await Type(t, "/away lunch"));
+        await server.Expect("AWAY lunch");
+        await server.Send(":s 306 me :Away");
+        await Until(t, () => t.Network.IsAway, "away");
+
+        await server.Send(":ann!a@h PRIVMSG me :can we talk?");
+        var notice = await server.Expect("NOTICE ann");
+        Assert.Equal("NOTICE ann :I'm away: lunch", notice);
+        if (echo)
+        {
+            await server.Send(":me!m@h " + notice, ":ann!a@h NOTICE me :after the notice");
+            await Until(t, () => t.Conversation("ann").Lines.Any(l => l.Text == "after the notice"), "past the echo");
+        }
+
+        await Until(t, () => t.Conversation("ann").Lines.Any(l => l is { IsOwn: true, SendState: AppleCat.Core.SendState.Done, Text: "I'm away: lunch" }), "the away answer");
+        Assert.True(await Type(t, "/waiting"));
+        Assert.StartsWith("Waiting for an answer: ann,", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/msg ann yes"));
+        await server.Expect("PRIVMSG ann yes");
+        if (echo)
+        {
+            await server.Send(":me!m@h PRIVMSG ann :yes", ":ann!a@h NOTICE me :after yes");
+            await Until(t, () => t.Conversation("ann").Lines.Any(l => l.Text == "after yes"), "past the echoed reply");
+        }
+
+        await Until(t, () => t.Conversation("ann").Lines.Any(l => l is { IsOwn: true, SendState: AppleCat.Core.SendState.Done, Text: "yes" }), "the real answer");
+        Assert.False(await Type(t, "/waiting"));
+        Assert.Equal("Nobody waits for an answer", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData("hello everyone")]
+    [InlineData("me: hello")]
+    public void A_fast_clock_does_not_hide_a_message_between_starts(string first) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var script = Install(t, "waiting");
+        var time = DateTimeOffset.UtcNow.AddMinutes(-2);
+        t.Network.Handle(In("#cats", "ann", first, time: time));
+        t.Network.Handle(In("bob", "bob", "hello", time: time.AddSeconds(90)));
+        Assert.True(await Type(t, "/waiting clear", cats));
+        t.App.Extensions.Unload(script);
+        Install(t, "waiting");
+        t.Network.Handle(In("#cats", "ann", first, time: time, isHistory: true));
+        t.Network.Handle(In("#cats", "ann", "me: later", time: time.AddMinutes(1), isHistory: true));
+        t.Network.Handle(In("bob", "bob", "seen", time: time.AddMinutes(1), isHistory: true));
+        Assert.True(await Type(t, "/waiting", cats));
+        Assert.StartsWith("Waiting for an answer: ann in #cats,", Last(t), StringComparison.Ordinal);
+        Assert.EndsWith(": me: later.", Last(t), StringComparison.Ordinal);
+        Assert.DoesNotContain("2 messages", Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void A_waiting_chat_keeps_its_time_under_a_new_nick(bool replayed, bool cleared) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var script = Install(t, "waiting");
+        var time = DateTimeOffset.UtcNow.AddMinutes(-2);
+        t.Network.Handle(In("ann", "ann", "first", time: time));
+        if (cleared)
+        {
+            Assert.True(await Type(t, "/waiting clear", cats));
+        }
+
+        t.Network.Handle(new NickChangedEvent("ann", "ally", [], false) { IsHistory = replayed, Time = time.AddSeconds(30) });
+        t.App.Extensions.Unload(script);
+        Install(t, "waiting");
+        t.Network.Handle(In("ally", "ally", "later", time: time.AddMinutes(1), isHistory: true));
+        Assert.True(await Type(t, "/waiting", cats));
+        Assert.StartsWith("Waiting for an answer: ally,", Last(t), StringComparison.Ordinal);
+        Assert.EndsWith(": later.", Last(t), StringComparison.Ordinal);
+        Assert.Equal(!cleared, Last(t).Contains("2 messages", StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
 
     [Fact]
     public void Who_waits_for_an_answer_is_known_until_it_comes() => OneThread.Run(async () =>

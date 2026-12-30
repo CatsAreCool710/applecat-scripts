@@ -152,7 +152,16 @@ const upload = async (path, where, isShared) => {
       where.print(`Uploaded as a guest. ${its.why}`);
     }
 
-    return isShared ? where.say(link) : where.print(link);
+    if (!isShared) {
+      return where.print(link);
+    }
+
+    const sent = await where.say(link);
+    if (!sent) {
+      where.print(`The link wasn't sent: ${link}`);
+    }
+
+    return sent;
   } catch (mistake) {
     return `The upload failed: ${why(mistake)}`;
   }

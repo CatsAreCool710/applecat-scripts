@@ -26,12 +26,12 @@ const { when, closest } = applecat.use("common_functions");
 ## Chance
 
 - `pick(list)`: one of them.
-- `shuffled(list)`: all of them in another order. The list itself stays as it is.
+- `shuffled(list)`: all of them in another order. The list itself stays as it is. To use a chance of your own, give it as `shuffled(list, random)`. The function gives a number from 0 up to, but not including, 1.
 - `fresh(key, list, { by, many })`: one that didn't come lately, or several. It keeps what came in your script's `store` under this key. `by` gives the name of one, when they aren't texts.
 
 ## Days and times
 
-- `when(text, { usual })`: reads a time at the start of a text, such as `tomorrow 9am call Ann`. It gives `{ at, rest }`: a `Date`, and what comes after it. It knows `1h30m`, `in 20 minutes`, `9am`, `16:45`, `noon`, `friday`, `july 20`, and `2026-12-24 18:00`. `usual` is the time for a day without one, such as `"9:00"`. It is `null` when the text doesn't begin with a time.
+- `when(text, { usual })`: reads a time at the start of a text, such as `tomorrow 9am call Ann`. It gives `{ at, rest }`: a `Date`, and what comes after it. It knows `1h30m`, `in 20 minutes`, `9am`, `16:45`, `noon`, `friday`, `july 20`, `february 29`, and `2026-12-24 18:00`. February 29 means the next one, even when it is years away. With `onlyDay: true` it reads just a day. `usual` is the time for a day without one, such as `"9:00"`. It is `null` when the text doesn't begin with a time.
 
 ## Links
 

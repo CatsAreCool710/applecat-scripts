@@ -161,7 +161,7 @@ public sealed partial class ScriptTests
     public void Unscramble_tells_how_to_play_it() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, new HelpClock());
         Install(t, "unscramble", """
             const real = applecat.after;
             applecat.after = (time, run) => real(time > 5 ? 100 : 0.01, run);
@@ -195,6 +195,7 @@ public sealed partial class ScriptTests
         // Nobody else gets an answer while there is no game.
         const string Help = @"How to play Unscramble: .* There are 30 seconds for each word, and a hint at half time\.";
         await server.Send(":bob!b@h PRIVMSG #cats :unscramble help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "unscramble help"), "the request before the game");
         Assert.True(await Type(t, "/unscramble help channel", cats));
         await Says(Help);
 
@@ -202,13 +203,18 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, "/unscramble 1 time 45", cats));
         await Says("Unscramble! .* For help, say: unscramble help");
         await Says("Word 1 of 1, .*");
-        await server.Send(":bob!b@h PRIVMSG @#cats :unscramble help", ":bob!b@h PRIVMSG #cats :!Unscramble  help?", ":alice!a@h PRIVMSG #cats :unscramble help");
+        await server.Send(":bob!b@h PRIVMSG @#cats :unscramble help", ":bob!b@h PRIVMSG #cats :!Unscramble  help?");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "!Unscramble  help?"), "Bob's request for help");
         await Says(Help.Replace("30", "45", StringComparison.Ordinal));
+        await server.Send(":alice!a@h PRIVMSG #cats :unscramble help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "alice" && l.Text == "unscramble help"), "Alice's request for help");
         Assert.False(await Type(t, "/unscramble scores", cats));
         Assert.True(await Type(t, "/pass", cats));
+        PassHelpLimit(t);
         await server.Send(":alice!a@h PRIVMSG #cats :unscramble help me", ":alice!a@h PRIVMSG #cats :unscramble help");
         await Says(Help.Replace("30", "45", StringComparison.Ordinal));
         Assert.True(await Type(t, "/pass", cats));
+        PassHelpLimit(t);
         Assert.True(await Type(t, "/set unscramble.helps off", cats));
         await server.Send(":bob!b@h PRIVMSG #cats :unscramble help", ":bob!b@h PRIVMSG #cats :that is all");
         await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("that is all", StringComparison.Ordinal)), "the last message");
@@ -346,6 +352,7 @@ public sealed partial class ScriptTests
     });
 
     /// <summary>A script that thinks for too long keeps the whole program waiting.</summary>
+    [Trait("Run", "Alone")]
     [Theory]
     [InlineData("'<nav '.repeat(200000) + '>kitten'", "")]
     [InlineData("'<'.repeat(900000)", "")]
@@ -363,6 +370,47 @@ public sealed partial class ScriptTests
         await Until(t, () => t.Failures.Count > 0 || t.Network.Server.Lines.Any(l => l.Text.StartsWith("found", StringComparison.Ordinal)), "the words");
         Assert.Empty(t.Failures);
         Assert.Equal($"found {words}.", Last(t));
+    });
+
+    [Fact]
+    public void Words_not_to_suggest_are_not_alternate_answers()
+    {
+        var groups = File.ReadAllLines(Path.Combine(PathOf("unscramble", "unscramble"), "alike.txt"));
+        Assert.Empty(groups.SelectMany(g => g.Split(' ')).Intersect(NotToSuggest, StringComparer.Ordinal));
+        Assert.All(groups, g => Assert.Contains(' ', g));
+    }
+
+    [Fact]
+    public void Only_the_player_who_says_the_word_gets_the_point() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "unscramble", """
+            const real = applecat.after;
+            applecat.after = (time, run) => real(time > 5 ? 100 : 0.01, run);
+            lists.splice(0, lists.length, { kind: "a spice", words: ["ginger"] });
+            """);
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice bob", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 3, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        async Task<string> NextLine()
+        {
+            var next = server.Expect("PRIVMSG");
+            await Until(t, () => next.IsCompleted, "the next line");
+            return await next;
+        }
+
+        Assert.True(await Type(t, "/unscramble 1", cats));
+        Assert.Contains("Unscramble!", await NextLine(), StringComparison.Ordinal);
+        Assert.Contains("Word 1 of 1", await NextLine(), StringComparison.Ordinal);
+        var other = Assert.Single(NotToSuggest, word => word.Order().SequenceEqual("ginger".Order()));
+        await server.Send($":bob!b@h PRIVMSG #cats :{other}", ":alice!a@h PRIVMSG #cats :ginger");
+        Assert.Contains("alice found it: ginger. That's 1 point.", await NextLine(), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
     });
 
     [Fact]

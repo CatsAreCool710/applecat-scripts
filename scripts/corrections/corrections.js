@@ -82,6 +82,12 @@ const mend = (text, right) => {
   return best ? text.slice(0, best.index) + right + text.slice(best.index + best.word.length) : null;
 };
 
+const starred = text => {
+  if (!star.value) return null;
+  const [, before, after] = /^(?:\*([\p{L}\p{N}'’-]{2,40})|([\p{L}\p{N}'’-]{2,40})\*)$/u.exec(text) ?? [];
+  return before ?? after;
+};
+
 applecat.on("message", ({ network, where, sender, text, isOwn, isHistory, kind }) => {
   if (!where || isOwn || isHistory || kind !== "message" || !sender || text.length > 300) {
     return;
@@ -89,8 +95,7 @@ applecat.on("message", ({ network, where, sender, text, isOwn, isHistory, kind }
 
   const said = applecat.plain(text).trim();
   const swap = substitution(said);
-  const [, before, after] = /^(?:\*([\p{L}\p{N}'’-]{2,40})|([\p{L}\p{N}'’-]{2,40})\*)$/u.exec(said) ?? [];
-  const right = star.value ? before ?? after : null;
+  const right = starred(said);
   if (!swap && !right) {
     return;
   }
@@ -98,11 +103,15 @@ applecat.on("message", ({ network, where, sender, text, isOwn, isHistory, kind }
   const earlier = where.lines(200).filter(l => l.kind === "message" && l.sender && network.same(l.sender, sender.name)).slice(-back).reverse();
   for (const line of earlier) {
     const old = applecat.plain(line.text).trim();
-    const mended = old === said ? null : swap ? substitute(old, swap) : mend(old, right);
+    if (old === said || substitution(old) || starred(old)) {
+      continue;
+    }
+
+    const mended = swap ? substitute(old, swap) : mend(old, right);
     if (mended !== null) {
       // The last message with the word is the one that is meant, also when nothing in it changes.
       if (mended !== old) {
-        where.print(`${sender.name} meant: ${mended.slice(0, 400)}`);
+        applecat.after(0, () => where.print(`${sender.name} meant: ${mended.slice(0, 400)}`));
       }
 
       return;

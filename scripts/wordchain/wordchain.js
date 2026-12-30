@@ -79,9 +79,9 @@ const kept = keptByPlace("kept", (one, other) => {
   Object.entries(other.points).forEach(([key, { nick, points: more }]) => give(points, key, nick, more));
   return { longest: Math.max(one.longest, other.longest), points };
 }, its => ({ longest: its.longest, points: scores(its.points) }));
-const countFor = (game, { key, nick }, points) => {
+const countFor = (game, { key, nick, credited = key }, points) => {
   give(game.scores, key, nick, points);
-  kept.change(game.place, { longest: 0, points: scores() }, its => give(its.points, key, nick, points));
+  kept.change(game.place, { longest: 0, points: scores() }, its => give(its.points, credited, points < 0 ? its.points[credited]?.nick ?? nick : nick, points));
 };
 const games = channelGames({
   name: "Word Chain",
@@ -185,7 +185,7 @@ const add = (game, { word, written, nick, key }) => {
   }
 
   game.used.add(word);
-  game.chain.push({ word: written, key, nick });
+  game.chain.push({ word: written, key, nick, credited: key });
   game.fresh.push(written);
   game.note = "";
   countFor(game, { key, nick }, 1);
@@ -225,7 +225,7 @@ ${checks.value ? "- It has to be an English word with the right spelling\n" : ""
 applecat.command("wordchain", {
   usage: "[time SECONDS], or stop, again, undo, allow WORD, scores, help, or help channel",
   about: "Starts a chain of words here, where each word begins with the last letter of the one before. time is how long there is for each word. stop ends it, again tells only you the last word and the next letter, undo takes the last word away, allow lets a word count in this game that isn't in the dictionary, scores tells the longest chain and who has the most points here, and help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["time", "stop", "again", "undo", "allow", "scores", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  complete: ws => ws.length === 1 ? ["time", "stop", "again", "undo", "allow", "scores", "help"] : ws.length === 2 && ws[1].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const what = text.trim().toLowerCase().replace(/\s+/g, " ");
     if (what === "help") {
@@ -239,6 +239,12 @@ applecat.command("wordchain", {
 
     const place = where.key;
     const game = games.get(place);
+
+    if (game && what === "undo") {
+      const problem = games.whyWait(game);
+      if (problem) return problem;
+    }
+
     if (/^(stop|again|undo|allow( .*)?)$/.test(what) && !game) {
       return "There is no game here";
     }

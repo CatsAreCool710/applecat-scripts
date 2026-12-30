@@ -36,6 +36,8 @@ applecat.command("roulette", {
       return where.tell(`${nick} spins the cylinder: one bullet, six chambers.`);
     }
 
+    if (text) return "Usage: /roulette or /roulette spin";
+
     const gun = guns.get(place) ?? spun();
     guns.set(place, gun);
     if (++gun.pulled === gun.bullet) {

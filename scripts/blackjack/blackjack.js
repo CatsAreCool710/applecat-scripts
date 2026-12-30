@@ -82,6 +82,10 @@ const games = channelGames({
   name: "Blackjack",
   people: ["players", "scores"],
   seats: "players",
+  replaced(game, player) {
+    game.players = game.players.filter(p => p !== player);
+    if (game.turn === player) games.soon(game, where => goOn(where, game, []));
+  },
   // Who is behind a bridge isn't in the channel, and would lose the place when the cards come.
   bridged: false,
   // Everything else is left alone.
@@ -309,6 +313,10 @@ const play = (where, game, word, key, nick, isTurn) => {
   const player = game.players.find(p => p.key === key);
   if (word === "in") {
     if (player) {
+      if (player.isLeaving && game.turn && game.players.indexOf(player) > game.players.indexOf(game.turn)) {
+        player.isDone = player.cards.length === 0 || totalOf(player.cards) >= 21;
+      }
+
       player.isLeaving = false;
     } else if (!seat(game, key, nick) && !game.toldFull) {
       game.toldFull = true;
@@ -318,7 +326,7 @@ const play = (where, game, word, key, nick, isTurn) => {
     if (player === game.turn && player) {
       stay(where, game, `${nick} stays with ${totalOf(player.cards)}, and leaves the table after this round.`, true);
     } else if (player?.cards.length > 0) {
-      player.isLeaving = true;
+      player.isDone = player.isLeaving = true;
     } else {
       game.players = game.players.filter(p => p !== player);
     }
@@ -338,7 +346,7 @@ const stateOf = game => game.phase !== "play"
 applecat.command("blackjack", {
   usage: "[ROUNDS] [time SECONDS], or alone, hit, stay, next, again, stop, help, or help channel",
   about: "Plays the card game Blackjack in this channel. People say in to join, and then hit for another card or stay to keep what they have. Who is closer to 21 than the dealer, and not over it, gets a point. alone plays it with only you, in a window. hit and stay are your own choice, next deals now or goes on without an answer, again tells only you the cards, and stop ends the game. help tells you how to play, or everyone here with help channel",
-  complete: ws => ws.length === 1 ? ["alone", "hit", "stay", "next", "again", "stop", "time", "help"] : ws.length === 2 && ws[0].toLowerCase() === "help" ? ["channel"] : null,
+  complete: ws => ws.length === 1 ? ["alone", "hit", "stay", "next", "again", "stop", "time", "help"] : ws.length === 2 && ws[1].toLowerCase() === "help" ? ["channel"] : null,
   async run(text, where) {
     const what = text.trim().toLowerCase().replace(/\s+/g, " ");
     if (what === "help") {
@@ -357,6 +365,12 @@ applecat.command("blackjack", {
 
     const place = where.key;
     const game = games.get(place);
+
+    if (game && /^(hit|stay|stand|next)$/.test(what)) {
+      const problem = games.whyWait(game);
+      if (problem) return problem;
+    }
+
     if (/^(hit|stay|stand|stop|again|next)$/.test(what) && !game) {
       return "There is no game here";
     }

@@ -17,7 +17,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds every plugin and puts each in a package of its own, in artifacts/packages.
+# Packs every script in a package of its own, in artifacts/packages.
 set -eu
 cd "$(dirname "$0")/.."
 export MSBUILDDISABLENODEREUSE=1

@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using AppleCat.Core;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -27,11 +28,35 @@ public sealed partial class ScriptTests
     [InlineData("/wordchain help channel", "^Word Chain is played in a channel$")]
     public void What_wordchain_cannot_do_is_told(string typed, string expected) => Commands_answer("wordchain", typed, expected, isDone: false);
 
+    [Fact]
+    public void Undo_takes_the_point_from_the_name_that_earned_it() => WithGame("wordchain", async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        t.Network.Handle(new NickChangedEvent("alice", "ally", ["#cats"], false));
+        Assert.Equal("ally", await Js(t, cats, "rigGame().chain.at(-1).key"));
+        Assert.Equal("alice", await Js(t, cats, "Object.keys(kept.get(rigGame().place).points).join()"));
+        Assert.True(await Type(t, "/wordchain undo", cats));
+        Assert.Equal("", await Js(t, cats, "Object.keys(rigGame().scores).join()"));
+        Assert.Equal("", await Js(t, cats, "Object.keys(kept.get(rigGame().place).points).join()"));
+    });
+
+    [Fact]
+    public void Undo_keeps_the_name_of_an_earlier_winner() => WithGame("wordchain", async (t, cats, game, answer, taken) =>
+    {
+        await Js(t, cats, "kept.change(rigGame().place, { longest: 2, points: scores() }, its => give(its.points, 'alice', 'alice', 3))");
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        t.Network.Handle(new NickChangedEvent("alice", "ally", ["#cats"], false));
+        Assert.True(await Type(t, "/wordchain undo", cats));
+        Assert.Equal("alice,3", await Js(t, cats, "Object.values(kept.get(rigGame().place).points.alice).join()"));
+    });
+
     /// <summary>A channel with a game in it, whose clock only goes on with /pass SECONDS.</summary>
-    private async Task WithChain(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 5 ? 100 : 0.01", bool checks = false)
+    private async Task WithChain(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 5 ? 100 : 0.01", bool checks = false, TimeProvider? clock = null)
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, clock);
         Install(t, "wordchain", $$"""
             const real = applecat.after;
             applecat.after = (time, run) => real({{timers}}, run);
@@ -180,16 +205,22 @@ public sealed partial class ScriptTests
         // Nobody else gets an answer while there is no game.
         const string Help = @"How to play Word Chain: .* for 30 seconds\.";
         await server.Send(":bob!b@h PRIVMSG #cats :wordchain help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "wordchain help"), "the request before the game");
         Assert.True(await Type(t, "/wordchain help channel", cats));
         await says(Help);
         Assert.True(await Type(t, "/wordchain time 45", cats));
         await says("Word Chain! .*");
-        await server.Send(":bob!b@h PRIVMSG @#cats :wordchain help", ":bob!b@h PRIVMSG #cats :!Word chain  help?", ":alice!a@h PRIVMSG #cats :wordchain help");
+        await server.Send(":bob!b@h PRIVMSG @#cats :wordchain help", ":bob!b@h PRIVMSG #cats :!Word chain  help?");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "bob" && l.Text == "!Word chain  help?"), "Bob's request for help");
         await says(Help.Replace("30", "45", StringComparison.Ordinal));
+        await server.Send(":alice!a@h PRIVMSG #cats :wordchain help");
+        await Until(t, () => cats.Lines.Any(l => l.Sender == "alice" && l.Text == "wordchain help"), "Alice's request for help");
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         await server.Send(":alice!a@h PRIVMSG #cats :wordchain help");
         await says(Help.Replace("30", "45", StringComparison.Ordinal));
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         Assert.True(await Type(t, "/set wordchain.helps off", cats));
         await server.Send(":bob!b@h PRIVMSG #cats :wordchain help", ":bob!b@h PRIVMSG #cats :that is all");
         await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("that is all", StringComparison.Ordinal)), "the last message");
@@ -197,7 +228,7 @@ public sealed partial class ScriptTests
         await says("The game was stopped.*");
         Assert.True(await Type(t, "/wordchain", cats));
         await says(@"Word Chain! .* for each\. The first word is .*");
-    }));
+    }, clock: new HelpClock()));
 
     [Fact]
     public void Only_real_words_count_in_a_chain() => OneThread.Run(() => WithChain(async (t, server, cats, says) =>
@@ -261,19 +292,63 @@ public sealed partial class ScriptTests
         Assert.Equal("known " + expected, Last(t));
     });
 
+    private static readonly string[] NotToSuggest =
+    [
+        "arse", "arsed", "arses", "ass", "bastard", "bimbo", "booby", "brothel", "buggered", "bullshit",
+        "castrate", "castration", "cocaine", "crap", "craps", "crotch", "crotches", "damned", "dopey", "dork",
+        "dorky", "dumb", "dunce", "ejaculate", "ejaculation", "erections", "erotic", "erotically", "eroticism", "fart",
+        "farted", "farting", "farts", "fetish", "fetishist", "genital", "genitals", "goddamn", "goddamned", "gonad",
+        "gonads", "harlot", "heroin", "hooker", "horny", "idiot", "idiotic", "idiotically", "imbecile", "incest",
+        "jackass", "jerk", "lewd", "loser", "losers", "milf", "milfs", "moron", "moronic", "motherfucker",
+        "naked", "nigga", "niggaz", "nigger", "niggers", "nude", "nudes", "nudity", "orgy", "pee",
+        "peed", "pees", "penis", "pervert", "perverted", "pimp", "piss", "pisses", "pubic", "puke",
+        "rape", "raped", "rapes", "raping", "rapist", "retard", "retards", "schmuck", "scrota", "scum",
+        "shit", "shite", "shites", "shittier", "slag", "slags", "slob", "slut", "sluts", "smut",
+        "smuts", "smutty", "sperm", "spic", "stripper", "stupid", "stupidity", "stupidly", "tampon", "tampons",
+        "testicle", "titillate", "tramp", "twat", "twats", "twit", "twits", "wankers", "wanks", "wetback",
+        "whores", "wimp", "wimpy", "wop", "wops",
+    ];
+
+    [Fact]
+    public void Words_that_a_player_can_say_need_not_be_suggested()
+    {
+        var parts = File.ReadAllText(Path.Combine(PathOf("wordchain", "wordchain"), "words.txt")).ReplaceLineEndings("\n").Trim().Split("\n\n");
+        Assert.Equal(3, parts.Length);
+        Assert.Empty(parts.Take(2).SelectMany(p => p.Split('\n')).Intersect(NotToSuggest, StringComparer.Ordinal));
+    }
+
     [Fact]
     public void Chains_begin_with_many_words_that_people_can_go_on_from() => OneThread.Run(async () =>
     {
         await using var t = App();
         Install(t, "wordchain", """
+            const said = [];
             applecat.command("look", async (_, where) => {
               await read();
-              const said = Array.from({ length: 150 }, firstWord);
+              said.push(...Array.from({ length: 10 }, firstWord));
+              if (said.length < 150) {
+                where.print("more words");
+                return;
+              }
+
               const odd = starts.filter(w => !/^[a-z]{3,8}[^jquvxz]$/.test(w) || !words.has(w));
               where.print(`known ${words.size > 60_000} ${starts.length > 3_000} ${new Set(said).size} ${odd.join()} ${store.get("recent").length}`);
             });
             """);
-        await Type(t, "/look");
+        // Each first word writes the recent ones to disk. Spread the work over several script calls.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        for (var i = 0; i < 15; i++)
+        {
+            t.Listener.Take();
+            Assert.True(await Type(t, "/look").WaitAsync(limit.Token));
+            Assert.Empty(t.Failures);
+            if (i < 14)
+            {
+                Assert.Equal("more words", Last(t));
+            }
+        }
+
         await Until(t, () => t.Failures.Count > 0 || Last(t).StartsWith("known", StringComparison.Ordinal), "the answer");
         Assert.Empty(t.Failures);
         Assert.Equal("known true true 150  150", Last(t));

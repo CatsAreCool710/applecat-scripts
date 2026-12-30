@@ -29,7 +29,7 @@ const { count } = applecat.phrases;
 const placeOf = where => where.key;
 const polls = new Map();
 const results = ({ choices, votes }) =>
-  choices.map((choice, i) => `${choice}: ${count([...votes.values()].filter(v => v === i).length, "vote")}`).join(", ");
+  choices.map((choice, i) => `${choice}: ${count([...votes.values()].filter(v => v.choice === i).length, "vote")}`).join(", ");
 
 applecat.command("poll", {
   usage: "QUESTION | CHOICE | CHOICE..., results or end",
@@ -70,7 +70,7 @@ applecat.command("poll", {
       return "There is a poll here already. /poll end closes it";
     }
 
-    polls.set(place, { question, choices, votes: new Map() });
+    polls.set(place, { question, choices, network: where.network.key, votes: new Set() });
     const isSent = await where.say(`Poll: ${question} Say !vote and a number: ${choices.map((c, i) => `${i + 1} ${c}`).join(", ")}.`);
     if (!isSent) {
       polls.delete(place);
@@ -80,12 +80,32 @@ applecat.command("poll", {
   },
 });
 
-applecat.on("message", ({ where, sender, text, account, isOwn, isTalk }) => {
+applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory }) => {
+  if (isHistory) return;
+  for (const poll of polls.values()) {
+    if (poll.network !== network.key) continue;
+    for (const one of poll.votes.values()) {
+      if (!one.bridge && network.same(one.nick, oldNick)) one.nick = newNick;
+    }
+  }
+});
+
+applecat.on("message", ({ where, network, sender, text, account, isOwn, isTalk, relayedBy }) => {
   const poll = isTalk && polls.get(placeOf(where));
   const vote = Number(/^!vote\s+([1-9])$/i.exec(applecat.plain(text).trim())?.[1]);
+  if (!poll || !vote || vote > poll.choices.length) return;
 
-  // The last vote of each counts, whatever their nick is by then.
-  if (poll && vote <= poll.choices.length) {
-    poll.votes.set((isOwn ? "me" : account ? `account ${account}` : sender.host ? `${sender.user}@${sender.host}` : sender.name).toLowerCase(), vote - 1);
+  const nick = isOwn ? network.nick : sender.name;
+  const bridge = relayedBy ? network.fold(relayedBy) : null;
+  const address = sender.host ? `${sender.user}@${sender.host}`.toLowerCase() : null;
+  // A login can come between votes. A bridge can speak for several people at the same address.
+  for (const one of poll.votes) {
+    if (bridge !== one.bridge) continue;
+    if (network.same(one.nick, nick) || (!bridge && (account && one.account ? network.same(one.account, account)
+      : !account && !one.account && address && one.address === address))) {
+      poll.votes.delete(one);
+    }
   }
+
+  poll.votes.add({ nick, account, address, bridge, choice: vote - 1 });
 });

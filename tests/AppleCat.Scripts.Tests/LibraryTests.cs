@@ -26,6 +26,32 @@ public sealed partial class ScriptTests
     [Theory]
     [InlineData("common_functions")]
     [InlineData("game_functions")]
+    public void Every_one_can_come_first_in_a_shuffle(string library) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Use(t, library, """
+            let seed = 19;
+            const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+            const all = [0, 1, 2, 3, 4, 5, 6, 7];
+            const counts = all.map(() => 0);
+            applecat.command("deal", (_, where) => {
+              for (let i = 0; i < 250; i++) counts[lib.shuffled(all, chance)[0]]++;
+              where.print(`Counts: ${counts.join(" ")}`);
+            });
+            """);
+        for (var i = 0; i < 40; i++)
+        {
+            Assert.True(await Type(t, "/deal", cats));
+        }
+
+        Assert.Empty(t.Failures);
+        Assert.Equal("Counts: 1272 1241 1228 1279 1246 1271 1194 1269", Last(t));
+    });
+
+    [Theory]
+    [InlineData("common_functions")]
+    [InlineData("game_functions")]
     public void A_library_keeps_all_that_it_ever_provided(string name) => OneThread.Run(async () =>
     {
         await using var t = App();
@@ -70,6 +96,26 @@ public sealed partial class ScriptTests
             """);
         await Type(t, "/look " + text, cats);
         Assert.Equal(expected.Trim(), Last(t).Trim());
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData(2025, 2028)]
+    [InlineData(2028, 2028)]
+    [InlineData(2099, 2104)]
+    public void The_next_February_29_can_be_several_years_away(int year, int expected) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Use(t, "common_functions", """
+            applecat.command("leap", (text, where) => {
+              const now = new Date(Number(text), 0, 1);
+              const found = lib.when("february 29", { now });
+              where.print(String(found?.at.getFullYear()));
+            });
+            """);
+        Assert.True(await Type(t, $"/leap {year}", cats));
+        Assert.Equal($"{expected}", Last(t));
         Assert.Empty(t.Failures);
     });
 
