@@ -46,12 +46,17 @@ public sealed partial class ScriptTests
     {
         await using var t = App();
         Install(t, "tribes", Players(level) + run);
-        do
+        for (var i = 0; i < 300; i++)
         {
+            t.Listener.Take();
             Assert.True(await Type(t, "/look"));
             Assert.Empty(t.Failures);
+            Assert.NotEmpty(t.Listener.Said);
+            if (Last(t) != "more turns")
+            {
+                break;
+            }
         }
-        while (Last(t) == "more turns");
 
         Assert.StartsWith("known ", Last(t), StringComparison.Ordinal);
         return Last(t)["known ".Length..];
