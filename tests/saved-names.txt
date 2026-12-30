@@ -100,6 +100,322 @@ imgpaste imgpaste.api_key
 imgpaste imgpaste.field
 karma /karma
 lart /lart
+lastcard /lastcard
+lastcard lastcard.after
+lastcard lastcard.bounce
+lastcard lastcard.calling
+lastcard lastcard.calling = always
+lastcard lastcard.calling = catch
+lastcard lastcard.calling = off
+lastcard lastcard.colors
+lastcard lastcard.colors = ask
+lastcard lastcard.colors = rows
+lastcard lastcard.deal
+lastcard lastcard.deal = 10
+lastcard lastcard.deal = 12
+lastcard lastcard.deal = 15
+lastcard lastcard.deal = 3
+lastcard lastcard.deal = 4
+lastcard lastcard.deal = 5
+lastcard lastcard.deal = 6
+lastcard lastcard.deal = 7
+lastcard lastcard.deal = 8
+lastcard lastcard.deal = 9
+lastcard lastcard.decks
+lastcard lastcard.decks = 0
+lastcard lastcard.decks = 1
+lastcard lastcard.decks = 2
+lastcard lastcard.decks = 3
+lastcard lastcard.decks = 4
+lastcard lastcard.discards
+lastcard lastcard.discards = 0
+lastcard lastcard.discards = 1
+lastcard lastcard.discards = 2
+lastcard lastcard.discards = 3
+lastcard lastcard.discards = 4
+lastcard lastcard.dodge
+lastcard lastcard.drawn
+lastcard lastcard.drawn = any
+lastcard lastcard.drawn = drawn
+lastcard lastcard.drawn = keep
+lastcard lastcard.drawn = must
+lastcard lastcard.draws
+lastcard lastcard.draws = one
+lastcard lastcard.draws = until
+lastcard lastcard.everyones
+lastcard lastcard.everyones = 0
+lastcard lastcard.everyones = 1
+lastcard lastcard.everyones = 2
+lastcard lastcard.everyones = 3
+lastcard lastcard.everyones = 4
+lastcard lastcard.explains
+lastcard lastcard.fill
+lastcard lastcard.fill = 0
+lastcard lastcard.fill = 10
+lastcard lastcard.fill = 3
+lastcard lastcard.fill = 4
+lastcard lastcard.fill = 5
+lastcard lastcard.fill = 6
+lastcard lastcard.fill = 8
+lastcard lastcard.finish
+lastcard lastcard.finish = any
+lastcard lastcard.finish = number
+lastcard lastcard.first
+lastcard lastcard.first = number
+lastcard lastcard.first = usual
+lastcard lastcard.flips
+lastcard lastcard.flips = 0
+lastcard lastcard.flips = 1
+lastcard lastcard.flips = 2
+lastcard lastcard.flips = 3
+lastcard lastcard.flips = 4
+lastcard lastcard.forgot
+lastcard lastcard.forgot = 1
+lastcard lastcard.forgot = 2
+lastcard lastcard.forgot = 3
+lastcard lastcard.forgot = 4
+lastcard lastcard.forgot = 5
+lastcard lastcard.forgot = 6
+lastcard lastcard.four
+lastcard lastcard.four = challenge
+lastcard lastcard.four = free
+lastcard lastcard.four = strict
+lastcard lastcard.fours
+lastcard lastcard.fours = 0
+lastcard lastcard.fours = 1
+lastcard lastcard.fours = 2
+lastcard lastcard.fours = 3
+lastcard lastcard.fours = 4
+lastcard lastcard.fours = 6
+lastcard lastcard.fours = 8
+lastcard lastcard.helps
+lastcard lastcard.inked
+lastcard lastcard.joining
+lastcard lastcard.joining = 10
+lastcard lastcard.joining = 120
+lastcard lastcard.joining = 15
+lastcard lastcard.joining = 180
+lastcard lastcard.joining = 20
+lastcard lastcard.joining = 30
+lastcard lastcard.joining = 300
+lastcard lastcard.joining = 45
+lastcard lastcard.joining = 5
+lastcard lastcard.joining = 60
+lastcard lastcard.joining = 90
+lastcard lastcard.jump
+lastcard lastcard.keeps
+lastcard lastcard.left
+lastcard lastcard.left = always
+lastcard lastcard.left = few
+lastcard lastcard.level
+lastcard lastcard.level = easy
+lastcard lastcard.level = hard
+lastcard lastcard.level = normal
+lastcard lastcard.limit
+lastcard lastcard.limit = 0
+lastcard lastcard.limit = 15
+lastcard lastcard.limit = 20
+lastcard lastcard.limit = 25
+lastcard lastcard.limit = 30
+lastcard lastcard.limit = 40
+lastcard lastcard.misses
+lastcard lastcard.misses = 0
+lastcard lastcard.misses = 1
+lastcard lastcard.misses = 2
+lastcard lastcard.misses = 3
+lastcard lastcard.misses = 5
+lastcard lastcard.mode
+lastcard lastcard.mode = all
+lastcard lastcard.mode = classic
+lastcard lastcard.mode = flip
+lastcard lastcard.mode = harsh
+lastcard lastcard.mode = own
+lastcard lastcard.mode = party
+lastcard lastcard.must
+lastcard lastcard.order
+lastcard lastcard.order = color
+lastcard lastcard.order = fits
+lastcard lastcard.order = kind
+lastcard lastcard.others
+lastcard lastcard.others = 1
+lastcard lastcard.others = 2
+lastcard lastcard.others = 3
+lastcard lastcard.others = 4
+lastcard lastcard.others = 5
+lastcard lastcard.others = 6
+lastcard lastcard.others = 7
+lastcard lastcard.others = 8
+lastcard lastcard.others = 9
+lastcard lastcard.passing
+lastcard lastcard.passing = 0
+lastcard lastcard.passing = 10
+lastcard lastcard.passing = 120
+lastcard lastcard.passing = 15
+lastcard lastcard.passing = 20
+lastcard lastcard.passing = 30
+lastcard lastcard.passing = 45
+lastcard lastcard.passing = 5
+lastcard lastcard.passing = 60
+lastcard lastcard.passing = 90
+lastcard lastcard.pause
+lastcard lastcard.pause = 10
+lastcard lastcard.pause = 120
+lastcard lastcard.pause = 15
+lastcard lastcard.pause = 180
+lastcard lastcard.pause = 20
+lastcard lastcard.pause = 30
+lastcard lastcard.pause = 300
+lastcard lastcard.pause = 45
+lastcard lastcard.pause = 5
+lastcard lastcard.pause = 60
+lastcard lastcard.pause = 90
+lastcard lastcard.places
+lastcard lastcard.points
+lastcard lastcard.points = 0
+lastcard lastcard.points = 100
+lastcard lastcard.points = 1000
+lastcard lastcard.points = 200
+lastcard lastcard.points = 300
+lastcard lastcard.points = 500
+lastcard lastcard.reminds
+lastcard lastcard.reverses
+lastcard lastcard.reverses = 0
+lastcard lastcard.reverses = 1
+lastcard lastcard.reverses = 2
+lastcard lastcard.reverses = 3
+lastcard lastcard.reverses = 4
+lastcard lastcard.roulettes
+lastcard lastcard.roulettes = 0
+lastcard lastcard.roulettes = 1
+lastcard lastcard.roulettes = 2
+lastcard lastcard.roulettes = 3
+lastcard lastcard.roulettes = 4
+lastcard lastcard.scores
+lastcard lastcard.scoring
+lastcard lastcard.scoring = each
+lastcard lastcard.scoring = winner
+lastcard lastcard.seconds
+lastcard lastcard.seconds = 0
+lastcard lastcard.seconds = 10
+lastcard lastcard.seconds = 120
+lastcard lastcard.seconds = 15
+lastcard lastcard.seconds = 180
+lastcard lastcard.seconds = 20
+lastcard lastcard.seconds = 30
+lastcard lastcard.seconds = 300
+lastcard lastcard.seconds = 45
+lastcard lastcard.seconds = 60
+lastcard lastcard.seconds = 600
+lastcard lastcard.seconds = 90
+lastcard lastcard.sevens
+lastcard lastcard.shuffles
+lastcard lastcard.shuffles = 0
+lastcard lastcard.shuffles = 1
+lastcard lastcard.shuffles = 2
+lastcard lastcard.shuffles = 3
+lastcard lastcard.shuffles = 4
+lastcard lastcard.sixes
+lastcard lastcard.sixes = 0
+lastcard lastcard.sixes = 1
+lastcard lastcard.sixes = 2
+lastcard lastcard.sixes = 3
+lastcard lastcard.sixes = 4
+lastcard lastcard.skips
+lastcard lastcard.skips = 0
+lastcard lastcard.skips = 1
+lastcard lastcard.skips = 2
+lastcard lastcard.skips = 3
+lastcard lastcard.skips = 4
+lastcard lastcard.sounds
+lastcard lastcard.sounds = all
+lastcard lastcard.sounds = off
+lastcard lastcard.sounds = some
+lastcard lastcard.stacking
+lastcard lastcard.stacking = any
+lastcard lastcard.stacking = off
+lastcard lastcard.stacking = same
+lastcard lastcard.stacking = up
+lastcard lastcard.starters
+lastcard lastcard.starters = all
+lastcard lastcard.starters = known
+lastcard lastcard.starters = me
+lastcard lastcard.starters = ops
+lastcard lastcard.starts
+lastcard lastcard.starts = next
+lastcard lastcard.starts = random
+lastcard lastcard.starts = winner
+lastcard lastcard.swaps
+lastcard lastcard.swaps = 0
+lastcard lastcard.swaps = 1
+lastcard lastcard.swaps = 2
+lastcard lastcard.swaps = 3
+lastcard lastcard.swaps = 4
+lastcard lastcard.task
+lastcard lastcard.task = ate
+lastcard lastcard.task = joke
+lastcard lastcard.task = nice
+lastcard lastcard.task = own
+lastcard lastcard.task = question
+lastcard lastcard.task = song
+lastcard lastcard.task = story
+lastcard lastcard.tasks
+lastcard lastcard.tasks = 0
+lastcard lastcard.tasks = 1
+lastcard lastcard.tasks = 2
+lastcard lastcard.tasks = 3
+lastcard lastcard.tasks = 4
+lastcard lastcard.teams
+lastcard lastcard.tells
+lastcard lastcard.tells = all
+lastcard lastcard.tells = count
+lastcard lastcard.tells = names
+lastcard lastcard.tens
+lastcard lastcard.tens = 0
+lastcard lastcard.tens = 1
+lastcard lastcard.tens = 2
+lastcard lastcard.tens = 3
+lastcard lastcard.tens = 4
+lastcard lastcard.together
+lastcard lastcard.together = number
+lastcard lastcard.together = off
+lastcard lastcard.together = same
+lastcard lastcard.twos
+lastcard lastcard.twos = 0
+lastcard lastcard.twos = 1
+lastcard lastcard.twos = 2
+lastcard lastcard.twos = 3
+lastcard lastcard.twos = 4
+lastcard lastcard.warning
+lastcard lastcard.warning = 0
+lastcard lastcard.warning = 10
+lastcard lastcard.warning = 15
+lastcard lastcard.warning = 20
+lastcard lastcard.warning = 30
+lastcard lastcard.warning = 45
+lastcard lastcard.warning = 5
+lastcard lastcard.warning = 60
+lastcard lastcard.watching
+lastcard lastcard.watching = 0
+lastcard lastcard.watching = 10
+lastcard lastcard.watching = 15
+lastcard lastcard.watching = 2
+lastcard lastcard.watching = 20
+lastcard lastcard.watching = 3
+lastcard lastcard.watching = 30
+lastcard lastcard.watching = 4
+lastcard lastcard.watching = 5
+lastcard lastcard.watching = 6
+lastcard lastcard.watching = 8
+lastcard lastcard.wilds
+lastcard lastcard.wilds = 0
+lastcard lastcard.wilds = 1
+lastcard lastcard.wilds = 2
+lastcard lastcard.wilds = 3
+lastcard lastcard.wilds = 4
+lastcard lastcard.wilds = 6
+lastcard lastcard.wilds = 8
+lastcard lastcard.words
+lastcard lastcard.zeros
 later /later
 lookup /let_me
 mock /mock

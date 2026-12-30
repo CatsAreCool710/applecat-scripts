@@ -11,6 +11,7 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 - game_functions and common_functions, two libraries that other scripts use. All games here use them now.
 - Categories that say what is in them, such as Channel games, Look things up, and Notes and reminders. `/script find -category` lists them.
 - The tests put every script through `/script test`. CONTRIBUTING tells about games, votes and libraries.
+- lastcard, the card game Last Card, for a channel or against AppleCat, with every rule as a setting.
 - tribes, a game in which you lead a people from the Stone Age to the stars, alone or with a channel.
 - blackjack, the card game, for a channel or by yourself.
 - eights, the card game Crazy Eights, for a channel or against AppleCat.
