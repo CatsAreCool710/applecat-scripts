@@ -13,6 +13,7 @@
 
 applecat.help(`
 A rule has words to wait for, and a command for when someone says them. It never counts what you say yourself, nor old messages. The same rule runs 3 times in half a minute at most, so nobody can make you flood a channel.
+Only commands that say something, or do something to someone in a channel, can have $nick, $text or $channel in them, since others choose what these are. An alias counts as what it leads to.
 To only hide messages, use /filter. To only hear about them, use /hilight.
 See: filter, hilight, ignore
 
@@ -27,9 +28,20 @@ See: filter, hilight, ignore
 `);
 
 const { ownList } = applecat.use("common_functions");
-const { count } = applecat.phrases;
-// What a rule never puts words of others into, since these would do what the words say.
-const never = /^\/\^?(exec|eval|script|plugin|set|alias|bind|quote|raw|js|run|on|timer|source)\b/i;
+const { count, join } = applecat.phrases;
+// What can have words of others in it. Anything else might do what these words say.
+const harmless = new Set(["say", "msg", "me", "notice", "describe", "onotice", "query", "echo", "speak", "ctcp", "ping", "version", "time", "slap",
+  "kick", "ban", "kickban", "unban", "mute", "unmute", "op", "halfop", "voice", "deop", "dehalfop", "devoice", "mode", "invite", "topic", "ignore", "whois", "whowas", "who"]);
+// Why a rule can't run, or null. An alias counts as what it leads to now, which can be another command later.
+const whyNot = ({ command }) => {
+  if (!/\$(nick|text|channel)\b/i.test(command)) return null;
+  const its = applecat.leadsTo(command);
+  const wrong = its?.find(name => !harmless.has(name));
+  if (its && !wrong) return null;
+  const [name] = command.split(" ", 1);
+  const since = "can't have $nick, $text or $channel in it, since others choose what these are";
+  return !its ? `Nobody can tell what ${name} leads to, so it ${since}` : name.replace(/^\/\^?/, "").toLowerCase() === wrong ? `This command ${since}` : `${name} leads to /${wrong}, which ${since}`;
+};
 const options = { in: "in", from: "from", new: "isNew" };
 const read = typed => {
   const rule = { on: true, join: false, in: "", from: "", isNew: 0 };
@@ -63,8 +75,27 @@ const rules = ownList("rules", {
   most: 200,
   usage: "Usage: /rules add WORDS = /COMMAND, such as /rules add *free coins* = /kick $nick",
   hint: "Words to wait for, then = and a command, such as *free coins* = /kick $nick No advertising. Before the words there can be -in #cats, -from ann, -new 5m, -join, or -off",
-  problem: r => never.test(r.command) && /\$(text|nick)\b/i.test(r.command) ? "This command can't have $nick or $text in it, since others choose what these are" : null,
+  problem: r => r.on ? whyNot(r) : null,
 });
+// Turns one off that can't run, and tells the user, who made it when it still could.
+const stop = (rule, why, where) => {
+  const number = rules.all.indexOf(rule) + 1;
+  if (number === 0) return;
+  if (rules.replace(rule, textOf({ ...rule, on: false }))) rules.remove(textOf(rule), where);
+  where?.print(`Rule ${number} is off now: ${rule.words} = ${rule.command}. ${why}`, { speak: true });
+};
+
+// Rules from before that have other commands stay in the list. The user is told so once.
+const tell = where => {
+  if (!where || store.get("told", false)) return;
+  store.set("told", true);
+  const numbers = rules.all.flatMap((rule, at) => rule.on && whyNot(rule) ? [at + 1] : []);
+  if (numbers.length > 0) {
+    where.print(`${numbers.length === 1 ? "Rule" : "Rules"} ${join(numbers)} can't run any more. Only commands that say something or do something to someone can have $nick, $text or $channel in them, since others choose what these are. /rules shows your rules`, { speak: true });
+  }
+};
+tell(applecat.current);
+applecat.on("ready", ({ network }) => tell(applecat.current ?? network.server));
 
 // When someone joined, for -new. Who was there before isn't new.
 const joined = new Map();
@@ -73,6 +104,8 @@ const often = applecat.limit(3, 30);
 const contains = (words, text) => applecat.matches(words.includes("*") ? words : `*${words}*`, text);
 // Someone else chose these, so nothing in them means anything: no variables, no second line, and no command of its own.
 const safe = text => applecat.plain(text).replace(/[\r\n\0]+/g, " ").replace(/\$/g, "").trim();
+// Someone behind a bridge can be called anything. A nick of IRC stays as it is, or it would be another person's.
+const oneWord = nick => /[\s$\p{Cc}]/u.test(nick) ? safe(nick).replace(/\s+/g, "_") || "_" : nick;
 const follow = (where, network, nick, text, isJoin) => {
   for (const rule of rules.all) {
     if (!rule.on || rule.join !== isJoin || (rule.in && !network.same(rule.in, where.name)) || (rule.from && !applecat.matches(rule.from, nick))
@@ -81,10 +114,17 @@ const follow = (where, network, nick, text, isJoin) => {
       continue;
     }
 
-    const values = { nick, text: safe(text), channel: where.name, network: network.name };
+    const values = { nick: oneWord(nick), text: safe(text), channel: where.name, network: network.name };
     const command = rule.command.replace(/\$(nick|text|channel|network)\b/gi, (_, name) => values[name.toLowerCase()]);
     // After what happened is in the list.
-    applecat.after(0, () => where.run(command));
+    applecat.after(0, () => {
+      const why = whyNot(rule);
+      if (why) {
+        stop(rule, why, where);
+      } else {
+        where.run(command);
+      }
+    });
   }
 };
 
@@ -119,6 +159,8 @@ const turn = (number, isOn, where) => {
     return rules.length === 0 ? "You have no rules yet" : `You have ${count(rules.length, "rule")}. /rules shows them`;
   }
 
+  const why = isOn ? whyNot(rule) : null;
+  if (why) return why;
   rules.replace(rule, textOf({ ...rule, on: isOn }));
   where.print(`Rule ${number} is ${isOn ? "on" : "off"}: ${rule.words} = ${rule.command}`);
 };

@@ -24,6 +24,128 @@ namespace AppleCat.Scripts.Tests;
 /// <summary>What scripts must not send, run, lose or do for ever.</summary>
 public sealed partial class ScriptTests
 {
+    private const string RulesRan = """
+        const ran = [];
+        applecat.after = (_, run) => { run(); return 1; };
+        applecat.command("ran", (_, where) => where.print(`ran ${ran.splice(0).join(" | ")}`));
+        applecat.command("others", (text, where) => {
+          const [, nick, rest] = /^(.+?) says (.*)$/.exec(text);
+          follow({ key: where.key, name: where.name, run: command => ran.push(command), print: (...line) => where.print(...line) }, where.network, nick, rest, false);
+        });
+        """;
+
+    [Theory]
+    [InlineData("/exec echo $nick", false)]
+    [InlineData("/exec echo $channel", false)]
+    [InlineData("/EXEC echo $TEXT", false)]
+    [InlineData("/^exec echo $text", false)]
+    [InlineData("/heard $text", false)]
+    [InlineData("/twice $text", false)]
+    [InlineData("/foreach server /exec echo $text", false)]
+    [InlineData("/allserv /exec echo $text", false)]
+    [InlineData("/allchan /exec echo $text", false)]
+    [InlineData("/debug time /exec echo $text", false)]
+    [InlineData("/load $text", false)]
+    [InlineData("/timer a 1 1 $text", false)]
+    [InlineData("/connect $text", false)]
+    [InlineData("/$text", false)]
+    [InlineData("/ran $text", false)]
+    [InlineData("/nobody_has_this $text", false)]
+    [InlineData("/exec echo hello", true)]
+    [InlineData("/exec echo $network", true)]
+    [InlineData("/kick $nick", true)]
+    [InlineData("/k $nick $text", true)]
+    [InlineData("/msg $nick $text", true)]
+    [InlineData("/tell $nick $text", true)]
+    [InlineData("/^notice $nick $text", true)]
+    [InlineData("//exec $text", true)]
+    public void A_rule_has_words_of_others_only_where_they_do_no_harm(string command, bool isFine) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        t.App.Settings.Aliases["heard"] = "/exec echo $*";
+        t.App.Settings.Aliases["twice"] = "/echo $*;/heard $*";
+        Install(t, "rules", RulesRan);
+        Assert.Equal(isFine, await Type(t, "/rules add song = " + command, cats));
+        await Type(t, "/others ann says my song & calc | more `x`", cats);
+        await Type(t, "/ran", cats);
+        Assert.Equal("ran " + (isFine ? command.Replace("$nick", "ann", StringComparison.Ordinal).Replace("$text", "my song & calc | more `x`", StringComparison.Ordinal).Replace("$network", t.Network.Title, StringComparison.Ordinal) : ""), Last(t));
+
+        if (!isFine)
+        {
+            // Turned off it does nothing, and it can't be turned on.
+            Assert.True(await Type(t, "/rules add -off song = " + command, cats));
+            Assert.False(await Type(t, "/rules on 1", cats));
+        }
+
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void A_rule_stops_when_its_alias_leads_elsewhere() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        t.App.Settings.Aliases["heard"] = "/echo heard $*";
+        Install(t, "rules", RulesRan);
+        async Task Ran(string expected)
+        {
+            await Type(t, "/ran", cats);
+            Assert.Equal("ran " + expected, Last(t));
+        }
+
+        Assert.True(await Type(t, "/rules add song = /heard $text", cats));
+        await Type(t, "/others ann says song", cats);
+        await Ran("/heard song");
+        t.App.Settings.Aliases["heard"] = "/exec echo $*";
+        await Type(t, "/others ann says song", cats);
+        Assert.Equal("Rule 1 is off now: song = /heard $text. /heard leads to /exec, which can't have $nick, $text or $channel in it, since others choose what these are", Last(t));
+        await Ran("");
+
+        // It is said once, and it stays off until the alias is right again.
+        var said = t.Listener.Said.Count;
+        await Type(t, "/others ann says song", cats);
+        Assert.Equal(said, t.Listener.Said.Count);
+        Assert.False(await Type(t, "/rules on 1", cats));
+        t.App.Settings.Aliases["heard"] = "/say $*";
+        Assert.True(await Type(t, "/rules on 1", cats));
+        await Type(t, "/others ann says song", cats);
+        await Ran("/heard song");
+
+        // Someone behind a bridge can be called anything, and is one word here.
+        Assert.True(await Type(t, "/rules add bye = /kick $nick Bye", cats));
+        await Type(t, "/others bob $(x) ann says bye", cats);
+        await Ran("/kick bob_(x)_ann Bye");
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void Rules_from_before_stay_and_are_told_about_once() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        const string Before = """
+            { const all = [["one", "/kick $nick"], ["two", "/exec echo $nick"], ["three", "/exec echo hello"], ["four", "/set nick $text"]];
+              store.set("rules", all.map(([words, command]) => ({ on: true, join: false, in: "", from: "", isNew: 0, words, command })));
+              store.set("told", null); }
+            """;
+        var it = Install(t, "rules", Before);
+        t.App.Extensions.Unload(it);
+        t.App.Current = cats;
+        t.Listener.Said.Clear();
+        it = Install(t, "rules", RulesRan);
+        Assert.StartsWith("Rules 2 and 4 can't run any more. ", Assert.Single(t.Listener.Said, s => s.Contains("any more", StringComparison.Ordinal)).TrimStart('!', ' '), StringComparison.Ordinal);
+        await Type(t, "/others ann says one two three four", cats);
+        await Type(t, "/ran", cats);
+        Assert.Equal("ran /kick ann | /exec echo hello", Last(t));
+        t.App.Extensions.Unload(it);
+        t.Listener.Said.Clear();
+        Install(t, "rules", RulesRan);
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains("any more", StringComparison.Ordinal));
+        Assert.False(await Type(t, "/rules on 2", cats));
+        Assert.Empty(t.Failures);
+    });
+
     [Theory]
     [InlineData("translate", "translate.server", "/tr bonjour", "tr")]
     [InlineData("imgpaste", "imgpaste.address", "/imgme cat.png", "img")]

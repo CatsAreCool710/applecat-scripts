@@ -231,7 +231,7 @@ public sealed partial class ScriptTests
 
         // Programs and commands of others' choosing aren't possible.
         Assert.False(await Type(t, "/rules add x = /exec echo $text", cats));
-        Assert.Equal("This command can't have $nick or $text in it, since others choose what these are", Last(t));
+        Assert.Equal("This command can't have $nick, $text or $channel in it, since others choose what these are", Last(t));
         Assert.False(await Type(t, "/rules add x", cats));
         Assert.False(await Type(t, "/rules off 9", cats));
         Assert.Equal("You have 5 rules. /rules shows them", Last(t));

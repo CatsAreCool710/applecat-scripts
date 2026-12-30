@@ -26,7 +26,9 @@ In the command, `$nick` is who it was, `$text` what they said, `$channel` where,
 
 - It doesn't count your own messages, old ones, or private replies in a channel.
 - One rule runs 3 times in half a minute at most in each channel, so nobody can make you flood it.
-- Commands that run programs or other commands, such as `/exec`, `/eval` and `/set`, can't have `$nick` or `$text` in them, since others choose what these are.
+- Only commands that say something or do something to someone in a channel can have `$nick`, `$text` or `$channel` in them, since others choose what these are: `/say`, `/msg`, `/me`, `/notice`, `/describe`, `/onotice`, `/query`, `/echo`, `/speak`, `/ctcp`, `/ping`, `/version`, `/time`, `/slap`, `/kick`, `/ban`, `/kickban`, `/unban`, `/mute`, `/unmute`, `/op`, `/halfop`, `/voice`, `/deop`, `/dehalfop`, `/devoice`, `/mode`, `/invite`, `/topic`, `/ignore`, `/whois`, `/whowas` and `/who`.
+- An alias counts as what it leads to. That is looked at again each time, so when you change the alias later, a rule that can't run any more is turned off, and you are told why. The same goes for rules from before that have other commands.
+- Commands of scripts can't have them either, since nobody can tell what they do with them. Without these words, a rule can have any command.
 
 ## License
 
