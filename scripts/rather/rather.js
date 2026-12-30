@@ -1,5 +1,6 @@
 // Play Would You Rather in a channel with /rather. Everyone says 1 or 2, and hears what the others chose
-// @version 1.2.0
+// @version 1.3.0
+// @change 1.3.0 A setting shows the two choices in two colors to those who see the channel, with the same words. It is off at first
 // @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
 // @change 1.1.0 /help script rather tells how to use it, with examples of its commands and settings
 // @change 1.0.1 With the names turned off, the end of a game doesn't tell who chose the same most often either
@@ -23,6 +24,7 @@ Everyone in the channel can answer, you too, by just saying 1 or 2. Your last an
 - \`/set rather.questions 10\`: has 10 questions in a game
 - \`/set rather.names off\`: only tells how many chose what
 - \`/set rather.gross on\`: has gross questions in every game
+- \`/set rather.inked on\`: the channel sees the first choice on blue, and the second on orange
 See: poll, trivia
 
 ## /rather
@@ -47,6 +49,7 @@ const pause = applecat.setting("pause", { about: "Seconds to talk about the answ
 const names = applecat.setting("names", { about: "Tell who chose what, and not only how many", default: true });
 const mixes = applecat.setting("gross", { about: "Have gross questions in every game, and not only in those of /rather gross", default: false });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says rather help during a game", default: true });
+const inked = applecat.setting("inked", { about: "Show the two choices in two colors to those who see the channel, with the same words", default: false });
 
 const { count, join } = applecat.phrases;
 const { channelGames } = applecat.use("game_functions");
@@ -106,7 +109,9 @@ const games = channelGames({
   again: game => wordsOf(now(game)),
 });
 const { drop, later, leftOf } = games;
-const wordsOf = ([one, other]) => `Would you rather 1, ${one}, or 2, ${other}?`;
+// The choices are in two colors, for who looks at the channel. The words stay the same, since many people listen or see no colors.
+const choiceOf = (words, number) => inked.value ? `\x03${number === 1 ? "00,02" : "01,07"}${number}, ${words[number - 1]}\x0f` : `${number}, ${words[number - 1]}`;
+const wordsOf = words => `Would you rather ${choiceOf(words, 1)}, or ${choiceOf(words, 2)}?`;
 const now = game => game.asked[game.at];
 
 const ask = (where, game, start) => {
@@ -115,7 +120,7 @@ const ask = (where, game, start) => {
   const which = game.asked.length > 1 ? `Question ${game.at + 1} of ${game.asked.length}. ` : "";
   const isSent = where.say(`${start}${which}${wordsOf(now(game))} Say 1 or 2. You have ${count(game.seconds, "second")}`);
   games.time(game, game.seconds, where => tell(where, game, "Time's up."), {
-    warning: warning.value, warn: () => `${count(warning.value, "second")} left. 1, ${now(game)[0]}, or 2, ${now(game)[1]}`,
+    warning: warning.value, warn: () => `${count(warning.value, "second")} left. ${choiceOf(now(game), 1)}, or ${choiceOf(now(game), 2)}`,
   });
   return isSent;
 };
@@ -164,7 +169,7 @@ const tell = (where, game, start) => {
   const part = (choice, hasNames) => {
     const who = votes.filter(v => v.choice === choice).map(v => v.nick);
     const shown = who.length > 8 ? [...who.slice(0, 7), `${who.length - 7} others`] : who;
-    return `${choice}, ${now(game)[choice - 1]}: ${who.length === 0 ? "nobody" : hasNames ? join(shown) : count(who.length, "person", "people")}.`;
+    return `${choiceOf(now(game), choice)}: ${who.length === 0 ? "nobody" : hasNames ? join(shown) : count(who.length, "person", "people")}.`;
   };
   const ones = votes.filter(v => v.choice === 1).length;
   const verdict = votes.length < 2 ? "" : ones === 0 || ones === votes.length ? " Everyone agrees!" : ones * 2 === votes.length ? " That's a tie." : ` Most chose ${ones * 2 > votes.length ? 1 : 2}, ${Math.max(ones, votes.length - ones)} of ${votes.length}.`;
