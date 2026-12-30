@@ -201,6 +201,7 @@ tribes tribes.folk = scholars
 tribes tribes.folk = traders
 tribes tribes.happiness
 tribes tribes.helps
+tribes tribes.inked
 tribes tribes.joining
 tribes tribes.leaders
 tribes tribes.lesson

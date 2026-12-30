@@ -36,8 +36,8 @@ public sealed partial class ScriptTests
             Assert.True(await Type(t, "/set " + set));
         }
 
-        await Type(t, "/look");
-        await Until(t, () => t.Failures.Count > 0 || Last(t).StartsWith("known", StringComparison.Ordinal), "the answer");
+        _ = Type(t, "/look");
+        await Until(t, () => t.Failures.Count > 0 || (t.Listener.Said.Count > 0 && Last(t).StartsWith("known", StringComparison.Ordinal)), "the answer");
         Assert.Empty(t.Failures);
         return Last(t)["known ".Length..];
     }
@@ -1727,6 +1727,8 @@ public sealed partial class ScriptTests
     {
         const string Together = """
             const said = [];
+            const real = applecat.after;
+            const breathe = () => new Promise(done => real(0, done));
             applecat.after = () => 0;
             applecat.stop = () => {};
             const place = { name: "#cats", key: "cats", person: () => ({}), say: m => { said.push(m); return true; }, print: () => {}, network: { nick: "me", same: (one, other) => one === other, whisper: async (_, m) => said.push(m) } };
@@ -1746,6 +1748,7 @@ public sealed partial class ScriptTests
             const first = new Set();
             let isTold = true;
             for (let i = 0; i < 60; i++) {
+              await breathe();
               for (const p of [ann, bob]) {
                 Object.assign(p.game, { skills: ["writing"], wood: 200, gold: 200, food: 200, works: {}, turn: 2, question: null });
                 choose(p, `work ${work}`);
@@ -1771,6 +1774,7 @@ public sealed partial class ScriptTests
         // Every town has a name of its own, whoever builds it.
         Assert.Equal("[true]", await InTribes(Together + """
             for (let i = 0; i < 12; i++) {
+              await breathe();
               for (const p of [ann, bob]) {
                 Object.assign(p.game, { people: 9, wood: 300, food: 300, question: null });
                 step(p.game, choicesOf(p.game).find(c => c.key === "town"), true);
@@ -1898,4 +1902,18 @@ public sealed partial class ScriptTests
             return true;
         }
     }
+
+    /// <summary>The words are the same with colors and without, as many people listen to a channel.</summary>
+    [Fact]
+    public void Choices_of_tribes_can_be_seen_in_color() => OneThread.Run(() => WithTribes(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set tribes.inked on", cats));
+        Assert.True(await Type(t, "/tribes vote 5", cats));
+        await says("#cats", "Tribes! ");
+        await says("#cats", "\u000300,021: [^\u000f]+\\.\u000f \u000301,072: [^\u000f]+\\.\u000f \u000300,033: [^\u000f]+\\.\u000f Say 1, 2 or 3\\.");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.EndsWith(". Say 1, 2 or 3.", StringComparison.Ordinal) && !l.PlainText.Contains('\u000f', StringComparison.Ordinal)), "the same words");
+        Assert.True(await Type(t, "/tribes stop", cats));
+        await says("#cats", @"The game was stopped\.");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains('\u0003', StringComparison.Ordinal));
+    }));
 }

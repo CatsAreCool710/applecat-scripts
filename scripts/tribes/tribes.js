@@ -1,5 +1,6 @@
 // Lead a people from the Stone Age to the stars with /tribes, alone in a window or with a channel
-// @version 1.1.1
+// @version 1.2.0
+// @change 1.2.0 A setting shows what can be chosen in three colors to those who see the channel, with the same words. It is off at first
 // @change 1.1.1 The other peoples have equal chances
 // @change 1.1.1 A trade route lasts until they are angry or attack
 // @change 1.1.1 In a new long game, there are things to learn until much later
@@ -45,6 +46,7 @@ Lead a small people from the Stone Age to the stars. Find food, build, learn, tr
 - \`/tribes help\`: tells how to play
 - \`/set tribes.level hard\`: makes new games harder
 - \`/set tribes.turns 40\`: makes new games shorter
+- \`/set tribes.inked on\`: the channel sees the three choices of a turn in three colors
 See: rather, wordchain
 
 ## /tribes
@@ -125,7 +127,7 @@ You are asked for a name for your people, and for each new town. A town can't be
 // Numbers to choose from in the settings. With offered ones, any other can be typed as well.
 const offered = (what, ...numbers) => Object.fromEntries(numbers.map(n => [`${n} ${what}`, n]));
 // The settings window has these on tabs.
-const setNames = ["turns", "rivals", "level", "folk", "happiness", "army", "seasons", "disasters", "routes", "leaders", "rule", "names", "events", "choices", "repeats", "totals", "sounds", "lesson", "records", "seconds", "joining", "rounds", "helps"];
+const setNames = ["turns", "rivals", "level", "folk", "happiness", "army", "seasons", "disasters", "routes", "leaders", "rule", "names", "events", "choices", "repeats", "totals", "sounds", "lesson", "records", "seconds", "joining", "rounds", "helps", "inked"];
 const turns = applecat.setting("turns", { tab: "New game", about: "Turns in a new game", default: 80, least: 30, most: 300, presets: offered("turns", 30, 40, 60, 80, 100, 120, 160, 200, 250, 300) });
 const rivals = applecat.setting("rivals", { tab: "New game", about: "Other peoples in a new game", default: "3", choices: ["1", "2", "3", "4", "5"] });
 const level = applecat.setting("level", { tab: "New game", about: "How hard a new game is", default: "normal", choices: { easy: "Easy", normal: "Normal", hard: "Hard" } });
@@ -154,6 +156,7 @@ const seconds = applecat.setting("seconds", { tab: "With a channel", about: "Wit
 const joining = applecat.setting("joining", { tab: "With a channel", about: "With a channel: seconds to join a game where everyone leads their own people", default: 30, least: 5, most: 300, presets: offered("seconds", 5, 10, 20, 30, 45, 60, 90, 120, 300) });
 const rounds = applecat.setting("rounds", { tab: "With a channel", about: "With a channel: turns in a game", default: 25, least: 5, most: 100, presets: offered("turns", 5, 10, 15, 20, 25, 30, 40, 50, 75, 100) });
 const helps = applecat.setting("helps", { tab: "With a channel", about: "Tell the channel how to play when someone there says tribes help during a game", default: true });
+const inked = applecat.setting("inked", { tab: "With a channel", about: "Show what can be chosen in three colors to those who see the channel, with the same words", default: false });
 
 const { count, join } = applecat.phrases;
 const { channelGames, shuffled } = applecat.use("game_functions");
@@ -1990,7 +1993,10 @@ const offersOf = (g, others = []) => {
   return offers.slice(0, 3);
 };
 // In one sentence, so that they come in one message.
-const saysOf = offers => offers.map((c, i) => `${i + 1}: ${c.text}.`).join(" ");
+// For who looks at the channel. The words stay the same, since many people listen or see no colors.
+const inks = ["00,02", "01,07", "00,03"];
+const ink = (i, text) => inked.value ? `\x03${inks[i % inks.length]}${text}\x0f` : text;
+const saysOf = offers => offers.map((c, i) => ink(i, `${i + 1}: ${c.text}.`)).join(" ");
 const numbersOf = offers => join(offers.map((_, i) => String(i + 1)), "or");
 
 // One turn of a vote: what there is to choose, and then what most people chose.
