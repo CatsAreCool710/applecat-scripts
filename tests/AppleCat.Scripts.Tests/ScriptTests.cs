@@ -33,12 +33,6 @@ public sealed partial class ScriptTests : IDisposable
     /// <summary>Free licenses that go with AppleCat's.</summary>
     private static readonly string[] Free = ["GPL-3.0-or-later", "GPL-3.0-only", "GPL-2.0-or-later", "LGPL-3.0-or-later", "LGPL-2.1-or-later", "AGPL-3.0-or-later", "MIT", "ISC", "0BSD", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "MPL-2.0", "Unlicense", "CC0-1.0"];
 
-    /// <summary>The headings that the website sorts scripts under.</summary>
-    private static readonly string[] Groups =
-    [
-        "Channel games", "Games for yourself", "Fun", "Text and faces", "Channel tools", "People", "Look things up", "Notes and reminders", "Writing and sending", "For script writers",
-    ];
-
     public static TheoryData<string> All => [.. Directory.EnumerateDirectories(Scripts).Select(f => Path.GetFileName(f))];
 
     private static string PathOf(string name, string file) => Path.Combine(Scripts, name, file);
@@ -126,6 +120,15 @@ public sealed partial class ScriptTests : IDisposable
         Assert.Equal("There are no websites in tests", Last(t));
     });
 
+    [Fact]
+    public void A_script_can_use_each_group_in_the_guide()
+    {
+        var line = File.ReadLines(Path.Combine(Scripts, "..", "CONTRIBUTING.md")).Single(l => l.StartsWith("- `@group`", StringComparison.Ordinal));
+        var groups = line.Split('`').Where((_, i) => i % 2 == 1).Skip(1).ToArray();
+        Assert.NotEmpty(groups);
+        Assert.All(groups, group => Assert.Contains(group, Categories.All));
+    }
+
     [Theory, MemberData(nameof(All))]
     public void Every_script_says_what_it_is_and_loads(string name) => OneThread.Run(async () =>
     {
@@ -136,7 +139,7 @@ public sealed partial class ScriptTests : IDisposable
         Assert.Empty(t.App.Extensions.Check(name, isPlugin: false));
         Assert.True(info is { Version.Length: > 0, About.Length: > 10, Author.Length: > 0 });
         Assert.Contains(info.License, Free);
-        Assert.Contains(File.ReadLines(PathOf(name, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Groups);
+        Assert.Contains(File.ReadLines(PathOf(name, name + ".js")).Select(l => l.Split("// @group ")).FirstOrDefault(l => l.Length > 1)?[1], Categories.All);
         Assert.True(info.AppNames.Length > 0 || info.IsLibrary, "Say with @apps whether it works in the desktop version, gui, and in the terminal version, cli");
         Assert.True(info.Version == "1.0.0" || info.Changes.FirstOrDefault()?.Version == info.Version, "What is new in it has to be said");
         Assert.Matches(info.IsLibrary ? "^[a-z]+(_[a-z]+)*$" : "^[a-z0-9]+$", name);
