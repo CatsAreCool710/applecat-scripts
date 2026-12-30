@@ -1497,6 +1497,24 @@ public sealed partial class ScriptTests
             return [fitting(old) !== null, broken.filter(part => fitting({ ...newGame(), ...part }) !== null).map(part => Object.keys(part)[0])];
             """)));
 
+    [Theory]
+    [InlineData("4 wood and 2 libraries")]
+    [InlineData("You lose 1 archer and 1 rider.")]
+    [InlineData("Your wells help.")]
+    [InlineData("Throw food overboard")]
+    public void Tribes_names_the_buildings_and_the_people_lost(string expected) => OneThread.Run(async () =>
+    {
+        var result = await InTribes("""
+            const g = Object.assign(newGame(), { food: 0, wood: 10, library: 2, soldiers: 0, archers: 2, riders: 2, disaster: { isReady: false } });
+            const damage = dangers.volcano.comes(g);
+            const fight = attack(g, { name: "the foxes", towns: 2, power: 900 });
+            g.disaster.isReady = true;
+            return [damage, fight, dangers.drought.comes(g), questions.storm.answers(g)[0][0]];
+            """);
+        Assert.Contains(expected, result, StringComparison.Ordinal);
+        Assert.DoesNotContain("0 food", result, StringComparison.Ordinal);
+    });
+
     /// <summary>What is missing is told before the user tries, and what is kept has to be whole.</summary>
     [Fact]
     public void Tribes_tells_what_something_needs_and_leaves_out_broken_games() => OneThread.Run(async () =>
