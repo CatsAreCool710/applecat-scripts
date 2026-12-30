@@ -611,6 +611,25 @@ public sealed partial class ScriptTests : IDisposable
     });
 
     [Fact]
+    public void Hangman_counts_a_wrong_word_of_the_right_length_only_once() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "hangman", """
+            applecat.command("look", (_, where) => {
+              const game = { word: "river", tried: new Set(), wrong: 0 };
+              const heard = [];
+              const here = { say: text => heard.push(text) };
+              for (const word of ["raven", "raven", "cat", "i see", "a whole sentence", "z"]) guess(here, game, "ann", word);
+              where.print(heard.join(" | "));
+            });
+            """);
+        Assert.True(await Type(t, "/look", cats));
+        Assert.Equal("No raven: _ _ _ _ _, 5 wrong guesses left. | No z: _ _ _ _ _, 4 wrong guesses left.", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
     public void Channels_are_played_in_and_watched() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();

@@ -16,7 +16,7 @@ The word is one of 40 English words.
 See: unscramble, wordchain, trivia
 
 ## /hangman
-Everyone in the channel but you guesses, by writing one letter or the whole word as a message. Other messages are left alone. The sixth wrong letter loses.
+Everyone in the channel but you can guess. A single letter or a word of the right length counts as a guess. The same guess only counts once. The sixth wrong guess loses.
 - \`/hangman\`: starts a game in this channel
 - \`/hangman stop\`: ends it, and tells everyone the word
 `);
@@ -39,7 +39,7 @@ applecat.command("hangman", {
   forms: {
     "": (_, where) => {
       const game = { word: words[Math.floor(Math.random() * words.length)], tried: new Set(), wrong: 0 };
-      return games.begin(where, game, `Hangman! Say one letter, or the whole word: ${shown(game)}, ${game.word.length} letters. The sixth wrong guess loses.`);
+      return games.begin(where, game, `Hangman! Say one letter or guess the whole word: ${shown(game)}. Any word of ${game.word.length} letters counts as a guess. The sixth wrong guess loses.`);
     },
     "stop": (_, where) => {
       const game = games.get(where.key);
@@ -57,7 +57,7 @@ const guess = (where, game, nick, said) => {
   if (said === game.word) {
     games.drop(game);
     where.say(`${nick} guessed it: ${game.word}!`);
-  } else if (!/^[a-z]$/.test(said)) {
+  } else if (!/^[a-z]+$/.test(said) || (said.length !== 1 && said.length !== game.word.length)) {
     // Just talking.
   } else if (!game.tried.has(said)) {
     game.tried.add(said);
