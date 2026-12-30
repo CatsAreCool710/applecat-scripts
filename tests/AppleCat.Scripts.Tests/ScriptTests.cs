@@ -599,6 +599,14 @@ public sealed partial class ScriptTests : IDisposable
         Assert.Equal(change == "history" ? "Tea? yes: 1 vote, no: 1 vote" : "Tea? yes: 0 votes, no: 1 vote", Last(t));
     });
 
+    [Theory]
+    [InlineData("roulette", "/roulette stop", "^Usage: /roulette")]
+    [InlineData("roulette", "/roulette help", "^Usage: /roulette")]
+    [InlineData("slots", "/slots help", "^Usage: /slots")]
+    [InlineData("coin", "/coin help", "^Usage: /coin")]
+    public void Asking_about_a_game_does_not_play_it(string name, string typed, string expected) =>
+        Commands_answer(name, typed, expected, isDone: false);
+
     [Fact]
     public void A_bridge_can_bring_more_than_one_vote() => WithGame("poll", async (t, cats, game, answer, taken) =>
     {
