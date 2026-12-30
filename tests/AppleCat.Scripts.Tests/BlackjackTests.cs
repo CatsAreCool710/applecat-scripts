@@ -48,7 +48,7 @@ public sealed partial class ScriptTests
             Date.now = () => start + passed;
             applecat.command("pass", text => { passed += Number(text) * 1000; });
             const decks = [];
-            const cardsOf = text => text.split(" ").map(rank => ({ rank, suit: "clubs" }));
+            const cardsOf = text => text.split(" ").map(c => c.split(":")).map(([rank, suit = "clubs"]) => ({ rank, suit }));
             applecat.command("deck", text => { decks.push(cardsOf(text)); });
             newDeck = () => decks.shift();
             applecat.command("believe", (_, where) => { applecat.network = () => ({ isConnected: true, nick: "me", find: () => ({ person: () => ({}), say: text => where.say(text) }) }); });
@@ -256,8 +256,8 @@ public sealed partial class ScriptTests
               where.print(`known ${JSON.stringify(await (async () => { {{run}} })())}`);
             });
             """);
-        await Type(t, "/look");
-        await Until(t, () => t.Failures.Count > 0 || Last(t).StartsWith("known", StringComparison.Ordinal), "the answer");
+        _ = Type(t, "/look");
+        await Until(t, () => t.Failures.Count > 0 || (t.Listener.Said.Count > 0 && Last(t).StartsWith("known", StringComparison.Ordinal)), "the answer");
         Assert.Empty(t.Failures);
         return Last(t)["known ".Length..];
     }
@@ -313,4 +313,20 @@ public sealed partial class ScriptTests
 
             return [...seen, parts[1].text, Object.keys(parts[0].buttons)];
             """)));
+
+    /// <summary>The words are the same with colors and without, as many people listen to a channel.</summary>
+    [Fact]
+    public void Blackjack_can_be_seen_in_color() => OneThread.Run(() => WithBlackjack(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set blackjack.inked on", cats));
+        Assert.True(await Type(t, "/deck 8:hearts 5 10:spades 9:diamonds 3:diamonds", cats));
+        Assert.True(await Type(t, "/blackjack 1", cats));
+        await says(BlackjackStart);
+        Assert.True(await Type(t, "/blackjack next", cats));
+        await says("The dealer shows \u000301,0010 of spades\u000f\\. me has \u000304,008 of hearts\u000f and \u000301,005 of clubs\u000f, 13\\. me, you have 13\\. Hit or stay\\?");
+        Assert.True(await Type(t, "/blackjack hit", cats));
+        await says("me gets \u000304,003 of diamonds\u000f and has 16\\. Hit or stay\\?");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.EndsWith("me gets 3 of diamonds and has 16. Hit or stay?", StringComparison.Ordinal)), "the same words");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains('\u0003', StringComparison.Ordinal));
+    }));
 }
