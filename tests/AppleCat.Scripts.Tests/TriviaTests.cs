@@ -106,6 +106,36 @@ public sealed partial class ScriptTests
         Assert.False(await Type(t, "/trivia stop", cats));
     });
 
+    [Theory]
+    [InlineData("minutes", "1,440")]
+    [InlineData("minutes", "1440 minutes")]
+    [InlineData("minutes", "one thousand four hundred and forty")]
+    [InlineData("degrees", "360 degrees")]
+    [InlineData("degrees", "three hundred sixty")]
+    [InlineData("degrees", "three hundred and sixty")]
+    public void A_number_in_trivia_can_be_said_in_words(string which, string said) => WithGame("trivia", async (t, cats, game, answer, taken) =>
+    {
+        await answer();
+        await Js(t, cats, $"rigGame().asked = parse(questions.find(q => q.startsWith('How many {which} ')))");
+        t.Network.Handle(In("#cats", "alice", "360 days"));
+        Assert.Equal(0, await taken());
+        t.Network.Handle(In("#cats", "alice", said));
+        Assert.Equal(1, await taken());
+    });
+
+    [Theory]
+    [InlineData("360")]
+    [InlineData("360 degrees")]
+    public void Trivia_still_takes_the_exact_answer_with_a_unit(string written) => WithGame("trivia", async (t, cats, game, answer, taken) =>
+    {
+        await answer();
+        await Js(t, cats, $"rigGame().asked = parse('How many degrees? = {written}')");
+        t.Network.Handle(In("#cats", "alice", "3,6,0"));
+        Assert.Equal(0, await taken());
+        t.Network.Handle(In("#cats", "alice", "360 degrees"));
+        Assert.Equal(1, await taken());
+    });
+
     [Fact]
     public void Every_question_of_the_quiz_has_an_answer()
     {

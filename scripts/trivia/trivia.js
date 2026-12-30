@@ -58,10 +58,10 @@ Which country has the city of Florence? = Italy
 Which country gave the Statue of Liberty to the United States? = France
 What is the longest side of a right triangle called? = Hypotenuse
 How many sides does a hexagon have? = 6 | six
-How many degrees are in a circle? = 360
+How many degrees are in a circle? = 360 | three hundred sixty | three hundred and sixty
 What is the square root of 144? = 12 | twelve
 What is the smallest prime number? = 2 | two
-How many minutes are in a full day? = 1440
+How many minutes are in a full day? = 1440 | one thousand four hundred forty | one thousand four hundred and forty | fourteen hundred forty | fourteen hundred and forty
 What is the chemical symbol for gold? = Au
 What is the chemical symbol for iron? = Fe
 Which gas do plants take in from the air to make sugar? = Carbon dioxide | CO2
@@ -116,7 +116,7 @@ const { count } = applecat.phrases;
 const { channelGames, scores, give, ranked, keptScores, shuffled } = applecat.use("game_functions");
 const { simple: plain, ownList } = applecat.use("common_functions");
 // The same answer, however it is written: "The Pacific!" is pacific.
-const simple = text => plain(text, { articles: false });
+const simple = text => plain(text.replace(/\b\d{1,3}(?:,\d{3})+\b/g, n => n.replaceAll(",", "")), { articles: false });
 const parse = line => {
   const at = line.lastIndexOf(" = ");
   const answers = at < 0 ? [] : line.slice(at + 3).split("|").map(a => a.trim()).filter(a => simple(a));
@@ -161,8 +161,11 @@ const next = (where, game) => {
   });
 };
 const answered = (game, { text, nick, key }) => {
-  const said = game.asked ? simple(text) : "";
-  if (!said || !game.asked.answers.some(a => simple(a) === said)) {
+  if (!game.asked) return;
+  const said = simple(text);
+  const number = /^(\d+) (degrees|minutes)$/.exec(said);
+  const shorter = number && simple(game.asked.question).split(" ").includes(number[2]) ? number[1] : "";
+  if (!said || !game.asked.answers.some(a => simple(a) === said || (shorter && simple(a) === shorter))) {
     return;
   }
 
