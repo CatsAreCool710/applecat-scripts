@@ -345,6 +345,18 @@ public sealed partial class ScriptTests
         Assert.Equal("0", await Js(t, cats, "rig.timers.length"));
     });
 
+    public static TheoryData<string> GamesThatEndOnLeaving => [.. Played.Keys.Where(name => name != "poll")];
+
+    [Theory]
+    [MemberData(nameof(GamesThatEndOnLeaving))]
+    public void A_game_says_when_you_were_kicked(string name) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(new KickedEvent("#cats", "me", null, "", true));
+        await Js(t, cats, "rig.settle()");
+        Assert.Equal("false 0", await Js(t, cats, "Boolean(rigGame()) + ' ' + rig.timers.length"));
+        Assert.Contains(cats.Lines, l => l.PlainText.EndsWith("because you were kicked.", StringComparison.Ordinal));
+    });
+
     [Theory]
     [MemberData(nameof(ChannelGames))]
     public void A_game_ends_when_the_user_leaves_the_channel(string name) => WithGame(name, async (t, cats, game, answer, taken) =>

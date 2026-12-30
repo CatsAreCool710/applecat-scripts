@@ -199,11 +199,11 @@ const channelGames = ({
       }
     }
   });
-  const gone = (network, channels, nick, isSelf) => {
+  const gone = (network, channels, nick, isSelf, why = "you left") => {
     for (const game of [...games.values()]) {
       if (game.network !== network.key || game.isAlone || !channels.some(c => network.same(c, game.channel))) continue;
       if (isSelf) {
-        over(game, "you left");
+        over(game, why);
       } else if (left) {
         const key = network.fold(nick);
         soon(game, where => { if (!where.person(nick)) left(game, { where, nick, key }); });
@@ -211,7 +211,7 @@ const channelGames = ({
     }
   };
   applecat.on("parted", ({ network, channel, user, isSelf, isHistory }) => !isHistory && gone(network, [channel], user.nick, isSelf));
-  applecat.on("kicked", ({ network, channel, nick, isSelf, isHistory }) => !isHistory && gone(network, [channel], nick, isSelf));
+  applecat.on("kicked", ({ network, channel, nick, isSelf, isHistory }) => !isHistory && gone(network, [channel], nick, isSelf, "you were kicked"));
   if (left) applecat.on("quit", ({ network, channels, user, isHistory }) => !isHistory && gone(network, Array.from(channels), user.nick, false));
   applecat.on("unload", () => games.clear());
 
