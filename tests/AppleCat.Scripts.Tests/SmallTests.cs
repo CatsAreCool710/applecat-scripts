@@ -180,6 +180,21 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("a) tea b) coffee", "a) tea b) coffee")]
+    [InlineData("B) B-) b)", "😎 😎 b)")]
+    [InlineData("\\:)", ":)")]
+    public void A_list_is_not_a_smiley(string typed, string sent) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "smileys");
+        Assert.Equal(sent, t.App.Extensions.OnTyped(cats, typed));
+        Assert.True(await Type(t, "/help script smileys", cats));
+        Assert.Contains(cats.Lines, l => l.PlainText.Contains("With \\ before it, as in \\:)", StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Smileys_become_emoji_but_not_in_links_and_commands() => OneThread.Run(async () =>
     {

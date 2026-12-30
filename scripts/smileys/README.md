@@ -10,7 +10,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/smileys [on or off]`: Lists the smileys that are sent as emoji, or turns that on or off.
 
-A smiley has to stand alone. With `\` before it, as in `\:)`, it stays as you typed it.
+A smiley has to stand alone. Only a capital B in `B)` gives sunglasses, so `b)` can be part of a list. With `\` before it, as in `\:)`, it stays as you typed it.
 
 ## Settings
 
