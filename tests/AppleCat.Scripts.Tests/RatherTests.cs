@@ -72,10 +72,11 @@ public sealed partial class ScriptTests
         foreach (var message in messages)
         {
             var (nick, text) = (message[..message.IndexOf(' ', StringComparison.Ordinal)], message[(message.IndexOf(' ', StringComparison.Ordinal) + 1)..]);
-            await server.Send($":{nick}!{nick}@h PRIVMSG #cats :{text}");
+            // A new nick doesn't change where someone is from: alice!a@h becomes al!a@h.
+            await server.Send($":{nick}!{nick[0]}@h PRIVMSG #cats :{text}");
         }
 
-        await server.Send($":bob!bob@h PRIVMSG #cats :{last}");
+        await server.Send($":bob!b@h PRIVMSG #cats :{last}");
         await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains(last, StringComparison.Ordinal)), "what people said");
     }
 

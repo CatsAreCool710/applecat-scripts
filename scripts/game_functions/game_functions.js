@@ -43,9 +43,18 @@ const renamed = (all, old, key, nick) => {
   }
 };
 
+// Who someone is besides their nick, which another person can have a moment later.
+const whoOf = ({ user, host, account }) => ({ user: user ?? null, host: host ?? null, account: account ?? null });
+// The same account when there was one, and otherwise the same user and host. What the server didn't tell makes nobody a stranger.
+const isSame = (network, was, now, tellsAccounts = false) => {
+  if (was.isOwn || now.isOwn) return Boolean(was.isOwn) === Boolean(now.isOwn);
+  if (was.account && (now.account || tellsAccounts)) return Boolean(now.account) && network.same(was.account, now.account);
+  return ["user", "host"].every(part => !was[part] || !now[part] || was[part].toLowerCase() === now[part].toLowerCase());
+};
+
 // The games of one script, by the keys of their channels.
 const channelGames = ({
-  name, command = applecat.name, calls = [command], help = null, helps = () => true, heard = () => {}, people = [], left = null, renamed: changed = null, ended = null, again = null, bridged = true,
+  name, command = applecat.name, calls = [command], help = null, helps = () => true, heard = () => {}, people = [], seats = null, left = null, renamed: changed = null, ended = null, again = null, bridged = true,
 }) => {
   const games = new Map();
   const asks = new RegExp(`^\\W*(?:${calls.map(c => c.replace(/[^\p{L}\p{N}]+/gu, "\\s*")).join("|")})\\s+help\\W*$`, "iu");
@@ -73,14 +82,43 @@ const channelGames = ({
     (applecat.network(game.network)?.find(game.channel) ?? applecat.current)?.print(words, { speak: true });
   };
 
+  // A place belongs to the person who took it, and not to their nick.
+  const seatOf = (game, key) => seats ? game[seats]?.find(p => p.key === key) : undefined;
+  const here = (game, player) => {
+    const where = channelOf(game);
+    const person = where?.person(player.nick);
+    if (!person || player.isLost) return false;
+    const { network } = where;
+    const now = network.same(player.nick, network.nick) ? { isOwn: true } : whoOf(person);
+    player.who ??= now;
+    return isSame(network, player.who, now);
+  };
+  // Another person has the nick now. The place and its points stay in the game under a key that nobody can have,
+  // until the game comes to them and finds nobody there. So the other one can begin anew.
+  let strangers = 0;
+  const lose = (game, player) => {
+    const { key, nick } = player;
+    player.isLost = true;
+    strangers++;
+    people.forEach(what => renamed(game[what], key, `${key} ${strangers}`, nick));
+  };
+  // Who said the last thing, while the game looks at it.
+  let speaker = null;
+  const note = ({ game, key, who }) => {
+    const player = seatOf(game, key);
+    if (player) player.who ??= who;
+  };
+
   const say = (game, sentences) => {
     const where = channelOf(game);
     return where ? Promise.all(applecat.messages(sentences).map(text => where.say(text))).then(sent => sent.every(s => s !== false)) : Promise.resolve(false);
   };
   // Only one player gets it. The user sees nothing of it, unless they are that player.
-  const whisper = (game, nick, sentences) => {
+  const whisper = (game, to, sentences) => {
     const where = channelOf(game);
-    if (!where) return Promise.resolve(false);
+    const player = where && typeof to === "string" ? seatOf(game, where.network.fold(to)) : to;
+    if (!where || (player && !here(game, player))) return Promise.resolve(false);
+    const nick = player?.nick ?? to;
     if (where.network.same(nick, where.network.nick)) {
       where.print([sentences].flat().filter(s => s).join(" "), { speak: true });
       return Promise.resolve(true);
@@ -136,15 +174,19 @@ const channelGames = ({
     go(seconds, steps);
   };
   // Such as an answer to someone, which comes after what they said is in the list. The time of the game goes on.
-  const soon = (game, run, seconds = 0, lost = () => {}) => applecat.after(seconds, () => {
-    if (!isOn(game)) return;
-    const where = channelOf(game);
-    if (where) {
-      run(where);
-    } else {
-      lost();
-    }
-  });
+  const soon = (game, run, seconds = 0, lost = () => {}) => {
+    const by = speaker?.game === game ? speaker : null;
+    return applecat.after(seconds, () => {
+      if (!isOn(game)) return;
+      const where = channelOf(game);
+      if (where) {
+        run(where);
+        if (by) note(by);
+      } else {
+        lost();
+      }
+    });
+  };
   const leftOf = game => Math.max(1, Math.ceil((game.ends - Date.now()) / 1000));
 
   // Why there can't be a game now, or null.
@@ -159,7 +201,9 @@ const channelGames = ({
     games.set(game.place, game);
     let isSent = false;
     try {
-      isSent = await (typeof first === "function" ? first(where) : say(game, first));
+      const told = typeof first === "function" ? first(where) : say(game, first);
+      note({ game, key: where.network.fold(where.network.nick), who: { isOwn: true } });
+      isSent = await told;
     } finally {
       if (isSent === false) drop(game);
     }
@@ -180,13 +224,44 @@ const channelGames = ({
     // Who is behind a bridge can't get a private notice, and has the same nick as someone else, maybe.
     if (relayedBy && !bridged) return;
     const nick = isOwn ? network.nick : sender.name;
-    heard(game, { ...given, text: said, nick, key: relayedBy ? `${network.fold(relayedBy)} ${network.fold(nick)}` : network.fold(nick), where, network });
+    const key = relayedBy ? `${network.fold(relayedBy)} ${network.fold(nick)}` : network.fold(nick);
+    const account = given.account ?? (seats && !relayedBy ? where.person(nick)?.account : null) ?? null;
+    const who = isOwn ? { isOwn: true } : whoOf({ user: sender.user, host: sender.host, account });
+    const player = seatOf(game, key);
+    if (player?.who && !isSame(network, player.who, who, network.has("account-tag"))) {
+      lose(game, player);
+    } else if (player?.who) {
+      player.who = { ...who, account: who.account ?? player.who.account };
+    }
+
+    speaker = { game, key, who };
+    const by = speaker;
+    try {
+      heard(game, { ...given, text: said, nick, key, account, where, network });
+    } finally {
+      speaker = null;
+    }
+
+    note(by);
+  });
+  // Someone who stays can get another host or account.
+  applecat.on("userChanged", ({ network, before, after, isHistory }) => {
+    if (isHistory || !seats) return;
+    for (const game of games.values()) {
+      const player = game.network === network.key ? seatOf(game, network.fold(after.nick)) : null;
+      if (player?.who && !player.who.isOwn && before.host && isSame(network, player.who, whoOf(before))) {
+        player.who = whoOf({ ...after, account: after.account ?? (before.account ? null : player.who.account) });
+      }
+    }
   });
   // Whoever changes nick is still the same person.
   applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
     const [old, key] = [network.fold(oldNick), network.fold(newNick)];
     for (const game of games.values()) {
       if (game.network !== network.key) continue;
+      // Two people can't have one place: a player got the nick of one who left.
+      const before = old === key || !seatOf(game, old) ? null : seatOf(game, key);
+      if (before) lose(game, before);
       // Only in another way of writing it, it is the same key.
       people.forEach(what => renamed(game[what], old, key, newNick));
       changed?.(game, { old, key, nick: newNick });
@@ -208,7 +283,7 @@ const channelGames = ({
   if (left) applecat.on("quit", ({ network, channels, user }) => gone(network, Array.from(channels), user.nick, false));
   applecat.on("unload", () => games.clear());
 
-  return Object.assign(games, { isOn, channelOf, drop, over, say, whisper, later, time, soon, leftOf, whyNot, begin });
+  return Object.assign(games, { isOn, channelOf, here, drop, over, say, whisper, later, time, soon, leftOf, whyNot, begin });
 };
 
 // ---- Points. They are in an object by the keys of nicks, without what objects bring along, since a nick can be __proto__ too.

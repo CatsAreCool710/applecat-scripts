@@ -56,7 +56,7 @@ See: rather, wordchain
 - \`/tribes together 20 time 60\`: everyone who joins leads their own people, for 20 turns with 60 seconds each
 - \`/tribes next\`: goes on in the channel without waiting
 - \`/tribes again\`: tells only you how the game with the channel is
-- \`/tribes pause\`: keeps the game with the channel for later, and \`/tribes resume\` goes on with it
+- \`/tribes pause\`: keeps the game with the channel for later, and \`/tribes resume\` goes on with it. Players whose account isn't known say in again then
 - \`/tribes stop\`: ends the game with the channel
 - \`/tribes help channel\`: tells the channel how to play
 
@@ -1888,12 +1888,13 @@ const forgetPaused = place => {
   }
 };
 const keepGroup = ({ place, network, channel, kind, seconds, turns, folk, level, also, missed, game, players }) => store.set("channels", [
-  { place, network, channel, kind, seconds, turns, folk, level, also, missed, game, players: players.map(({ key, nick, isYou, missed, game }) => ({ key, nick, isYou, missed, game: { ...game, taken: undefined } })) },
+  { place, network, channel, kind, seconds, turns, folk, level, also, missed, game, players: players.map(({ key, nick, isYou, missed, game, who }) => ({ key, nick, isYou, missed, account: who?.account ?? null, game: { ...game, taken: undefined } })) },
   ...paused().filter(g => g.place !== place),
 ].slice(0, mostPaused));
 const groups = channelGames({
   name: "Tribes",
   people: ["players", "votes"],
+  seats: "players",
   // Who is behind a bridge can't get a notice, and isn't in the channel.
   bridged: false,
   heard: (group, said) => takeChoice(group, said),
@@ -1910,13 +1911,13 @@ const groups = channelGames({
     }
   },
 });
-const { isOn, channelOf, say: tell } = groups;
+const { isOn, say: tell } = groups;
 const drop = (group, isKept = false) => {
   group.after = isKept ? "keep" : "forget";
   groups.drop(group);
 };
 const later = groups.time;
-const whisper = (group, player, sentences) => groups.whisper(group, player.nick, sentences);
+const whisper = (group, player, sentences) => groups.whisper(group, player, sentences);
 
 // Three things that can be done now and make sense: something to build, something to learn, and something else.
 const peopleOf = nick => `the people of ${nick}`;
@@ -2050,7 +2051,7 @@ const giveChoices = (group, player, news = []) => {
   whisper(group, player, [...news, totalsOf(g), `${g.question ? `${askOf(g)} ` : ""}${saysOf(player.offers)}`]);
 };
 const begin = group => {
-  group.players = group.players.filter(p => channelOf(group)?.person(p.nick));
+  group.players = group.players.filter(p => groups.here(group, p));
   if (group.players.length < 2) {
     drop(group);
     return tell(group, ["Nobody else joined, so there is no game now."]);
@@ -2091,10 +2092,10 @@ const endRound = group => {
     }
   }
 
-  const gone = group.players.filter(p => p.missed > 1 || !channelOf(group)?.person(p.nick));
+  const gone = group.players.filter(p => p.missed > 1 || !groups.here(group, p));
   group.players = group.players.filter(p => !gone.includes(p));
   // Someone who isn't in the channel any more leaves too, and that isn't for not choosing.
-  const isHere = p => Boolean(channelOf(group)?.person(p.nick));
+  const isHere = p => groups.here(group, p);
   const [slow, away] = [gone.filter(isHere), gone.filter(p => !isHere(p))].map(ps => ps.map(p => p.nick));
   const news = [
     ...group.news,
@@ -2116,7 +2117,41 @@ const endRound = group => {
   later(group, group.seconds, () => endRound(group));
   return told;
 };
-const goOnNow = group => group.kind === "vote" ? countVotes(group) : group.phase === "join" ? begin(group) : endRound(group);
+// A place in a game from before belongs to who had it, and someone else can have the nick by now.
+const secondsToSay = 60;
+const comeBack = (group, player, account) => {
+  if (player.account && !(account && applecat.network(group.network)?.same(account, player.account))) {
+    if (!player.isTold) {
+      player.isTold = true;
+      groups.soon(group, () => tell(group, [`${player.nick}, this place belongs to someone with an account. If that is you, log in to it, and say "in" again.`]));
+    }
+
+    return;
+  }
+
+  group.waiting = group.waiting.filter(p => p !== player);
+  group.players.push(player);
+  if (group.waiting.length === 0) {
+    groups.soon(group, () => goOnAgain(group));
+  }
+};
+const goOnAgain = group => {
+  group.phase = "play";
+  const told = tell(group, [`Tribes goes on, with ${join(group.players.map(p => p.nick))}!`, `Turn ${group.players[0].game.turn} of ${group.turns}. Your choices come in a notice.`]);
+  group.players.forEach(p => giveChoices(group, p));
+  later(group, group.seconds, () => endRound(group));
+  return told;
+};
+const waitForAll = group => {
+  group.phase = "back";
+  later(group, secondsToSay, () => {
+    const missing = join(group.waiting.map(p => p.nick));
+    groups.drop(group);
+    return tell(group, [`${missing} didn't say "in", so the game stays where it was.`]);
+  });
+  return tell(group, ["The game of Tribes from before can go on!", `${join(group.waiting.map(p => p.nick))}, say "in" within ${count(secondsToSay, "second")} to go on with your people.`]);
+};
+const goOnNow = group => group.phase === "back" ? `The game waits for ${join(group.waiting.map(p => p.nick))} to say "in"` : group.kind === "vote" ? countVotes(group) : group.phase === "join" ? begin(group) : endRound(group);
 const stateOf = group => {
   const left = count(groups.leftOf(group), "second");
   if (group.kind === "vote") {
@@ -2125,6 +2160,10 @@ const stateOf = group => {
 
   if (group.phase === "join") {
     return `${join(group.players.map(p => p.nick))} ${group.players.length === 1 ? "plays" : "play"}. It starts in ${left}.`;
+  }
+
+  if (group.phase === "back") {
+    return `The game goes on when ${join(group.waiting.map(p => p.nick), "and")} ${group.waiting.length === 1 ? "has" : "have"} said "in". Time left: ${left}.`;
   }
 
   const you = group.players.find(p => p.isYou);
@@ -2136,7 +2175,7 @@ const howToPlay = isVote => isVote
   : `Tribes: everyone leads their own people. Say "in" to join before it starts, and "out" to leave. Your choices come in a notice each turn: say 1, 2 or 3 here. Without a choice your people gather food. Towns, people, buildings and knowledge give points, and most points win.`;
 
 // Everything else that people say is left alone.
-const takeChoice = (group, { text, key, nick, isOwn }) => {
+const takeChoice = (group, { text, key, nick, isOwn, account }) => {
   const word = /^[\s"'(]*([1-3]|in|out)[\s"').!]*$/i.exec(text)?.[1].toLowerCase();
   if (!word) {
     return;
@@ -2145,6 +2184,15 @@ const takeChoice = (group, { text, key, nick, isOwn }) => {
   if (group.kind === "vote") {
     if (group.offers[word - 1]) {
       group.votes.set(key, word - 1);
+    }
+
+    return;
+  }
+
+  if (group.phase === "back") {
+    const its = group.waiting.find(p => p.key === key);
+    if (word === "in" && its) {
+      comeBack(group, its, account);
     }
 
     return;
@@ -2258,6 +2306,11 @@ const resume = async where => {
 
   group.players.forEach(p => { p.game.taken = () => townsOf(group); });
   old.players.filter(p => p.isYou).forEach(p => renameWorks(group, p.nick, where.network.nick));
+  const { network } = where;
+  if (new Set(group.players.map(p => network.fold(p.nick))).size < group.players.length) {
+    return `Someone else in this game has the nick ${network.nick}. Take another one with /nick, and then /tribes resume goes on`;
+  }
+
   const problem = groups.whyNot(where);
   if (problem) {
     return problem;
@@ -2279,12 +2332,14 @@ const resume = async where => {
     return `${join(away)} ${away.length === 1 ? "isn't" : "aren't"} here now, and the game can only go on with everyone`;
   }
 
-  return goOn(() => {
-    const told = tell(group, [`Tribes goes on, with ${join(group.players.map(p => p.nick))}!`, `Turn ${group.players[0].game.turn} of ${group.turns}. Your choices come in a notice.`]);
-    group.players.forEach(p => giveChoices(group, p));
-    later(group, group.seconds, () => endRound(group));
-    return told;
-  });
+  // Whoever has the account from before is known. The others say that it is them.
+  const isKnown = ({ isYou, nick, account }) => {
+    const now = isYou ? null : where.person(nick).account;
+    return isYou || Boolean(account && now && network.same(account, now));
+  };
+  group.waiting = group.players.filter(p => !isKnown(p));
+  group.players = group.players.filter(isKnown);
+  return goOn(() => group.waiting.length > 0 ? waitForAll(group) : goOnAgain(group));
 };
 
 const helpPage = () => [
@@ -2491,7 +2546,7 @@ applecat.command("tribes", {
       }
 
       if (what === "pause") {
-        const isKept = group.kind === "vote" || group.phase === "play";
+        const isKept = group.kind === "vote" || group.phase !== "join";
         drop(group, isKept);
         return where.say(isKept ? "The game stops for now, and can go on later." : "The game was stopped before it began.");
       }

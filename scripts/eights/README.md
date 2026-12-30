@@ -58,7 +58,7 @@ These go after `/eights`, one or more, to start a game with them, such as `/eigh
 
 In the channel where you start it, it says what is played, whose turn it is, how much time is left, and who won. It says nothing in any other. Each player gets their own cards in a private notice from you, once at the start and then on each of their turns. AppleCat doesn't show you these notices, since you play too. They are still in what the server and your bouncer see, and in AppleCat's list of raw lines if you look there.
 
-Only people who are in the channel themselves can play. What a bridge repeats from somewhere else is no move. While a game is on, anyone in the channel can say "eights help", and the channel is told how to play, at most twice in a minute. A setting turns that off. What bots say is left alone. It asks no site, and all cards are forgotten when the game ends.
+Only people who are in the channel themselves can play. A place belongs to the person who took it: when someone leaves and another one takes their nick, that one doesn't get their cards. What a bridge repeats from somewhere else is no move. While a game is on, anyone in the channel can say "eights help", and the channel is told how to play, at most twice in a minute. A setting turns that off. What bots say is left alone. It asks no site, and all cards are forgotten when the game ends.
 
 ## Installing
 

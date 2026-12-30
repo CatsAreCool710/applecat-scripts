@@ -154,6 +154,7 @@ const games = channelGames({
   command: "eights",
   calls: ["eights"],
   people: ["players"],
+  seats: "players",
   // Who is behind a bridge isn't in the channel, and would lose the place when the cards come.
   bridged: false,
   // Everything else is left alone.
@@ -174,7 +175,7 @@ const games = channelGames({
     refresh(game);
   },
 });
-const { isOn: isPlaying, channelOf, drop, later, leftOf } = games;
+const { isOn: isPlaying, drop, later, leftOf } = games;
 
 // The user's own cards, in this window: those that fit come first, and Enter plays one.
 let viewed = null;
@@ -238,7 +239,7 @@ const whisper = (game, player, sentences) => {
   if (game.isAlone) {
     game.heard.push(...sentences.filter(s => s));
   } else {
-    games.whisper(game, player.nick, sentences);
+    games.whisper(game, player, sentences);
   }
 };
 // What someone did wrong. Not again and again, so that nobody can make you flood the network with answers.
@@ -443,7 +444,7 @@ const goOn = (game, news, next) => {
       return win(game, best, [...news, `Nobody can go on. ${youOr(game, best, "has", "have")} the fewest cards.`]);
     }
 
-    if (!game.isAlone && !player.isBot && !channelOf(game)?.person(player.nick)) {
+    if (!game.isAlone && !player.isBot && !games.here(game, player)) {
       const after = nextOf(game, player);
       news.push(`${player.nick} is gone.`);
       remove(game, player);
@@ -676,7 +677,7 @@ const seat = (game, key, nick, more) => {
 const deal = game => {
   const news = [];
   if (!game.isAlone) {
-    game.players = game.players.filter(p => p.isBot || channelOf(game)?.person(p.nick));
+    game.players = game.players.filter(p => p.isBot || games.here(game, p));
   }
 
   if (game.players.every(p => p.isBot)) {

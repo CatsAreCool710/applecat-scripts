@@ -89,7 +89,7 @@ There are two ways, and neither touches your own game.
 
 After either, you can say how many turns, how many seconds to choose, and who is led: `/tribes vote 20 time 60 farmers`. You can add what else the game has, such as `seasons` or `disasters`.
 
-The game is kept after every turn. When AppleCat was closed, or after `/tribes pause`, `/tribes resume` goes on with it. Nothing goes on by itself. When everyone leads their own people, all of them have to be there again.
+The game is kept after every turn. When AppleCat was closed, or after `/tribes pause`, `/tribes resume` goes on with it. Nothing goes on by itself. When everyone leads their own people, all of them have to be there again. Whoever has the same account as before plays on at once, and the others say "in" within a minute. A place of someone with an account is only for that account. When someone doesn't come back in time, the game stays kept.
 
 When your connection is gone, the game waits 2 minutes for it. Then everyone has the whole time again. When it stays away longer, or you leave the channel, the game stops there and is kept, and `/tribes resume` goes on with it.
 
@@ -100,7 +100,7 @@ When your connection is gone, the game waits 2 minutes for it. Then everyone has
 - To each player of `/tribes together`: their choices, in a notice. AppleCat doesn't show you those of the others, since you play too. They can still be seen in the raw lines.
 - During a game with a channel, whoever says "tribes help" there gets told how to play, at most twice in a minute. A setting turns that off.
 
-A game with a channel is kept on this computer until it is over, with the name of the channel and the nicks of those who play. `/tribes stop` deletes it.
+A game with a channel is kept on this computer until it is over, with the name of the channel, and the nicks and accounts of those who play. `/tribes stop` deletes it.
 
 It asks no site.
 

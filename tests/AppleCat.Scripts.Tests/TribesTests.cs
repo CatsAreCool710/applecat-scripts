@@ -1348,6 +1348,8 @@ public sealed partial class ScriptTests
         await server.Send(":alice!a@h JOIN #cats");
         await Until(t, () => cats.People.Count == 4, "alice to come back");
         Assert.True(await Type(t, "/tribes resume", cats));
+        await says("#cats", ".*alice, say \"in\" within 60 seconds|The game stops for now");
+        await Said(t, server, cats, "alice in");
         await says("alice", @"Tribes in #cats: .*1: ");
         Assert.True(await Type(t, "/tribes stop", cats));
         Assert.False(await Type(t, "/tribes resume", cats));
@@ -1609,6 +1611,7 @@ public sealed partial class ScriptTests
             drop(group, true);
             network.nick = "you";
             resume(place);
+            takeChoice(groups.get("cats"), { text: "in", key: "ann", nick: "ann" });
             const [you, ann] = groups.get("cats").players;
             // Every town still gets a name of its own.
             for (let i = 0; i < 14; i++) {

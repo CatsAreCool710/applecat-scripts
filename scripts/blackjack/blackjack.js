@@ -81,6 +81,7 @@ const pointsOf = (cards, dealer) => {
 const games = channelGames({
   name: "Blackjack",
   people: ["players", "scores"],
+  seats: "players",
   // Who is behind a bridge isn't in the channel, and would lose the place when the cards come.
   bridged: false,
   // Everything else is left alone.
@@ -119,7 +120,7 @@ const seat = (game, key, nick) => {
 };
 
 const deal = (where, game) => {
-  game.players = game.players.filter(p => where.person(p.nick));
+  game.players = game.players.filter(p => games.here(game, p));
   if (game.players.length === 0) {
     drop(game);
     return tell(where, ["Nobody is at the table, so the game is over.", scoresOf(game)]);
@@ -145,7 +146,7 @@ const deal = (where, game) => {
 
 // Asks the next player who can still take a card, or lets the dealer play.
 const goOn = (where, game, start) => {
-  const gone = game.players.filter(p => !p.isDone && !where.person(p.nick));
+  const gone = game.players.filter(p => !p.isDone && !games.here(game, p));
   for (const player of gone) {
     player.isDone = player.isLeaving = true;
   }

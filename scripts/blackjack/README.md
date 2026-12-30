@@ -23,7 +23,7 @@ Play the card game Blackjack in a channel with `/blackjack`, or by yourself in a
 
 Who doesn't answer in 30 seconds stays, and leaves the table after the round. They can say in again. Nobody has to say in again for the next round.
 
-In the channel where you start it, it says the cards, whose turn it is, how much time is left, and who won. It says nothing in any other. While a game is on, anyone in the channel can say "blackjack help", and the channel is told how to play, at most twice in a minute. A setting turns that off. What bots say is left alone. Only people who are in the channel themselves can play, so what a bridge repeats from somewhere else is no move.
+In the channel where you start it, it says the cards, whose turn it is, how much time is left, and who won. It says nothing in any other. While a game is on, anyone in the channel can say "blackjack help", and the channel is told how to play, at most twice in a minute. A setting turns that off. What bots say is left alone. A place belongs to the person who took it, and not to whoever has that nick later. Only people who are in the channel themselves can play, so what a bridge repeats from somewhere else is no move.
 
 It asks no site. The cards and points are forgotten when the game ends.
 

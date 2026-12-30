@@ -61,7 +61,8 @@ applecat.command("guess", {
 
 - `whyNot(where)`: why there can't be a game now, such as when you aren't connected, or `null`.
 - `begin(where, game, first)`: begins one. `first` is what to say, or a function that says it. It gives `true` when that went out. Otherwise there is no game, and it gives why, or `false`. Return that from your command.
-- `say(game, text)`: says something there. A list of sentences is fine too: they go together into as few messages as fit. `whisper(game, nick, text)` tells only that player, and you don't see it.
+- `say(game, text)`: says something there. A list of sentences is fine too: they go together into as few messages as fit. `whisper(game, player, text)` tells only that player, and you don't see it. `player` is a nick, or one of the `seats` of the game, who only gets it while it is still the same person.
+- `here(game, player)`: whether this one of the `seats` is in the channel, and still the same person. Ask it before a turn, and not whether someone with that nick is there.
 - `later(game, seconds, run)`: what comes next in the game. There is one such thing at a time.
 - `time(game, seconds, run, { warning, warn, warnings })`: time to answer. When the connection was gone meanwhile, everyone gets the whole time again.
 - `leftOf(game)`: how many seconds are left. `soon(game, run, seconds)` is for an answer to someone, and doesn't change the time.
@@ -74,6 +75,7 @@ These are the options:
 - `calls`, `help`: someone who says "guess help" in the channel gets this text. That is once in half a minute at most.
 - `heard(game, { text, nick, key })`: someone said something. Only what people say to everyone gets here: no bots, no old messages, no notices and no private replies. `key` is for the points and lists of the game, and not the nick.
 - `people`: the names of what the game keeps by these keys, such as `points`. They go along when someone changes their nick.
+- `seats`: the name of the list of players, such as `players`, in a game where someone has a place, cards or turns. It has to be in `people` too. Each player in it has `key` and `nick`, and the library adds `who`. A place belongs to the person: the same account, or the same user and host for those without one. When someone else speaks with the nick of a player who left, the place gets another key, so that nothing of it counts for the new one, and `here` is `false` for it.
 - `left(game, { where, nick, key })`: someone is gone. `renamed(game, { old, key, nick })` tells of a new nick.
 - `ended(game)`: the game is gone, however that came about. Close a window of it here, or the like.
 - `again(game)`: what to say when the connection is back, such as the question that everyone waits for.
