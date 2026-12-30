@@ -557,6 +557,22 @@ public sealed partial class ScriptTests : IDisposable
     });
 
     [Fact]
+    public void The_link_of_an_uploaded_picture_stays_when_the_message_cannot_go() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var picture = Path.Combine(_folder, "cat.png");
+        File.WriteAllText(picture, "cat");
+        Install(t, "imgpaste", """
+            globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => '{"upload":{"file":"https://p.test/1.png"}}' });
+            for (const where of applecat.conversations) where.say = async link => { where.print("Tried " + link); return false; };
+            """);
+        Assert.False(await Type(t, $"/img {picture}", cats));
+        Assert.Single(cats.Lines, l => l.Text == "Tried https://p.test/1.png");
+        Assert.Equal("The link wasn't sent: https://p.test/1.png", cats.Lines[^1].Text);
+    });
+
+    [Fact]
     public void Sites_are_asked_and_their_answers_shown() => OneThread.Run(async () =>
     {
         await using var t = App();
