@@ -101,7 +101,7 @@ You choose a council, a king or queen, or everyone together. Each is good for so
 - \`/set tribes.rule on\`: for new games
 
 ## names
-You are asked for a name for your people, and for each new town.
+You are asked for a name for your people, and for each new town. A town can't be called a number or something the game counts, such as food.
 - \`/set tribes.names on\`: for new games
 
 ## repeats
@@ -1670,13 +1670,15 @@ const nameProblem = (name, others) => name.length > 30 ? "A name can have 30 let
     : others.some(o => o.toLowerCase() === name.toLowerCase()) ? `${name} is there already` : "";
 // Changes it in what can be taken back too, so that it stays when the user does that.
 const renameAll = (g, from, to) => {
-  const change = its => { its.towns = its.towns.map(n => n === from ? to : n); };
   // Only as a whole name: Oakford isn't New Oakford, and a town called A isn't every a.
   const names = [...new Set([...g.towns, from])].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const called = new RegExp(`(?<![\\p{L}\\p{N}])(?:${names.join("|")})(?![\\p{L}\\p{N}])`, "gu");
   const inText = text => text.replace(called, name => name === from ? to : name);
+  const change = its => {
+    its.towns = its.towns.map(n => n === from ? to : n);
+    its.news = inText(its.news);
+  };
   change(g);
-  g.news = inText(g.news);
   g.story.forEach(s => { s.text = inText(s.text); });
   history.forEach(h => {
     const its = JSON.parse(h.game);
@@ -1685,11 +1687,17 @@ const renameAll = (g, from, to) => {
   });
 };
 const tidy = name => String(name ?? "").trim().replace(/\s+/g, " ");
+const counted = new Set([...goods, ...Object.keys(troops), ...Object.values(troops), ...Object.keys(buildings), ...Object.values(plural),
+  "person", "people", "town", "towns", "turn", "turns", "point", "points", "skill", "skills", "part", "parts", "ship", "stranger", "strangers"]);
 // The answer is a problem, or nothing.
 const callTown = (g, from, name) => {
   const to = tidy(name);
   if (to === "" || to === from) {
     return "";
+  }
+
+  if (/^\p{N}+$/u.test(to) || counted.has(to.toLowerCase())) {
+    return "Give the town a name other than a number or something the game counts";
   }
 
   const problem = nameProblem(to, [...g.towns.filter(n => n !== from), ...kept.map(nameOf)]);

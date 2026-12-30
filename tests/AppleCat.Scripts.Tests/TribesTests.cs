@@ -1566,6 +1566,17 @@ public sealed partial class ScriptTests
             });
             """, "tribes.events off")));
 
+    [Fact]
+    public void Town_names_leave_the_counts_and_the_news_intact_after_undo() => OneThread.Run(async () =>
+        Assert.Equal("[true,true,true,true,true,true,true,true,\"\",\"\",\"Old Mill\",\"Old Mill has 3 food.\"]", await InTribes("""
+            start("mixed", "normal", {});
+            const from = game.towns[0];
+            const refused = ["3", "Food", "wood", "SOLDIERS", "libraries", "Part", "parts", "ship"].map(n => Boolean(callTown(game, from, n)));
+            game.news = `${from} has 3 food.`;
+            act(choicesOf(game).find(c => c.key === "food"));
+            return [...refused, callTown(game, from, "Old Mill"), undo(), game.towns[0], game.news];
+            """)));
+
     /// <summary>A town with another name is that everywhere, and nothing else is.</summary>
     [Fact]
     public void Another_name_for_a_town_of_tribes_changes_only_that_town() => OneThread.Run(async () =>

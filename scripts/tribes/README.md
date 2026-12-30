@@ -78,7 +78,7 @@ All of these are off until you turn them on. Alt+X in the window lists them. Ent
 - **Trade routes**: a people who like you can get one, up to 3 at a time. Each brings 3 gold each turn, or 5 once you know sailing, until they are angry or send soldiers.
 - **Great people**: now and then someone joins you for 20 turns, up to 2 at a time. A wise farmer, an inventor or a merchant brings 3 more food, knowledge or gold each turn. With a master builder you need less wood, with a general your soldiers fight better, and with a healer nobody dies of sickness.
 - **Ways to rule**: a council brings knowledge, everyone together brings gold, and with a king or queen your soldiers fight better. You can change it after 10 turns.
-- **Your own names**: you are asked for a name for your people, and for each new town. Without this, Alt+M gives them names at any time.
+- **Your own names**: you are asked for a name for your people, and for each new town. Without this, Alt+M gives them names at any time. A town can't be called a number or something the game counts, such as food.
 
 ## With a channel
 
