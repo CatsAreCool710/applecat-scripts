@@ -359,7 +359,7 @@ public sealed partial class ScriptTests
             globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => {{page}} });
             applecat.command("found", async (_, where) => where.print(`found ${(await wordsFrom("")).join(" ")}.`));
             """);
-        await Type(t, "/found");
+        _ = Type(t, "/found");
         await Until(t, () => t.Failures.Count > 0 || t.Network.Server.Lines.Any(l => l.Text.StartsWith("found", StringComparison.Ordinal)), "the words");
         Assert.Empty(t.Failures);
         Assert.Equal($"found {words}.", Last(t));
@@ -390,4 +390,41 @@ public sealed partial class ScriptTests
         Assert.True(words.Count > 150);
         Assert.Equal(words.Count, words.Select(w => string.Concat(w.Order())).Distinct().Count());
     }
+
+    /// <summary>The words are the same with colors and without, as many people listen to a channel.</summary>
+    [Fact]
+    public void Letters_to_unscramble_can_be_seen_as_tiles() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "unscramble", """
+            const real = applecat.after;
+            applecat.after = (time, run) => real(time > 5 ? 2 : 0.01, run);
+            lists.splice(0, lists.length, { kind: "an animal", words: ["ox\u00e9"] });
+            """);
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice bob", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 3, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        async Task Says(string expected)
+        {
+            var next = server.Expect("PRIVMSG");
+            await Until(t, () => next.IsCompleted, expected);
+            Assert.Matches($":{expected}$", await next);
+        }
+
+        Assert.True(await Type(t, "/set unscramble.inked on", cats));
+        Assert.True(await Type(t, "/unscramble 1", cats));
+        await Says("Unscramble! .*");
+        const string Tile = "\u000301,08[OXÉ]\u000f";
+        await Says($"Word 1 of 1, an animal, 3 letters: {Tile}, {Tile}, {Tile}\\. You have 30 seconds");
+        await Until(t, () => cats.Lines.Any(l => System.Text.RegularExpressions.Regex.IsMatch(l.PlainText, "3 letters: [OXÉ], [OXÉ], [OXÉ]\\. You have")), "the same words");
+        await server.Send(":alice!a@h PRIVMSG #cats :oxe");
+        await Says("alice found it: \u000300,03oxé\u000f\\. That's 1 point\\.");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains('\u0003', StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
 }
