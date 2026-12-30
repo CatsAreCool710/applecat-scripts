@@ -11,7 +11,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 ## Commands
 
 - `/note NICK [TEXT or -delete]`: Keeps a note on someone, which /whois shows too, or tells you the one there is. It is also in the menu of a nick, as **Note**, and `/edit_note ann` does the same.
-- `/notes`: Lists your notes on people.
+- `/notes`: Lists your notes on people. When you change a note, leave it blank to delete it. The note stays with the same person even if their nick changes hands while you write.
 
 ## Examples
 

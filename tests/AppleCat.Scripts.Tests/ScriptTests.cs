@@ -254,6 +254,112 @@ public sealed partial class ScriptTests : IDisposable
         Kind = MessageKind.Message,
     };
 
+    [Theory]
+    [InlineData("new", false)]
+    [InlineData("", false)]
+    [InlineData("new", true)]
+    [InlineData("", true)]
+    public void A_note_stays_with_the_person_it_was_about_when_the_question_opened(string reply, bool removed) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        t.App.Client = new Windows();
+        Install(t, "notes", """
+            let answer;
+            applecat.ask = () => new Promise(resolve => { answer = resolve; });
+            applecat.command("reply", text => { answer({ text }); });
+            """);
+        void Ann(string account) => cats.SetPeople([new(new("ann", "a", "h", account), "")]);
+
+        Ann("second");
+        Assert.True(await Type(t, "/note ann hers", cats));
+        Ann("first");
+        Assert.True(await Type(t, "/note ann old", cats));
+        Assert.True(await Type(t, "/edit_note ann", cats));
+        if (removed)
+        {
+            Assert.True(await Type(t, "/note ann -delete", cats));
+        }
+
+        Ann("second");
+        t.Listener.Take();
+        Assert.True(await Type(t, "/reply " + reply, cats));
+        await Until(t, () => t.Listener.Said.Any(s => s.EndsWith("note on ann", StringComparison.Ordinal)), "the answer");
+        Assert.True(await Type(t, "/note ann", cats));
+        Assert.Equal("ann: hers", Last(t));
+        Ann("first");
+        Assert.Equal(reply.Length > 0, await Type(t, "/note ann", cats));
+        Assert.Equal(reply.Length > 0 ? "ann: new" : "There is no note on ann", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void A_blank_note_in_the_list_takes_just_that_note_away() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var program = new Windows();
+        t.App.Client = program;
+        Install(t, "notes", """applecat.ask = async () => ({ text: " \n " });""");
+        Assert.True(await Type(t, "/note ann tea", cats));
+        Assert.True(await Type(t, "/note bob cats", cats));
+        Assert.True(await Type(t, "/notes", cats));
+        await Until(t, () => program.Shown is { IsOpen: true }, "the list");
+        var list = program.Shown!;
+        list.Use(list.Buttons[0], [list.Rows[0]]);
+        await Until(t, () => list.Rows.Count == 1, "one note");
+        Assert.Equal("No note on ann", Last(t));
+        Assert.False(await Type(t, "/note ann", cats));
+        Assert.True(await Type(t, "/note bob", cats));
+        Assert.Equal("bob: cats", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void A_note_kept_while_the_editor_is_open_is_not_replaced_or_duplicated(bool list, bool account) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var program = new Windows();
+        t.App.Client = program;
+        Install(t, "notes", """
+            let answer;
+            applecat.ask = () => new Promise(resolve => { answer = resolve; });
+            applecat.command("reply", text => { answer({ text }); });
+            """);
+        if (account)
+        {
+            cats.SetPeople([new(new("ann", "a", "h", "first"), "")]);
+        }
+
+        Assert.True(await Type(t, "/note ann tea", cats));
+        Assert.True(await Type(t, "/notes", cats));
+        await Until(t, () => program.Shown is { IsOpen: true }, "the list");
+        var notes = program.Shown!;
+        if (list)
+        {
+            notes.Use(notes.Buttons[0], [notes.Rows[0]]);
+        }
+        else
+        {
+            Assert.True(await Type(t, "/edit_note ann", cats));
+        }
+
+        Assert.True(await Type(t, "/note ann coffee", cats));
+        t.Listener.Take();
+        Assert.True(await Type(t, "/reply milk", cats));
+        await Until(t, () => t.Listener.Said.Count > 0, "the answer");
+        Assert.Contains("changed", Last(t), StringComparison.Ordinal);
+        Assert.Single(notes.Rows);
+        Assert.True(await Type(t, "/note ann", cats));
+        Assert.Equal("ann: coffee", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Notes_are_shown_in_a_whois_and_follow_the_account() => OneThread.Run(async () =>
     {

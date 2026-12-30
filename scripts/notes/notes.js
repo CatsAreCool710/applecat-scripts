@@ -31,7 +31,7 @@ Nobody else sees your notes.
 - \`/note ann -delete\`: deletes it
 
 ## /notes
-There you can search, change and delete them.
+There you can search, change and delete them. Leaving the text blank when you change a note deletes it.
 - \`/notes\`: lists them all
 - \`/note ann Likes cats and chess\`: makes a new one
 `);
@@ -54,11 +54,24 @@ const isHere = (network, nick) => network.conversations.some(c => c.person(nick)
 // Someone who is here without that account may be somebody else, and gets a note of their own.
 const findToChange = (network, nick) => find(network, nick) ?? (isHere(network, nick) ? undefined : findUnsure(network, nick));
 
-const keep = (network, nick, text) => {
-  const old = findToChange(network, nick);
+const editing = (network, nick) => ({ old: findToChange(network, nick), account: accountOf(network, nick) });
+// Another edit can finish while the question is open. Don't put two notes under one name.
+const changed = (key, nick, account, old) => {
+  const network = applecat.network(key);
+  const taken = notes.some(n => n !== old && n.network === key && (account
+    ? n.account?.toLowerCase() === account.toLowerCase()
+    : !n.account && (network?.same(n.nick, nick) ?? n.nick === nick)));
+  if (taken) {
+    applecat.speak(`The note on ${nick} changed while you were writing. Your change wasn't saved`);
+  }
+
+  return taken;
+};
+
+const keep = (network, nick, text, { old, account } = editing(network, nick)) => {
   notes = notes.filter(n => n !== old);
   if (text) {
-    notes.push({ network: network.key, title: network.name, nick, account: accountOf(network, nick) ?? old?.account ?? null, text, at: Date.now() });
+    notes.push({ network: network.key, title: network.name, nick, account: account ?? old?.account ?? null, text, at: Date.now() });
   }
 
   save();
@@ -72,11 +85,17 @@ const list = applecat.list("Notes on people", {
   several: true,
   buttons: {
     "_Change": { async run([row]) {
-      const answer = await applecat.ask(`Note on ${row.note.nick}`, { text: { about: "Note", default: row.note.text, lines: true } });
-      if (answer) {
-        row.note.text = answer.text.replace(/\s*\n\s*/g, " ").trim() || row.note.text;
+      const answer = await applecat.ask(`Note on ${row.note.nick}`, { text: { about: "Note (blank for none)", default: row.note.text, lines: true } });
+      if (answer && !changed(row.note.network, row.note.nick, row.note.account, row.note)) {
+        const text = answer.text.replace(/\s*\n\s*/g, " ").trim();
+        notes = notes.filter(n => n !== row.note);
+        if (text) {
+          notes.push({ ...row.note, text, at: Date.now() });
+        }
+
         save();
         show();
+        applecat.speak(text ? `Kept a note on ${row.note.nick}` : `No note on ${row.note.nick}`);
       }
     } },
     "_Delete": { run(rows) {
@@ -154,10 +173,10 @@ applecat.action("edit_note", {
   menu: "nick",
   isFor: ({ nick, conversation }) => Boolean(nick && conversation),
   async run({ nick, conversation }) {
-    const old = findToChange(conversation.network, nick);
-    const answer = await applecat.ask(`Note on ${nick}`, { text: { about: "Note (blank for none)", default: old?.text ?? "", lines: true } });
-    if (answer) {
-      keep(conversation.network, nick, answer.text.replace(/\s*\n\s*/g, " ").trim());
+    const note = editing(conversation.network, nick);
+    const answer = await applecat.ask(`Note on ${nick}`, { text: { about: "Note (blank for none)", default: note.old?.text ?? "", lines: true } });
+    if (answer && !changed(conversation.network.key, nick, note.account ?? note.old?.account, note.old)) {
+      keep(conversation.network, nick, answer.text.replace(/\s*\n\s*/g, " ").trim(), note);
       applecat.speak(answer.text.trim() ? `Kept a note on ${nick}` : `No note on ${nick}`);
     }
   },
