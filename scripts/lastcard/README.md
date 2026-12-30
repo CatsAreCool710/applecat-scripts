@@ -63,7 +63,9 @@ Some rules have more to say: "red 5 blue 5" or "all 5" plays several at once, an
 
 `/lastcard cards` opens the window with your cards for this game too, so that you can play with Enter.
 
-Who doesn't answer in 45 seconds takes a card, and the second time leaves the game.
+Who doesn't answer in 45 seconds takes a card, and the second time leaves the game. With 8 players or more a turn is a little longer, so that everyone's notices arrive.
+
+Chance decides who goes first in a channel.
 
 ## Two-sided cards
 
@@ -110,7 +112,7 @@ Points are the number of a card, 20 for one with a sign, and 50 for a wild. Who 
 
 These go after `/lastcard`, one or more, to start a game with them, such as `/lastcard time 60 join 40`. While a game is on, the same changes them for it, and the channel is told. When you play alone there is no limit.
 
-- **time 60**: Seconds for each turn. `time 0` is no limit, and then `/lastcard next` goes on without someone.
+- **time 60**: Seconds for each turn. It is never less than 10 and 5 more for each player, so that the notices arrive. `time 0` is no limit, and then `/lastcard next` goes on without someone.
 - **pass 20**: Seconds to play or pass after drawing. `pass 0` is as long as a turn.
 - **join 40**: Seconds to join before the cards come.
 - **pause 20**: Seconds between rounds, in a game for points.
@@ -215,7 +217,7 @@ They are on a page of their own in the settings, sorted on tabs, and `/set lastc
 
 - **How many play against you** (`lastcard.others`): 2 unless you change it. 1; 2; 3; 4; 5; 6; 7; 8; 9
 - **How well AppleCat plays, also with a channel** (`lastcard.level`): normal unless you change it. easy is easy; normal is normal; hard is hard
-- **Choosing the color of a wild card in the window** (`lastcard.colors`): rows unless you change it. rows is each color is a row in the list; ask is a window asks after you chose the card
+- **Choosing the color of a wild card in the window** (`lastcard.choosing`): rows unless you change it. rows is each color is a row in the list; ask is a window asks after you chose the card
 - **Order of your cards in the window, also with a channel** (`lastcard.order`): fits unless you change it. fits is those that fit first; color is by color; kind is by number or sign
 - **Keep the game, so that it goes on after AppleCat was closed** (`lastcard.keeps`): off unless you change it
 - **Time between moves when you watch AppleCat play** (`lastcard.watching`): 6 unless you change it. 0 is until you choose Next move; 2 is 2 seconds; 3 is 3 seconds; 4 is 4 seconds; 5 is 5 seconds; 6 is 6 seconds; 8 is 8 seconds; 10 is 10 seconds; 15 is 15 seconds; 20 is 20 seconds; 30 is 30 seconds
@@ -239,7 +241,7 @@ They are on a page of their own in the settings, sorted on tabs, and `/set lastc
 - **AppleCat plays too** (`lastcard.fill`): 0 unless you change it. 0 is only when nobody else joins; 3 is until there are 3 players; 4 is until there are 4 players; 5 is until there are 5 players; 6 is until there are 6 players; 8 is until there are 8 players; 10 is until there are 10 players
 - **Tell the channel how to play when someone there says last card help during a game** (`lastcard.helps`): on unless you change it
 - **Who can start a game, by saying last card start** (`lastcard.starters`): me unless you change it. me is only you; known is everyone, in channels where you started one since AppleCat was opened; ops is you and the operators, in all your channels; all is everyone, in all your channels
-- **Show cards in their colors to those who see the channel, with the same words** (`lastcard.inked`): off unless you change it
+- **Show cards in their colors to those who see the channel, with the same words** (`lastcard.colors`): off unless you change it. Some channels don't let colored messages through, so leave it off there
 
 ## License
 

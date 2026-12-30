@@ -202,6 +202,36 @@ public sealed partial class ScriptTests
         Assert.False(await Type(t, "/lastcard again", cats));
     }, "time >= 20 ? 0.6 : time > 0 ? 0.1 : 0.01"));
 
+    /// <summary>A place belongs to a person. Whoever takes the nick of a player who left doesn't get their cards.</summary>
+    [Fact]
+    public void A_nick_of_someone_who_left_lastcard_keeps_no_cards() => OneThread.Run(() => WithLastcard(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set lastcard.deal 3"));
+        Assert.True(await Type(t, "/deck r5 r9 g1 b2 b3 b4 r1 r2 y4 r6 y5 y6 y7 y8", cats));
+        Assert.True(await Type(t, "/lastcard", cats));
+        await says("#cats", LastcardStart + ".*");
+        await Said(t, server, cats, "alice in", "bob in");
+        await Until(t, () => { _ = Type(t, "/known", cats); return Last(t) == "[[\"me\",\"alice\",\"bob\"]]"; }, "alice and bob");
+        Assert.True(await Type(t, "/lastcard next", cats));
+        await says("alice", @"Your cards\. Blue: 2, 3 and 4\.");
+        await says("bob", @"Your cards\. Red: 1 and 2\. Yellow: 4\.");
+        await says("#cats", ".*me, your turn on red 6\\.");
+        await server.Send(":alice!a@h PART #cats", ":bob!b@h NICK alice");
+        await says("#cats", @"bob is now alice\. The earlier player called alice has left the game\.");
+        await Until(t, () => { _ = Type(t, "/known", cats); return Last(t) == "[[\"me\",\"alice\"]]"; }, "one alice");
+        Assert.True(await Type(t, "/lastcard play red 5", cats));
+        await says("#cats", @"me plays red 5, with 2 cards left\. alice, your turn on red 5\.");
+        await says("alice", @"You can play red 1 and red 2\. The others don't fit\. Yellow: 4\.");
+    }));
+
+    /// <summary>With many players there is time for the notices, whatever the settings say.</summary>
+    [Fact]
+    public void A_turn_of_lastcard_leaves_time_for_notices() => OneThread.Run(async () => Assert.Equal("[20,30,60,0,10,20]", await InLastcard("""
+        const people = n => Array.from({ length: n }, () => ({ isBot: false }));
+        const its = (n, time, pass = 0) => ({ times: { time, pass }, seats: [...people(n), { isBot: true }] });
+        return [turnSeconds(its(2, 10)), turnSeconds(its(4, 20)), turnSeconds(its(10, 45)), turnSeconds(its(3, 0)), passSeconds(its(2, 45, 5)), passSeconds(its(2, 45, 20))];
+        """)));
+
     /// <summary>Others can only start a game when the settings say so.</summary>
     [Fact]
     public void Others_can_start_lastcard_when_they_may() => OneThread.Run(() => WithLastcard(async (t, server, cats, says) =>
@@ -252,7 +282,7 @@ public sealed partial class ScriptTests
     public void Lastcard_can_show_its_cards_in_color() => OneThread.Run(() => WithLastcard(async (t, server, cats, says) =>
     {
         Assert.True(await Type(t, "/set lastcard.deal 3"));
-        Assert.True(await Type(t, "/set lastcard.inked on"));
+        Assert.True(await Type(t, "/set lastcard.colors on"));
         Assert.True(await Type(t, "/deck +4 r9 g1 r2 b3 wild r1 y1 y2 y3 y4 y5 y6 y7 y8", cats));
         Assert.True(await Type(t, "/lastcard", cats));
         await says("#cats", LastcardStart + ".*");
@@ -392,7 +422,7 @@ public sealed partial class ScriptTests
             await playRow(row);
             color = /chooses? (\w+)|choose (\w+)/.exec(game.last ?? "")?.slice(1).find(c => c) ?? "";
             return [rows, asked.slice(0, 3), color, late];
-            """, "lastcard.colors ask"));
+            """, "lastcard.choosing ask"));
 
         // After the end there is a row for a new game, and one with other rules asks which.
         Assert.Equal("""
@@ -709,6 +739,8 @@ public sealed partial class ScriptTests
     [InlineData("sevens", "r7 r1 b2 r8 g8 g9 r5 y1 y2 y3", "r7", "You play red 7, with 2 cards left. You swap hands with AppleCat. You have 3 cards and AppleCat has 2 cards now. AppleCat plays red 1, with 1 card left. *")]
     [InlineData("together number", "r5 b5 g1 b8 g8 g9 r3 y1 y2 y3", "all_5", "You play red 5 and blue 5, with 1 card left. *")]
     [InlineData("together same", "r5 r5 g1 r8 g8 g9 r3 y1 y2 y3", "all_red_5", "You play red 5 and red 5, with 1 card left. *")]
+    [InlineData("together number", "g1 g2 g3 b1 b2 b3 r5 r1 y2 y3 y4", "draw r7_r7", "You get red 1, which fits. * Problem: You don't have such cards")]
+    [InlineData("together same", "r5 r5 g1 b8 g8 g9 r3 y1 y2 y3", "all_blue_5", "Problem: You don't have such cards")]
     [InlineData("everyones 2", "red_skip_everyone r1 g1 r8 g8 g9 r3 y1 y2 y3", "red_skip_everyone", "You play red skip everyone, with 2 cards left. Everyone else misses a turn. Your turn on red skip everyone. *")]
     [InlineData("discards 2", "red_discard_all r1 r2 g1 r8 g8 g9 g7 r3 y1 y2 y3", "red_discard_all", "You play red discard all, with 1 card left. 2 other cards of that color go too. *")]
     [InlineData("sixes 2", "+6 r1 r2 b1 b2 b3 r3 y1 y2 y3 y4 y5 y6 y7", "+6_green", "You play a wild draw six and choose green, with 2 cards left. AppleCat takes 6 cards and misses a turn. *")]

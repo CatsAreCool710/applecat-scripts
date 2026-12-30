@@ -107,9 +107,10 @@ lastcard lastcard.calling
 lastcard lastcard.calling = always
 lastcard lastcard.calling = catch
 lastcard lastcard.calling = off
+lastcard lastcard.choosing
+lastcard lastcard.choosing = ask
+lastcard lastcard.choosing = rows
 lastcard lastcard.colors
-lastcard lastcard.colors = ask
-lastcard lastcard.colors = rows
 lastcard lastcard.deal
 lastcard lastcard.deal = 10
 lastcard lastcard.deal = 12
@@ -189,7 +190,6 @@ lastcard lastcard.fours = 4
 lastcard lastcard.fours = 6
 lastcard lastcard.fours = 8
 lastcard lastcard.helps
-lastcard lastcard.inked
 lastcard lastcard.joining
 lastcard lastcard.joining = 10
 lastcard lastcard.joining = 120

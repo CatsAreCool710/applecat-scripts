@@ -3,7 +3,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 11
-// @uses game_functions 1.0.0
+// @uses game_functions 1.1.0
 // @group Channel games
 // @apps gui cli
 // @file turn.wav Sound of your turn; made for this script; GPL-3.0-or-later
@@ -24,12 +24,12 @@ While a game is on, messages in that channel that are only in, out, draw, pass, 
 - \`/set lastcard.stacking any\`: draw cards can be answered with draw cards, in all your games. Every rule is a setting like this
 - \`/set lastcard.points 500\`: always plays rounds, until someone has 500 points
 - \`/set lastcard.starters known\`: others can start a game too, by saying last card start, in channels where you did since AppleCat was opened. \`all\` is for every channel, \`ops\` for its operators only, and \`me\` only for you
-- \`/set lastcard.inked on\`: the channel sees the names of cards on a background of their color
+- \`/set lastcard.colors on\`: the channel sees the names of cards on a background of their color. Some channels don't let colored messages through, so leave it off there
 - \`/set lastcard.keeps on\`: a game against AppleCat goes on after AppleCat was closed
 - \`/set lastcard.sounds some\`: plays a sound for last card, for draw cards and skips against you, and at the end. \`all\` does for your turn too
 - \`/set lastcard.scores on\`: remembers who has won how many games, for \`/lastcard scores\`
 - \`/set lastcard.tasks 2\`: puts two wild task cards in the deck, which ask something of everyone. \`/set lastcard.task joke\` asks for a joke
-- \`/set lastcard.colors ask\`: after a wild card, a window asks for the color
+- \`/set lastcard.choosing ask\`: after a wild card, a window asks for the color
 See: eights, blackjack, tribes
 
 ## /lastcard
@@ -132,7 +132,7 @@ const taskNow = () => {
 };
 const others = applecat.setting("others", { tab: "Against AppleCat", about: "How many play against you", default: "2", choices: Object.fromEntries(Array.from({ length: mostPlayers - 1 }, (_, i) => [i + 1, String(i + 1)])) });
 const level = applecat.setting("level", { tab: "Against AppleCat", about: "How well AppleCat plays, also with a channel", default: "normal", choices: { easy: "Easy", normal: "Normal", hard: "Hard" } });
-const colorsBy = applecat.setting("colors", { tab: "Against AppleCat", about: "Choosing the color of a wild card in the window", default: "rows", choices: { rows: "Each color is a row in the list", ask: "A window asks after you chose the card" } });
+const colorsBy = applecat.setting("choosing", { tab: "Against AppleCat", about: "Choosing the color of a wild card in the window", default: "rows", choices: { rows: "Each color is a row in the list", ask: "A window asks after you chose the card" } });
 const orderBy = applecat.setting("order", { tab: "Against AppleCat", about: "Order of your cards in the window, also with a channel", default: "fits", choices: { fits: "Those that fit first", color: "By color", kind: "By number or sign" } });
 const keeps = applecat.setting("keeps", { tab: "Against AppleCat", about: "Keep the game, so that it goes on after AppleCat was closed", default: false });
 const watching = applecat.setting("watching", { tab: "Against AppleCat", about: "Time between moves when you watch AppleCat play", default: "6", choices: { 0: "Until you choose Next move", ...numbered("second", 2, 3, 4, 5, 6, 8, 10, 15, 20, 30) } });
@@ -152,7 +152,7 @@ const misses = applecat.setting("misses", { tab: "With a channel", about: "Who d
 const fill = applecat.setting("fill", { tab: "With a channel", about: "AppleCat plays too", default: "0", choices: { 0: "Only when nobody else joins", ...Object.fromEntries([3, 4, 5, 6, 8, 10].map(n => [n, `Until there are ${n} players`])) } });
 const helps = applecat.setting("helps", { tab: "With a channel", about: "Tell the channel how to play when someone there says last card help during a game", default: true });
 const starters = applecat.setting("starters", { tab: "With a channel", about: "Who can start a game, by saying last card start", default: "me", choices: { me: "Only you", known: "Everyone, in channels where you started one since AppleCat was opened", ops: "You and the operators, in all your channels", all: "Everyone, in all your channels" } });
-const inked = applecat.setting("inked", { tab: "With a channel", about: "Show cards in their colors to those who see the channel, with the same words", default: false });
+const showsColors = applecat.setting("colors", { tab: "With a channel", about: "Show cards in their colors to those who see the channel, with the same words", default: false });
 
 // The words for a time in the command. Nobody can play in less than 5 seconds.
 const timeWords = { time: seconds, pass: passing, join: joining, pause, warning };
@@ -266,7 +266,7 @@ const longFirst = names => names.slice().sort((a, b) => b.length - a.length).joi
 const cardWords = new RegExp(`\\b(?:(${allColors.join("|")}|wild): [^.:]+\\.|(${allColors.join("|")}) (?:${longFirst(plainKinds)})|(${longFirst(Object.keys(wildKinds))})|(?<=\\b(?:chooses|on|takes) )(${allColors.join("|")}))(?![\\p{L}\\p{N}])`, "giu");
 const inkOf = text => text.replace(cardWords, (found, group, card, wild, chosen) => `\x03${inks[(card || chosen || group || "wild").toLowerCase()]}${found}\x0f`);
 // Each color of a hand is a sentence of its own then, so that no message is cut inside one.
-const inColor = sentences => inked.value ? sentences.flatMap(s => inkOf(s).split(/(?<=\x0f) (?=\x03)/)) : sentences;
+const inColor = sentences => showsColors.value ? sentences.flatMap(s => inkOf(s).split(/(?<=\x0f) (?=\x03)/)) : sentences;
 const worth = card => isDigit(card) ? Number(card.kind) : isWild(card) ? 50 : 20;
 // The color that someone has most of, for a wild card played without saying which.
 const bestColor = (game, cards) => {
@@ -398,6 +398,8 @@ const games = channelGames({
   command: "lastcard",
   calls: ["last card"],
   people: ["seats"],
+  seats: "seats",
+  replaced: (game, player) => leave(game, player),
   // Who is behind a bridge isn't in the channel, and would lose the place when the cards come.
   bridged: false,
   // Everything else is left alone.
@@ -410,9 +412,9 @@ const games = channelGames({
       games.soon(game, () => act(game, word, wanted, { key, nick, isYou: isOwn, isTurn }));
     }
   },
-  help: game => howToPlay(game.times.time, game.rules),
+  help: game => howToPlay(turnSeconds(game), game.rules),
   helps: () => helps.value,
-  again: game => game.phase === "play" ? inColor([turnOf(game, game.turn)])[0] : "",
+  again: game => game.phase === "play" ? inColor([turnOf(game, game.turn)]).join(" ") : "",
   ended: game => {
     game.turn = undefined;
     if (game.place === placeAlone) {
@@ -509,7 +511,7 @@ const whisper = (game, player, sentences) => {
   if (game.isAlone) {
     game.heard.push(...sentences.filter(s => s));
   } else if (!player.isBot) {
-    games.whisper(game, player.nick, inColor(sentences.filter(s => s)));
+    games.whisper(game, player, inColor(sentences.filter(s => s)));
   }
 };
 // What someone did wrong. Not again and again, so that nobody can make you flood the network with answers.
@@ -1091,7 +1093,7 @@ const goOn = (game, news, first) => {
       return end(game, news);
     }
 
-    if (!game.isAlone && !player.isBot && !channelOf(game)?.person(player.nick)) {
+    if (!game.isAlone && !player.isBot && !games.here(game, player)) {
       const after = nextOf(game, player);
       news.push(`${player.nick} is gone.`);
       remove(game, player);
@@ -1254,14 +1256,17 @@ const handOf = (game, player) => {
   return good.length === 0 ? [game.penalty > 0 ? "" : `None of your cards fits ${topOf(game)}. Say draw.`, `Your cards. ${byColor(player.cards)}`]
     : [`You can play ${namesOf(good)}.`, ...groups, bad.length > 0 ? `The others don't fit. ${byColor(bad)}` : ""];
 };
+// On the deal, everyone's cards go out before the first player can answer.
+const turnSeconds = game => game.times.time === 0 ? 0 : Math.max(game.times.time, 10 + 5 * game.seats.filter(p => !p.isBot).length);
+const passSeconds = game => game.times.pass === 0 ? turnSeconds(game) : Math.max(game.times.pass, 10);
 const wait = game => {
   if (game.isAlone) {
     return;
   }
 
   applecat.stop(game.timer ?? 0);
-  const { time, pass, warning: left } = game.times;
-  const all = game.turn.hasDrawn && pass > 0 ? pass : time;
+  const left = game.times.warning;
+  const all = game.turn.hasDrawn ? passSeconds(game) : turnSeconds(game);
   if (all > 0) {
     games.time(game, all, () => missed(game), {
       warning: left, warn: () => `${game.turn.nick}, ${count(left, "second")} left. Play a card, or say ${game.turn.hasDrawn ? "pass" : "draw"}.`,
@@ -1453,12 +1458,16 @@ const moveAll = (game, player, { kind, color, cards }, options) => {
     return "Only one card at a time in this game";
   }
 
-  if (player.only || game.offered) {
-    return whyNot(game, player, player.cards.filter(c => c.kind === kind));
-  }
-
   // Without a name for each, those that fit come first.
   const its = player.cards.filter(c => c.kind === kind && !(game.rules.together === "same" && !cards && color && c.color !== color));
+  if (its.length === 0) {
+    return "You don't have such cards";
+  }
+
+  if (player.only || game.offered) {
+    return whyNot(game, player, its);
+  }
+
   const picked = [];
   for (const asked of cards ?? []) {
     const card = its.find(c => !picked.includes(c) && (isWild(c) || c.color === asked.color));
@@ -1508,7 +1517,7 @@ const teamsOf = game => [1, 2].map(t => `Team ${t} is ${namesIn(game, game.seats
 const deal = game => {
   const news = [];
   if (!game.isAlone) {
-    game.seats = game.seats.filter(p => p.isBot || channelOf(game)?.person(p.nick));
+    game.seats = game.seats.filter(p => p.isBot || games.here(game, p));
   }
 
   if (!game.isWatched && game.seats.every(p => p.isBot)) {
@@ -1522,6 +1531,11 @@ const deal = game => {
     const wasAlone = game.seats.length === 1;
     const added = seatBots(game, isFirst ? Math.max(2, Number(fill.value)) : 2);
     news.push(added.length === 0 ? "" : added.length === 1 ? `${wasAlone && isFirst ? "Nobody else joined, so " : ""}${added[0]} plays too.` : `${join(added)} are played by AppleCat.`);
+  }
+
+  // Later rounds have a rule for who begins.
+  if (isFirst && !game.isAlone) {
+    game.seats = shuffle(game.seats);
   }
 
   if (isFirst && game.rules.teams) {
@@ -1557,6 +1571,10 @@ const deal = game => {
     case "draw two":
       Object.assign(game, { penalty: 2, lastDraw: 2 });
       break;
+  }
+
+  if (!game.isAlone && isFirst && turnSeconds(game) > game.times.time) {
+    news.push(`With ${game.players.length} players a turn has at least ${turnSeconds(game)} seconds.`);
   }
 
   // Everyone can think already while the first one plays.
@@ -1622,7 +1640,7 @@ const mine = run => {
     return;
   }
 
-  const problem = run(game, you);
+  const problem = games.whyWait(game) ?? run(game, you);
   if (problem) {
     applecat.speak(problem);
   }
@@ -1746,8 +1764,8 @@ const changeTimes = (game, changed) => {
   }
 
   const news = [
-    changed.time === undefined ? "" : changed.time === 0 ? "There is no time limit for a turn now." : `There are ${count(changed.time, "second")} for each turn now.`,
-    changed.pass === undefined ? "" : changed.pass === 0 ? "After drawing there is as much time as for a turn." : `After drawing there are ${count(changed.pass, "second")} to play or pass.`,
+    changed.time === undefined ? "" : changed.time === 0 ? "There is no time limit for a turn now." : `There are ${count(turnSeconds(game), "second")} for each turn now.`,
+    changed.pass === undefined ? "" : changed.pass === 0 ? "After drawing there is as much time as for a turn." : `After drawing there are ${count(passSeconds(game), "second")} to play or pass.`,
     until ? `The cards come in ${count(until, "second")}.` : "",
     !until && changed.pause !== undefined ? `There are ${count(changed.pause, "second")} between rounds.` : "",
     changed.warning === undefined ? "" : changed.warning === 0 ? "Nobody is told when the time is nearly up." : `You are told when ${count(changed.warning, "second")} are left.`,
@@ -1835,6 +1853,7 @@ const helpPage = () => `# How to play Last Card
 Be the first to get rid of all your cards.
 
 - Everyone gets 7 cards, and only you know your own. One card lies on the table.
+- Chance decides who goes first in a channel. Against AppleCat alone, you start.
 - On your turn, play a card with the same color as the last one, or the same number or sign. On red 5 goes any red card, and any 5.
 - When you can't play, or don't want to, draw a card. If it fits you can play it at once, or pass.
 - Skip: the next one misses a turn.
@@ -1884,14 +1903,14 @@ People say these as ordinary messages, with nothing else in them. You can too.
 - challenge: whoever played a wild draw four had the right color
 - out: leave the game
 
-The others get their cards in a private notice from you, and AppleCat doesn't show you those. ${Number(seconds.value) > 0 ? `There are ${count(Number(seconds.value), "second")} for each turn.` : "There is no limit for a turn, so \`/lastcard next\` goes on without someone."}
+The others get their cards in a private notice from you, and AppleCat doesn't show you those. ${Number(seconds.value) > 0 ? `There are ${count(Number(seconds.value), "second")} for each turn, or more when many play.` : "There is no limit for a turn, so \`/lastcard next\` goes on without someone."}
 
 ## Times
 
 Put these after \`/lastcard\`, one or more, to start a game with them. While a game is on, the same changes them for it. Alone there is no limit.
 
-- time 60: seconds for each turn. time 0 is no limit
-- pass 20: seconds to play or pass after drawing. pass 0 is as long as a turn
+- time 60: seconds for each turn. It is never less than 10 and 5 more for each player, so that the notices arrive. time 0 is no limit
+- pass 20: seconds to play or pass after drawing, at least 10. pass 0 is as long as a turn
 - join 40: seconds to join before the cards come
 - pause 20: seconds between rounds
 - warning 10: how many seconds before the end people are told. warning 0 is no warning
@@ -1927,6 +1946,22 @@ With several cards at once, say red 5 blue 5, or all 5. One that fits comes firs
 Points are the number of a card, 20 for one with a sign, and 50 for a wild.
 `;
 
+const leave = (game, player, text) => {
+  const next = game.turn === player ? nextOf(game, player) : game.turn;
+  remove(game, player);
+  if (game.phase === "play" && (next !== game.turn || ending(game))) {
+    if (text) {
+      goOn(game, [text], next);
+    } else {
+      // The channel gets the new nick after the event.
+      games.soon(game, () => goOn(game, [], next));
+    }
+  } else if (text && game.phase === "play") {
+    tell(game, [text]);
+  }
+
+  refresh(game);
+};
 const act = (game, word, wanted, { key, nick, isYou, isTurn }) => {
   const seated = game.seats.find(p => p.key === key);
   const player = game.phase === "play" ? game.players.find(p => p.key === key) : null;
@@ -1937,16 +1972,7 @@ const act = (game, word, wanted, { key, nick, isYou, isTurn }) => {
       tell(game, [isLate ? "Nobody can join any more, since the teams are made." : `There is room for ${count(mostPlayers, "player")}, and they are all here.`]);
     }
   } else if (word === "out" && seated) {
-    const next = game.turn === seated ? nextOf(game, seated) : game.turn;
-    remove(game, seated);
-    const news = [`${nick} leaves the game.`];
-    if (game.phase === "play" && (next !== game.turn || ending(game))) {
-      goOn(game, news, next);
-    } else if (game.phase === "play") {
-      tell(game, news);
-    }
-
-    refresh(game);
+    leave(game, seated, `${nick} leaves the game.`);
   } else if (player && wanted) {
     if (wanted.isLastCard) {
       // Many people say it when nobody has to.
@@ -1978,7 +2004,7 @@ const inMine = (where, wanted) => {
     return "There is no game here";
   }
 
-  const problem = move(game, you, wanted);
+  const problem = games.whyWait(game) ?? move(game, you, wanted);
   speakNow(game);
   return problem;
 };
@@ -2061,7 +2087,11 @@ const alone = ({ rules: text }) => {
   }
 
   view(game);
-  applecat.after(1, () => applecat.speak(stateOf(game)));
+  applecat.after(1, () => {
+    if (isPlaying(game)) {
+      applecat.speak(stateOf(game));
+    }
+  });
 };
 const watch = ({ rules: text }) => {
   const words = (text ?? "").toLowerCase().split(/\s+/).filter(w => w);
@@ -2081,10 +2111,19 @@ const watch = ({ rules: text }) => {
   }
 
   view(game);
-  applecat.after(1, () => applecat.speak(stateOf(game)));
+  applecat.after(1, () => {
+    if (isPlaying(game)) {
+      applecat.speak(stateOf(game));
+    }
+  });
   rouse(game);
 };
 const goNext = inChannel(game => {
+  const problem = games.whyWait(game);
+  if (problem) {
+    return problem;
+  }
+
   if (game.phase === "play") {
     missed(game);
   } else {
@@ -2106,7 +2145,7 @@ applecat.command("lastcard", {
   words: { NICK: { one: true } },
   complete: ws => {
     const before = ws.at(-2)?.toLowerCase() ?? "";
-    return Object.hasOwn(rules, before) && rules[before].choices ? Object.keys(rules[before].choices) : ws.length > 1 && /^(play|catch|help|new|cards|draw|call|challenge|hint|next|again|scores|stop|settings)$/.test(ws[0].toLowerCase()) ? null : everyWord;
+    return Object.hasOwn(rules, before) && rules[before].choices ? Object.keys(rules[before].choices) : ws.length > 1 && /^(play|catch|help|new|cards|draw|call|challenge|hint|next|again|scores|stop|settings)$/.test(ws[1].toLowerCase()) ? null : everyWord;
   },
   forms: {
     "": { about: "starts a game here, or tells that there is one", run: start },
@@ -2150,7 +2189,7 @@ applecat.command("lastcard", {
       }
 
       const game = here(where);
-      howToPlay(game?.times.time ?? timesOf().time, game?.rules ?? wantedOf().rules).forEach(m => where.say(m));
+      howToPlay(game ? turnSeconds(game) : timesOf().time, game?.rules ?? wantedOf().rules).forEach(m => where.say(m));
     } },
     "RULES": { about: "starts one with these rules or times, such as stacking any sevens time 60", run: start },
   },
