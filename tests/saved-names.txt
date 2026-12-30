@@ -67,6 +67,7 @@ emotes /tableflip
 emotes /unflip
 finduser /clones
 finduser /find_user
+finduser /user_clones
 follow /follow
 fortune /fortune
 fuu /freakout
