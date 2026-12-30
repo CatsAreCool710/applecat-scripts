@@ -36,13 +36,22 @@ public sealed partial class ScriptTests
     });
 
     /// <summary>A channel with a game in it. Each round has the cards that <c>/deck</c> was told, first two for each player in turn, then two for the dealer.</summary>
-    private async Task WithBlackjack(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 0 ? 100 : 0.01", string people = "alice bob carol", TimeProvider? clock = null)
+    private async Task WithBlackjack(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 0 ? 100 : 0.01", string people = "alice bob carol", TimeProvider? clock = null, bool waitsForJoin = false)
     {
         using var server = new ScriptedServer();
         await using var t = App(server.Config("#cats"), server, clock);
         Install(t, "blackjack", $$"""
             const real = applecat.after;
-            applecat.after = (time, run) => real({{timers}}, run);
+            let atTable;
+            applecat.after = (time, run) => {
+              if ({{(waitsForJoin ? "true" : "false")}} && time === 20) {
+                atTable = run;
+                return 0;
+              }
+
+              return real({{timers}}, run);
+            };
+            applecat.command("deal", () => { atTable(); });
             let passed = 0;
             const start = Date.now();
             Date.now = () => start + passed;
@@ -194,6 +203,8 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, "/blackjack 2 time 45", cats));
         await says(BlackjackStart);
         await Said(t, server, cats, "alice in");
+        await AtTable(t, cats, "me and alice are at the table.");
+        Assert.True(await Type(t, "/deal", cats));
         await says(@"Round 1 of 2\. The dealer shows 10\. me has 8 and 5, 13\. alice has 9 and 2, 11\. me, you have 13\. Hit or stay\?");
         await says("me, 10 seconds left. Hit or stay.");
         await says(@"me didn't answer, stays with 13, and leaves the table after this round\. alice, you have 11\. Hit or stay\?");
@@ -201,7 +212,7 @@ public sealed partial class ScriptTests
         await says(@"alice didn't answer, stays with 11, and leaves the table after this round\. The dealer has 10 and 6, 16, takes 10, and goes over with 26\. me and alice win\. Round 2 .*");
         await says(@"Nobody is at the table, so the game is over\. Points: me 1 and alice 1\.");
         Assert.False(await Type(t, "/blackjack again", cats));
-    }, "time > 15 ? 0.6 : time > 0 ? 0.1 : 0.01"));
+    }, "time > 15 ? 0.6 : time > 0 ? 0.1 : 0.01", waitsForJoin: true));
 
     [Fact]
     public void Who_is_gone_does_not_hold_up_blackjack() => OneThread.Run(() => WithBlackjack(async (t, server, cats, says) =>
