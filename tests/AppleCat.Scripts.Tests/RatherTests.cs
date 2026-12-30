@@ -33,10 +33,10 @@ public sealed partial class ScriptTests
     public void What_rather_cannot_do_is_told(string typed, string expected) => Commands_answer("rather", typed, expected, isDone: false);
 
     /// <summary>A channel with a game in it, whose clock only goes on with /pass SECONDS.</summary>
-    private async Task WithRather(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 2 ? 100 : 0.01")
+    private async Task WithRather(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 2 ? 100 : 0.01", TimeProvider? clock = null)
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, clock);
         Install(t, "rather", $$"""
             const real = applecat.after;
             applecat.after = (time, run) => real({{timers}}, run);
@@ -299,12 +299,17 @@ public sealed partial class ScriptTests
         await says(RatherStart);
         await Said(t, server, cats, "bob Rather  help?", "alice rather help");
         await says(Help);
+        Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
+        await Said(t, server, cats, "bob rather help");
+        await says(Help);
         Assert.True(await Type(t, "/set rather.helps off", cats));
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         await Said(t, server, cats, "bob rather help");
         Assert.True(await Type(t, "/rather stop", cats));
         await says(@"The game was stopped\.");
-    }));
+    }, clock: new HelpClock()));
 
     /// <summary>What a piece of the script gives, as JSON.</summary>
     private async Task<string> InRather(string run, string? first = null)

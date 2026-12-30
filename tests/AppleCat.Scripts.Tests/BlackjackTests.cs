@@ -36,10 +36,10 @@ public sealed partial class ScriptTests
     });
 
     /// <summary>A channel with a game in it. Each round has the cards that <c>/deck</c> was told, first two for each player in turn, then two for the dealer.</summary>
-    private async Task WithBlackjack(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 0 ? 100 : 0.01", string people = "alice bob carol")
+    private async Task WithBlackjack(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 0 ? 100 : 0.01", string people = "alice bob carol", TimeProvider? clock = null)
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, clock);
         Install(t, "blackjack", $$"""
             const real = applecat.after;
             applecat.after = (time, run) => real({{timers}}, run);
@@ -271,12 +271,17 @@ public sealed partial class ScriptTests
         await says(BlackjackStart);
         await Said(t, server, cats, "bob Blackjack  help?", "alice blackjack help");
         await says(Help);
+        Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
+        await Said(t, server, cats, "bob blackjack help");
+        await says(Help);
         Assert.True(await Type(t, "/set blackjack.helps off", cats));
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         await Said(t, server, cats, "bob blackjack help");
         Assert.True(await Type(t, "/blackjack stop", cats));
         await says(@"The game was stopped\.");
-    }));
+    }, clock: new HelpClock()));
 
     /// <summary>What a piece of the script gives, as JSON.</summary>
     private async Task<string> InBlackjack(string run)

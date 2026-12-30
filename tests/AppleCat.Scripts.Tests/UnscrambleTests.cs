@@ -161,7 +161,7 @@ public sealed partial class ScriptTests
     public void Unscramble_tells_how_to_play_it() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, new HelpClock());
         Install(t, "unscramble", """
             const real = applecat.after;
             applecat.after = (time, run) => real(time > 5 ? 100 : 0.01, run);
@@ -210,9 +210,11 @@ public sealed partial class ScriptTests
         await Until(t, () => cats.Lines.Any(l => l.Sender == "alice" && l.Text == "unscramble help"), "Alice's request for help");
         Assert.False(await Type(t, "/unscramble scores", cats));
         Assert.True(await Type(t, "/pass", cats));
+        PassHelpLimit(t);
         await server.Send(":alice!a@h PRIVMSG #cats :unscramble help me", ":alice!a@h PRIVMSG #cats :unscramble help");
         await Says(Help.Replace("30", "45", StringComparison.Ordinal));
         Assert.True(await Type(t, "/pass", cats));
+        PassHelpLimit(t);
         Assert.True(await Type(t, "/set unscramble.helps off", cats));
         await server.Send(":bob!b@h PRIVMSG #cats :unscramble help", ":bob!b@h PRIVMSG #cats :that is all");
         await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("that is all", StringComparison.Ordinal)), "the last message");

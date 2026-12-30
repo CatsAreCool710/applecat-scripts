@@ -51,6 +51,18 @@ public sealed partial class ScriptTests : IDisposable
             Task.FromException<HttpResponseMessage>(new HttpRequestException("There are no websites in tests"));
     }
 
+    // The short timers for sending replies must keep running between two calls of /pass.
+    private sealed class HelpClock : TimeProvider
+    {
+        private long _passed;
+
+        public override long GetTimestamp() => base.GetTimestamp() + _passed;
+
+        public void PassLimit() => _passed += 31 * TimestampFrequency;
+    }
+
+    private static void PassHelpLimit(TestApp t) => Assert.IsType<HelpClock>(t.App.Clock).PassLimit();
+
     private TestApp App(NetworkConfig? config = null, ScriptedServer? server = null, TimeProvider? clock = null) =>
         new(config, clock: clock, folder: Path.Combine(_folder, "data"), web: new NoWeb()) { Server = server };
 

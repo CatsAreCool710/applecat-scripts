@@ -32,10 +32,10 @@ public sealed partial class ScriptTests
     /// A channel with a game in it, whose server sends back what we say. <c>/deck</c> has the cards of each player in turn,
     /// then the first one on the table, then those to take.
     /// </summary>
-    private async Task WithEights(Func<TestApp, ScriptedServer, Conversation, Func<string, string, Task>, Task> play, string timers = "time > 0 ? 100 : 0.01", string people = "alice bob carol")
+    private async Task WithEights(Func<TestApp, ScriptedServer, Conversation, Func<string, string, Task>, Task> play, string timers = "time > 0 ? 100 : 0.01", string people = "alice bob carol", TimeProvider? clock = null)
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, clock);
         Install(t, "eights", $$"""
             const real = applecat.after;
             const running = new Map();
@@ -386,12 +386,17 @@ public sealed partial class ScriptTests
         await says("#cats", EightsStart);
         await Said(t, server, cats, "bob Eights  help?", "alice eights help");
         await says("#cats", Help);
+        Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
+        await Said(t, server, cats, "bob eights help");
+        await says("#cats", Help);
         Assert.True(await Type(t, "/set eights.helps off", cats));
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         await Said(t, server, cats, "bob eights help");
         Assert.True(await Type(t, "/eights stop", cats));
         await says("#cats", @"The game was stopped\.");
-    }));
+    }, clock: new HelpClock()));
 
     /// <summary>What a piece of the script gives, as JSON.</summary>
     private async Task<string> InEights(string run)

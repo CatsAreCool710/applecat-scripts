@@ -53,10 +53,10 @@ public sealed partial class ScriptTests
     });
 
     /// <summary>A channel with a game in it, whose clock only goes on with /pass SECONDS.</summary>
-    private async Task WithChain(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 5 ? 100 : 0.01", bool checks = false)
+    private async Task WithChain(Func<TestApp, ScriptedServer, Conversation, Func<string, Task>, Task> play, string timers = "time > 5 ? 100 : 0.01", bool checks = false, TimeProvider? clock = null)
     {
         using var server = new ScriptedServer();
-        await using var t = App(server.Config("#cats"), server);
+        await using var t = App(server.Config("#cats"), server, clock);
         Install(t, "wordchain", $$"""
             const real = applecat.after;
             applecat.after = (time, run) => real({{timers}}, run);
@@ -216,9 +216,11 @@ public sealed partial class ScriptTests
         await server.Send(":alice!a@h PRIVMSG #cats :wordchain help");
         await Until(t, () => cats.Lines.Any(l => l.Sender == "alice" && l.Text == "wordchain help"), "Alice's request for help");
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         await server.Send(":alice!a@h PRIVMSG #cats :wordchain help");
         await says(Help.Replace("30", "45", StringComparison.Ordinal));
         Assert.True(await Type(t, "/pass 31", cats));
+        PassHelpLimit(t);
         Assert.True(await Type(t, "/set wordchain.helps off", cats));
         await server.Send(":bob!b@h PRIVMSG #cats :wordchain help", ":bob!b@h PRIVMSG #cats :that is all");
         await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("that is all", StringComparison.Ordinal)), "the last message");
@@ -226,7 +228,7 @@ public sealed partial class ScriptTests
         await says("The game was stopped.*");
         Assert.True(await Type(t, "/wordchain", cats));
         await says(@"Word Chain! .* for each\. The first word is .*");
-    }));
+    }, clock: new HelpClock()));
 
     [Fact]
     public void Only_real_words_count_in_a_chain() => OneThread.Run(() => WithChain(async (t, server, cats, says) =>
