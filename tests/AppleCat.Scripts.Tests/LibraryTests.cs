@@ -128,7 +128,7 @@ public sealed partial class ScriptTests
         File.WriteAllText(from, $"// Tries a library out\n// @version 1.0.0\n// @author A\n// @license MIT\n// @uses {library} 1.0.0\nconst lib = applecat.use(\"{library}\");\n{script}");
         var file = Path.Combine(_folder, "tryit" + AppleCat.Core.Extensions.ExtensionPackage.Ending);
         AppleCat.Core.Extensions.ExtensionPackage.OfScript(from).Save(file);
-        t.App.Extensions.Install(AppleCat.Core.Extensions.ExtensionPackage.Open(file), loads: true, [Pack(library)]);
+        t.App.Extensions.Install(AppleCat.Core.Extensions.ExtensionPackage.Open(file), loads: true, [Pack(library)], replaces: false);
         Assert.Empty(t.Failures);
     }
 }

@@ -53,7 +53,7 @@ public sealed partial class ScriptTests : IDisposable
         var package = Pack(name, first);
         foreach (var library in package.Info.Libraries)
         {
-            Assert.Null(t.App.Extensions.Install(Pack(library.Name), loads: true));
+            Assert.Null(t.App.Extensions.Install(Pack(library.Name), loads: true, [], replaces: true));
         }
 
         Assert.Null(t.App.Extensions.Install(package, loads: true));
