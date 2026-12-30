@@ -14,6 +14,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[rather](scripts/rather/README.md)**: Play Would You Rather in a channel with /rather. Everyone says 1 or 2, and hears what the others chose.
 - **[blackjack](scripts/blackjack/README.md)**: Play Blackjack in a channel with /blackjack, or by yourself with /blackjack alone.
 - **[eights](scripts/eights/README.md)**: Play Crazy Eights in a channel with /eights, or against AppleCat with /eights alone.
+- **[lastcard](scripts/lastcard/README.md)**: Play the card game Last Card in a channel with /lastcard, or against AppleCat with /lastcard alone. Every rule can be changed.
 - **[tribes](scripts/tribes/README.md)**: Lead a people from the Stone Age to the stars with /tribes, alone in a window or with a channel.
 
 ## Games for yourself
