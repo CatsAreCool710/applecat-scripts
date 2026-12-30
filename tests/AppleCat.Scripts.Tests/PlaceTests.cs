@@ -31,6 +31,9 @@ public sealed partial class ScriptTests
         const placesOf = nick => (rigGame()?.players ?? []).filter(p => p.nick === nick);
         """;
 
+    /// <summary>Low cards come first, so that nobody has 21 at once and a round takes as long as usual.</summary>
+    private const string LowCards = "(newDeck = () => cards52().sort((a, b) => (a.rank < 4 || a.rank > 6 || !Number(a.rank)) - (b.rank < 4 || b.rank > 6 || !Number(b.rank))), true)";
+
     /// <summary>Someone leaves the network, and someone with their nick comes.</summary>
     private static void Return(TestApp t, UserInfo who)
     {
@@ -45,6 +48,11 @@ public sealed partial class ScriptTests
     [MemberData(nameof(PlacedGames))]
     public void A_place_in_a_game_belongs_to_a_person(string name, string move) => WithGame(name, async (t, cats, game, answer, taken) =>
     {
+        if (name == "blackjack")
+        {
+            await Js(t, cats, LowCards);
+        }
+
         t.Network.Handle(In("#cats", "alice", "in"));
         t.Network.Handle(In("#cats", "bob", "in"));
         await Js(t, cats, "rig.settle()");
@@ -111,6 +119,7 @@ public sealed partial class ScriptTests
     [Fact]
     public void Someone_new_at_a_nick_can_join_the_game_too() => WithGame("blackjack", async (t, cats, game, answer, taken) =>
     {
+        await Js(t, cats, LowCards);
         t.Network.Handle(In("#cats", "alice", "in"));
         await Js(t, cats, "rig.settle()");
         await Js(t, cats, "(rigGame().scores.set('alice', { nick: 'alice', points: 3 }), rigGame().rounds = 5)");
