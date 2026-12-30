@@ -412,6 +412,43 @@ public sealed partial class ScriptTests : IDisposable
         Assert.StartsWith("https://t.test/translate {", File.ReadAllText(asked), StringComparison.Ordinal);
     });
 
+    [Theory]
+    [InlineData("login")]
+    [InlineData("logout")]
+    [InlineData("rename")]
+    [InlineData("history")]
+    [InlineData("address")]
+    [InlineData("account")]
+    public void A_vote_follows_the_person_here(string change) => WithGame("poll", async (t, cats, game, answer, taken) =>
+    {
+        var loggedIn = change is "logout" or "account";
+        t.Network.Handle(In("#cats", "alice", "!vote 1") with { Account = loggedIn ? "alice" : null });
+        if (change is "rename" or "history")
+        {
+            t.Network.Handle(new NickChangedEvent("alice", "ally", ["#cats"], false) { IsHistory = change == "history" });
+        }
+
+        var nick = change is "login" or "logout" ? "alice" : "ally";
+        t.Network.Handle(In("#cats", nick, "!vote 2") with
+        {
+            Account = change is "login" or "account" ? "Alice" : null,
+            Sender = new IrcSource(nick, "u", change == "address" ? "example.org" : "another.test"),
+        });
+        Assert.True(await Type(t, "/poll results", cats));
+        Assert.Equal(change == "history" ? "Tea? yes: 1 vote, no: 1 vote" : "Tea? yes: 0 votes, no: 1 vote", Last(t));
+    });
+
+    [Fact]
+    public void A_bridge_can_bring_more_than_one_vote() => WithGame("poll", async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", "!vote 1") with { RelayedBy = "relay" });
+        t.Network.Handle(In("#cats", "bob", "!vote 2") with { RelayedBy = "relay" });
+        t.Network.Handle(In("#cats", "ALICE", "!vote 2") with { RelayedBy = "relay" });
+        Assert.Equal(2, await taken());
+        Assert.True(await Type(t, "/poll results", cats));
+        Assert.Equal("Tea? yes: 0 votes, no: 2 votes", Last(t));
+    });
+
     [Fact]
     public void Channels_are_played_in_and_watched() => OneThread.Run(async () =>
     {
