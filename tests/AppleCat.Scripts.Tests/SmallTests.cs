@@ -187,6 +187,23 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("february 29", true)]
+    [InlineData("20", false)]
+    [InlineData("2h", false)]
+    [InlineData("9am", false)]
+    public void Only_a_day_has_an_entry_in_history(string day, bool works) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "onthisday", """
+            globalThis.fetch = async () => ({ ok: true, json: async () => ({ events: [{ year: 2000, text: "A day" }] }) });
+            """);
+        Assert.Equal(works, await Type(t, "/on_this_day " + day, cats));
+        Assert.Equal(works ? "February 29, 2000: A day." : "Usage: /on_this_day july 20", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void A_day_in_history_tells_something_else_each_time() => OneThread.Run(async () =>
     {

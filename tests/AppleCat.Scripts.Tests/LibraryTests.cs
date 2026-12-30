@@ -73,6 +73,26 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData(2025, 2028)]
+    [InlineData(2028, 2028)]
+    [InlineData(2099, 2104)]
+    public void The_next_February_29_can_be_several_years_away(int year, int expected) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Use(t, "common_functions", """
+            applecat.command("leap", (text, where) => {
+              const now = new Date(Number(text), 0, 1);
+              const found = lib.when("february 29", { now });
+              where.print(String(found?.at.getFullYear()));
+            });
+            """);
+        Assert.True(await Type(t, $"/leap {year}", cats));
+        Assert.Equal($"{expected}", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Common_functions_do_what_they_say() => OneThread.Run(async () =>
     {

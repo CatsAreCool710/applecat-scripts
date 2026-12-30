@@ -14,6 +14,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/on_this_day`
 - `/on_this_day july 20`
+- `/on_this_day february 29`
 - `/on_this_day -births -all`
 
 ## What goes where

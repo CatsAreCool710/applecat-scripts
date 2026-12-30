@@ -108,21 +108,27 @@ const dayOf = (text, now) => {
   const [name, number] = /^\d/.test(one) ? [two, one] : [one, two];
   const month = months.findIndex(n => name.length >= 3 && n.startsWith(name));
   if (month < 0 || !/^\d+$/.test(number)) return null;
-  const day = at(Number(year ?? now.getFullYear()), month, Number(number));
-  return day && !year && day < today ? at(now.getFullYear() + 1, month, Number(number)) : day;
+  if (year) return at(Number(year), month, Number(number));
+  // February 29 can be eight years away across a century.
+  for (let ahead = 0; ahead <= 8; ahead++) {
+    const day = at(now.getFullYear() + ahead, month, Number(number));
+    if (day && day >= today) return day;
+  }
+
+  return null;
 };
 // When that is, as a Date, and what comes after it: when("tomorrow 9am call Ann") gives { at, rest: "call Ann" }. Nothing when the
 // text doesn't begin with a time. A length such as 1h30m counts from now, and a day alone means this hour of the day (or usual, such as "9:00").
-const when = (text, { usual = null, now = new Date() } = {}) => {
+const when = (text, { usual = null, now = new Date(), onlyDay = false } = {}) => {
   const words = String(text).trim().split(/\s+/);
   const plain = words.map(w => w.toLowerCase().replace(/,$/, ""));
   const skip = plain[0] === "in" || plain[0] === "on" || plain[0] === "at" ? 1 : 0;
   for (let taken = Math.min(6, words.length - skip); taken > 0; taken--) {
     const said = plain.slice(skip, skip + taken);
     const rest = words.slice(skip + taken).join(" ");
-    const length = plain[0] === "on" || plain[0] === "at" ? null : applecat.seconds(said.join(" "));
+    const length = onlyDay || plain[0] === "on" || plain[0] === "at" ? null : applecat.seconds(said.join(" "));
     if (length > 0 && /\d/.test(said[0])) return { at: new Date(now.getTime() + length * 1000), rest };
-    for (let first = 0; first <= said.length; first++) {
+    for (let first = onlyDay ? said.length : 0; first <= said.length; first++) {
       const clock = said.slice(first).join(" ").replace(/^at /, "");
       const time = first < said.length ? clockOf(clock) : usual ? clockOf(usual) : [now.getHours(), now.getMinutes()];
       const day = first > 0 ? dayOf(said.slice(0, first).join(" "), now) : new Date(now.getFullYear(), now.getMonth(), now.getDate());
