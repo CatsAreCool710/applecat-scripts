@@ -290,6 +290,31 @@ public sealed partial class ScriptTests
         Assert.Equal("known " + expected, Last(t));
     });
 
+    private static readonly string[] NotToSuggest =
+    [
+        "arse", "arsed", "arses", "ass", "bastard", "bimbo", "booby", "brothel", "buggered", "bullshit",
+        "castrate", "castration", "cocaine", "crap", "craps", "crotch", "crotches", "damned", "dopey", "dork",
+        "dorky", "dumb", "dunce", "ejaculate", "ejaculation", "erections", "erotic", "erotically", "eroticism", "fart",
+        "farted", "farting", "farts", "fetish", "fetishist", "genital", "genitals", "goddamn", "goddamned", "gonad",
+        "gonads", "harlot", "heroin", "hooker", "horny", "idiot", "idiotic", "idiotically", "imbecile", "incest",
+        "jackass", "jerk", "lewd", "loser", "losers", "milf", "milfs", "moron", "moronic", "motherfucker",
+        "naked", "nigga", "niggaz", "nigger", "niggers", "nude", "nudes", "nudity", "orgy", "pee",
+        "peed", "pees", "penis", "pervert", "perverted", "pimp", "piss", "pisses", "pubic", "puke",
+        "rape", "raped", "rapes", "raping", "rapist", "retard", "retards", "schmuck", "scrota", "scum",
+        "shit", "shite", "shites", "shittier", "slag", "slags", "slob", "slut", "sluts", "smut",
+        "smuts", "smutty", "sperm", "spic", "stripper", "stupid", "stupidity", "stupidly", "tampon", "tampons",
+        "testicle", "titillate", "tramp", "twat", "twats", "twit", "twits", "wankers", "wanks", "wetback",
+        "whores", "wimp", "wimpy", "wop", "wops",
+    ];
+
+    [Fact]
+    public void Words_that_a_player_can_say_need_not_be_suggested()
+    {
+        var parts = File.ReadAllText(Path.Combine(PathOf("wordchain", "wordchain"), "words.txt")).ReplaceLineEndings("\n").Trim().Split("\n\n");
+        Assert.Equal(3, parts.Length);
+        Assert.Empty(parts.Take(2).SelectMany(p => p.Split('\n')).Intersect(NotToSuggest, StringComparer.Ordinal));
+    }
+
     [Fact]
     public void Chains_begin_with_many_words_that_people_can_go_on_from() => OneThread.Run(async () =>
     {

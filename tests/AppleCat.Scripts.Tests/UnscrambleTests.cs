@@ -371,6 +371,47 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
+    public void Words_not_to_suggest_are_not_alternate_answers()
+    {
+        var groups = File.ReadAllLines(Path.Combine(PathOf("unscramble", "unscramble"), "alike.txt"));
+        Assert.Empty(groups.SelectMany(g => g.Split(' ')).Intersect(NotToSuggest, StringComparer.Ordinal));
+        Assert.All(groups, g => Assert.Contains(' ', g));
+    }
+
+    [Fact]
+    public void Only_the_player_who_says_the_word_gets_the_point() => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config("#cats"), server);
+        Install(t, "unscramble", """
+            const real = applecat.after;
+            applecat.after = (time, run) => real(time > 5 ? 100 : 0.01, run);
+            lists.splice(0, lists.length, { kind: "a spice", words: ["ginger"] });
+            """);
+        await t.Network.ConnectAsync();
+        await server.Accept();
+        await server.Expect("JOIN");
+        await server.Send(":me!u@h JOIN #cats", ":s 353 me = #cats :@me alice bob", ":s 366 me #cats :End");
+        await Until(t, () => t.Network.Find("#cats")?.People.Count == 3, "the channel");
+        var cats = t.Conversation("#cats");
+        t.App.Current = cats;
+        async Task<string> NextLine()
+        {
+            var next = server.Expect("PRIVMSG");
+            await Until(t, () => next.IsCompleted, "the next line");
+            return await next;
+        }
+
+        Assert.True(await Type(t, "/unscramble 1", cats));
+        Assert.Contains("Unscramble!", await NextLine(), StringComparison.Ordinal);
+        Assert.Contains("Word 1 of 1", await NextLine(), StringComparison.Ordinal);
+        var other = Assert.Single(NotToSuggest, word => word.Order().SequenceEqual("ginger".Order()));
+        await server.Send($":bob!b@h PRIVMSG #cats :{other}", ":alice!a@h PRIVMSG #cats :ginger");
+        Assert.Contains("alice found it: ginger. That's 1 point.", await NextLine(), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
     public void Subjects_to_unscramble_have_enough_words_and_no_name_twice()
     {
         var subjects = File.ReadAllLines(Path.Combine(PathOf("unscramble", "unscramble"), "subjects.txt"));

@@ -957,7 +957,6 @@ drugstore
 drum
 duck
 dull
-dumb
 dump
 during
 dust
@@ -4395,7 +4394,6 @@ asphyxiation
 aspiration
 aspire
 aspiring
-ass
 assailant
 assassin
 assassinate
@@ -4858,7 +4856,6 @@ billiards
 billionaire
 billionth
 billow
-bimbo
 bimonthly
 bin
 binary
@@ -5236,7 +5233,6 @@ brook
 broom
 broomstick
 broth
-brothel
 brotherhood
 brotherly
 brought
@@ -5292,7 +5288,6 @@ bullfighter
 bullfighting
 bullion
 bullish
-bullshit
 bully
 bumblebee
 bumbling
@@ -5550,8 +5545,6 @@ castigate
 castigation
 casting
 castoff
-castrate
-castration
 casually
 casualness
 casualty
@@ -5976,7 +5969,6 @@ cobbler
 cobblestone
 cobra
 cobweb
-cocaine
 cockeyed
 cockiness
 cockpit
@@ -6707,7 +6699,6 @@ crossroads
 crosstown
 crosswalk
 crossword
-crotch
 crouch
 crow
 crowbar
@@ -7611,9 +7602,6 @@ doormat
 doorstep
 doorway
 dope
-dopey
-dork
-dorky
 dorm
 dormant
 dormitory
@@ -7762,7 +7750,6 @@ dumbfounded
 dummy
 dumpling
 dumpy
-dunce
 dune
 dung
 dungeon
@@ -7899,8 +7886,6 @@ egotistical
 egregious
 eh
 eighteenth
-ejaculate
-ejaculation
 eject
 ejection
 eke
@@ -8198,9 +8183,6 @@ eraser
 erect
 erode
 erosion
-erotic
-erotically
-eroticism
 err
 errand
 errant
@@ -8637,7 +8619,6 @@ fetal
 fetching
 fete
 fetid
-fetish
 fetter
 fetters
 fetus
@@ -9464,8 +9445,6 @@ gobs
 god
 godchild
 godchildren
-goddamn
-goddamned
 goddess
 godfather
 godforsaken
@@ -9847,7 +9826,6 @@ harebrained
 harelip
 harem
 hark
-harlot
 harmlessly
 harmonica
 harmonious
@@ -10019,7 +9997,6 @@ hermit
 hernia
 heroic
 heroically
-heroin
 heroine
 heroism
 heron
@@ -10166,7 +10143,6 @@ hood
 hooded
 hoof
 hooked
-hooker
 hookey
 hooligan
 hoop
@@ -10185,7 +10161,6 @@ horizontal
 horizontally
 hormone
 hornet
-horny
 horoscope
 horrendous
 horrendously
@@ -10369,9 +10344,6 @@ idiocy
 idiomatic
 idiosyncrasy
 idiosyncratic
-idiot
-idiotic
-idiotically
 idle
 idleness
 idly
@@ -10416,7 +10388,6 @@ imagination
 imaginative
 imaginatively
 imbalance
-imbecile
 imbibe
 imbue
 imitation
@@ -11237,7 +11208,6 @@ jab
 jabber
 jack
 jackal
-jackass
 jackhammer
 jackknife
 jackknives
@@ -11275,7 +11245,6 @@ jelly
 jellyfish
 jeopardize
 jeopardy
-jerk
 jerkily
 jerky
 jersey
@@ -11622,7 +11591,6 @@ levitate
 levitation
 levity
 levy
-lewd
 lexical
 lexicon
 liability
@@ -11804,7 +11772,6 @@ lop
 lope
 lopsided
 lore
-loser
 lot
 lotion
 lots
@@ -12543,8 +12510,6 @@ moratorium
 morbid
 mores
 morgue
-moron
-moronic
 morose
 morphine
 morsel
@@ -12565,7 +12530,6 @@ motel
 moth
 mothball
 motherboard
-motherfucker
 motherhood
 motherly
 motif
@@ -12961,7 +12925,6 @@ nuclei
 nucleus
 nudge
 nudist
-nudity
 nugget
 nuke
 nullify
@@ -13202,7 +13165,6 @@ organism
 organist
 organization
 organizational
-orgy
 orient
 oriental
 orientation
@@ -13665,7 +13627,6 @@ pediatrician
 pediatrics
 pedigree
 pedigreed
-pee
 peek
 peekaboo
 peep
@@ -13803,8 +13764,6 @@ perverse
 perversely
 perversion
 perversity
-pervert
-perverted
 pesky
 pessimism
 pessimist
@@ -13919,7 +13878,6 @@ piling
 pillage
 pillar
 pillowcase
-pimp
 pimple
 pimply
 pin
@@ -14592,7 +14550,6 @@ psychotic
 pub
 puberty
 pubescence
-pubic
 publication
 publicist
 publicize
@@ -14606,7 +14563,6 @@ puerile
 puff
 puffy
 pugnacious
-puke
 pulley
 pullout
 pulmonary
@@ -15761,7 +15717,6 @@ schlocky
 schmaltz
 schmaltzy
 schmooze
-schmuck
 scholar
 scholarship
 scholastic
@@ -15829,7 +15784,6 @@ scrutiny
 scuff
 scuffle
 sculptor
-scum
 scurrilous
 scurry
 scuttle
@@ -16302,7 +16256,6 @@ slipshod
 slit
 slither
 sliver
-slob
 slobber
 slog
 slogan
@@ -16364,8 +16317,6 @@ smuggler
 smuggling
 smugly
 smugness
-smut
-smutty
 snack
 snafu
 snag
@@ -16959,7 +16910,6 @@ strikingly
 stringent
 strings
 striped
-stripper
 striptease
 strive
 striven
@@ -16995,9 +16945,6 @@ stunt
 stupefied
 stupefy
 stupendous
-stupid
-stupidity
-stupidly
 stupor
 sturdiness
 sturdy
@@ -17335,7 +17282,6 @@ talon
 tambourine
 tame
 tamper
-tampon
 tan
 tandem
 tangent
@@ -17497,7 +17443,6 @@ terse
 tersely
 testament
 testes
-testicle
 testify
 testimonial
 testimony
@@ -17653,7 +17598,6 @@ tiredness
 tireless
 tiresome
 tiring
-titillate
 titter
 tizzy
 to
@@ -17779,7 +17723,6 @@ trainee
 trait
 traitor
 trajectory
-tramp
 trample
 trampoline
 trance
@@ -18007,7 +17950,6 @@ twinge
 twinkle
 twirl
 twister
-twit
 twitch
 twitter
 two
@@ -18801,7 +18743,6 @@ westernize
 westward
 westwards
 wet
-wetback
 whack
 whaler
 whaling
@@ -18880,8 +18821,6 @@ willowy
 willpower
 wilt
 wily
-wimp
-wimpy
 win
 wince
 winch
@@ -20965,6 +20904,7 @@ aspired
 aspires
 aspirins
 asps
+ass
 assail
 assailants
 assailed
@@ -22594,6 +22534,7 @@ billy
 billycan
 billycans
 biltong
+bimbo
 bimboes
 bimbos
 binders
@@ -23836,6 +23777,7 @@ brooks
 brooms
 broomsticks
 bros
+brothel
 brothels
 brotherhoods
 brothers
@@ -24024,6 +23966,7 @@ bullrings
 bulls
 bullseye
 bullseyes
+bullshit
 bullshits
 bullshitted
 bullshitter
@@ -24902,9 +24845,11 @@ castling
 castoffs
 castor
 castors
+castrate
 castrated
 castrates
 castrating
+castration
 castrations
 casts
 casualisation
@@ -26315,6 +26260,7 @@ cobras
 cobs
 cobwebbed
 cobwebs
+cocaine
 coccyges
 coccyx
 coccyxes
@@ -28410,6 +28356,7 @@ crosswind
 crosswinds
 crosswise
 crosswords
+crotch
 crotches
 crotchet
 crotchets
@@ -31224,13 +31171,16 @@ doozies
 doozy
 doped
 dopes
+dopey
 dopier
 dopiest
 doping
 doppelganger
 doppelgangers
 dories
+dork
 dorks
+dorky
 dormancy
 dormer
 dormers
@@ -31664,6 +31614,7 @@ dullest
 dulling
 dulls
 dully
+dumb
 dumbbells
 dumber
 dumbest
@@ -31685,6 +31636,7 @@ dumping
 dumplings
 dumps
 dun
+dunce
 dunces
 dunderhead
 dunderheads
@@ -31999,9 +31951,11 @@ eighths
 eighties
 eightieths
 eights
+ejaculate
 ejaculated
 ejaculates
 ejaculating
+ejaculation
 ejaculations
 ejected
 ejecting
@@ -32832,7 +32786,10 @@ eroded
 erodes
 eroding
 erogenous
+erotic
 erotica
+erotically
+eroticism
 errands
 errata
 erratum
@@ -33990,6 +33947,7 @@ fetchingly
 feted
 fetes
 feting
+fetish
 fetishes
 fetishism
 fetishist
@@ -36345,6 +36303,8 @@ gobstopper
 gobstoppers
 godawful
 goddam
+goddamn
+goddamned
 goddaughter
 goddaughters
 goddesses
@@ -37377,6 +37337,7 @@ harking
 harks
 harlequin
 harlequins
+harlot
 harlots
 harmed
 harmfully
@@ -37804,6 +37765,7 @@ herniae
 hernias
 heroes
 heroics
+heroin
 heroines
 herons
 heros
@@ -38218,6 +38180,7 @@ hoofing
 hoofs
 hookah
 hookahs
+hooker
 hookers
 hooking
 hooks
@@ -38262,6 +38225,7 @@ horning
 hornpipe
 hornpipes
 horns
+horny
 horoscopes
 horridly
 horrifically
@@ -38757,6 +38721,9 @@ idiocies
 idiomatically
 idioms
 idiosyncrasies
+idiot
+idiotic
+idiotically
 idiots
 idled
 idler
@@ -38839,6 +38806,7 @@ imaginings
 imam
 imams
 imbalances
+imbecile
 imbeciles
 imbecilic
 imbecilities
@@ -40298,6 +40266,7 @@ jabs
 jackals
 jackaroo
 jackaroos
+jackass
 jackasses
 jackboot
 jackboots
@@ -40407,6 +40376,7 @@ jeopardizes
 jeopardizing
 jeremiad
 jeremiads
+jerk
 jerked
 jerkier
 jerkiest
@@ -41704,6 +41674,7 @@ levitated
 levitates
 levitating
 levying
+lewd
 lewdly
 lewdness
 lexeme
@@ -42279,6 +42250,7 @@ lordships
 lorgnette
 lorgnettes
 lorries
+loser
 losers
 loses
 losing
@@ -44462,6 +44434,8 @@ moribund
 morn
 mornings
 morns
+moron
+moronic
 morons
 morosely
 moroseness
@@ -44527,6 +44501,7 @@ mothballing
 mothballs
 motherboards
 mothered
+motherfucker
 motherfuckers
 motherfucking
 mothering
@@ -45623,6 +45598,7 @@ nudges
 nudging
 nudism
 nudists
+nudity
 nuggets
 nuisances
 nuked
@@ -46191,6 +46167,7 @@ orgasming
 orgasms
 orgiastic
 orgies
+orgy
 orientalist
 orientalists
 orientals
@@ -47559,6 +47536,7 @@ pedometers
 pedophile
 pedophiles
 pedophilia
+pee
 peed
 peeing
 peeked
@@ -47905,6 +47883,8 @@ pervasively
 pervasiveness
 perversions
 perversities
+pervert
+perverted
 perverting
 perverts
 pervs
@@ -48286,6 +48266,7 @@ pimento
 pimentos
 pimiento
 pimientos
+pimp
 pimped
 pimping
 pimpled
@@ -50172,6 +50153,7 @@ psychs
 pterodactyl
 pterodactyls
 pubescent
+pubic
 publican
 publicans
 publications
@@ -50221,6 +50203,7 @@ pugilists
 pugnaciously
 pugnacity
 pugs
+puke
 puked
 pukes
 puking
@@ -53910,6 +53893,7 @@ schmoes
 schmoozed
 schmoozes
 schmoozing
+schmuck
 schmucks
 schnapps
 schnauzer
@@ -54215,6 +54199,7 @@ sculpts
 sculptural
 sculptured
 sculptures
+scum
 scumbag
 scumbags
 scummier
@@ -55908,6 +55893,7 @@ slitting
 slivered
 slivering
 slivers
+slob
 slobbed
 slobbered
 slobbering
@@ -56127,9 +56113,11 @@ smuggest
 smuggled
 smugglers
 smuggles
+smut
 smuts
 smuttier
 smuttiest
+smutty
 snacked
 snacking
 snacks
@@ -58017,6 +58005,7 @@ striping
 stripling
 striplings
 stripped
+stripper
 strippers
 stripping
 strips
@@ -58123,9 +58112,12 @@ stupefies
 stupefying
 stupefyingly
 stupendously
+stupid
 stupider
 stupidest
 stupidities
+stupidity
+stupidly
 stupors
 sturdier
 sturdiest
@@ -59232,6 +59224,7 @@ tampering
 tamperproof
 tampers
 tamping
+tampon
 tampons
 tamps
 tandems
@@ -59769,6 +59762,7 @@ testaments
 tested
 tester
 testers
+testicle
 testicles
 testicular
 testier
@@ -60264,6 +60258,7 @@ tithe
 tithed
 tithes
 tithing
+titillate
 titillated
 titillates
 titillating
@@ -60703,6 +60698,7 @@ trammeling
 trammelled
 trammelling
 trammels
+tramp
 tramped
 tramping
 trampled
@@ -61410,6 +61406,7 @@ twisters
 twisting
 twists
 twisty
+twit
 twitched
 twitcher
 twitchers
@@ -63698,6 +63695,7 @@ westernizes
 westernizing
 westernmost
 westerns
+wetback
 wetbacks
 wetland
 wetlands
@@ -63988,10 +63986,12 @@ willy
 wilted
 wilting
 wilts
+wimp
 wimped
 wimping
 wimpish
 wimps
+wimpy
 winced
 winces
 winched
