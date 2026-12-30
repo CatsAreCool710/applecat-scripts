@@ -25,6 +25,34 @@ namespace AppleCat.Scripts.Tests;
 public sealed partial class ScriptTests
 {
     [Theory]
+    [InlineData("s/teh/the/")]
+    [InlineData("*the")]
+    public void A_second_correction_passes_over_the_first(string first) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        Cats(t);
+        Install(t, "corrections");
+        t.Listener.Take();
+        t.Network.Handle(In("#cats", "alice", "teh cat"));
+        t.Network.Handle(In("#cats", "alice", first));
+        await Until(t, () => t.Listener.Said.Any(s => s.Contains("meant:", StringComparison.Ordinal)), "the first correction");
+        var said = t.Listener.Take();
+        Assert.Contains(first, said[^2], StringComparison.Ordinal);
+        Assert.EndsWith("alice meant: the cat", said[^1], StringComparison.Ordinal);
+        t.Network.Handle(In("#cats", "alice", "s/teh/The/"));
+        await Until(t, () => t.Listener.Said.Any(s => s.Contains("meant:", StringComparison.Ordinal)), "the second correction");
+        Assert.EndsWith("alice meant: The cat", Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    private static string[] AfterCorrections(TestApp t, params MessageEvent[] messages)
+    {
+        var said = Heard(t, messages);
+        t.App.Tick();
+        return [.. said, .. t.Listener.Take()];
+    }
+
+    [Theory]
     [InlineData("I like teh cat", "s/teh/the/", "I like the cat")]
     [InlineData("I like teh cat", "*the", "I like the cat")]
     [InlineData("I like teh cat", "the*", "I like the cat")]
@@ -39,7 +67,7 @@ public sealed partial class ScriptTests
         await using var t = App();
         Cats(t);
         Install(t, "corrections");
-        Assert.Contains(Heard(t, In("#cats", "alice", said), In("#cats", "bob", "teh cat, Cat, county or"), In("#cats", "alice", correction)), s => s.EndsWith("alice meant: " + meant, StringComparison.Ordinal));
+        Assert.Contains(AfterCorrections(t, In("#cats", "alice", said), In("#cats", "bob", "teh cat, Cat, county or"), In("#cats", "alice", correction)), s => s.EndsWith("alice meant: " + meant, StringComparison.Ordinal));
         Assert.Empty(t.Failures);
     });
 
@@ -55,7 +83,7 @@ public sealed partial class ScriptTests
         await using var t = App();
         Cats(t);
         Install(t, "corrections");
-        Assert.DoesNotContain(Heard(t, In("#cats", "alice", said), In("#cats", "alice", other), In("#cats", "me", "teh"), In("#cats", "me", "*the")), s => s.Contains("meant", StringComparison.Ordinal));
+        Assert.DoesNotContain(AfterCorrections(t, In("#cats", "alice", said), In("#cats", "alice", other), In("#cats", "me", "teh"), In("#cats", "me", "*the")), s => s.Contains("meant", StringComparison.Ordinal));
         Assert.Empty(t.Failures);
     });
 
@@ -67,8 +95,8 @@ public sealed partial class ScriptTests
         await using var t = App();
         Cats(t);
         Install(t, "corrections");
-        Assert.DoesNotContain(Heard(t, In("#cats", "alice", older), In("#cats", "alice", last), In("#cats", "alice", correction)), s => s.Contains("meant", StringComparison.Ordinal));
-        Assert.Contains(Heard(t, In("#cats", "alice", "nothing of it"), In("#cats", "alice", "s/sat/sits/")), s => s.EndsWith(older.Replace("sat", "sits", StringComparison.Ordinal), StringComparison.Ordinal));
+        Assert.DoesNotContain(AfterCorrections(t, In("#cats", "alice", older), In("#cats", "alice", last), In("#cats", "alice", correction)), s => s.Contains("meant", StringComparison.Ordinal));
+        Assert.Contains(AfterCorrections(t, In("#cats", "alice", "nothing of it"), In("#cats", "alice", "s/sat/sits/")), s => s.EndsWith(older.Replace("sat", "sits", StringComparison.Ordinal), StringComparison.Ordinal));
         Assert.Empty(t.Failures);
     });
 
