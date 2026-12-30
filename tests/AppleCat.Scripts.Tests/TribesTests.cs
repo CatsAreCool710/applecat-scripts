@@ -1626,6 +1626,36 @@ public sealed partial class ScriptTests
             return [...seen, times.at(-1), told()];
             """)));
 
+    [Fact]
+    public void A_question_in_tribes_says_which_answer_it_will_take() => OneThread.Run(async () =>
+        Assert.Equal("[true,true,true]", await InTribes(SixPlayers + """
+            const me = group.players[0];
+            me.game.question = { name: "flood" };
+            heard.length = 0;
+            giveChoices(group, me);
+            const notice = heard[0];
+            endRound(group);
+            return [notice.includes("2: Build a dam."), notice.endsWith("Without an answer it is 2."), heard.some(m => m.includes("The dam holds."))];
+            """, "tribes.events off")));
+
+    [Fact]
+    public void The_last_offer_in_tribes_is_a_careful_answer_that_can_be_given() => OneThread.Run(async () =>
+        Assert.Equal("[]", await InTribes("""
+            const wrong = [];
+            const safe = { flood: "Build a dam", wolves: "Light big fires", bandits: "Give them 8 gold", storm: "Throw food overboard" };
+            for (const name of Object.keys(questions)) {
+              for (const have of [0, 20]) {
+                const g = newGame();
+                Object.assign(g, { food: have, gold: have, wood: have, question: { name, them: g.rivals[0].name } });
+                const choice = offersOf(g).at(-1);
+                const expected = have && safe[name] || answersOf(g).at(-1).text;
+                if (!choice || problemOf(g, choice) || choice.text !== expected) wrong.push([name, have, choice?.text]);
+              }
+            }
+
+            return wrong;
+            """)));
+
     /// <summary>A town with another name is that everywhere, and nothing else is.</summary>
     [Fact]
     public void Another_name_for_a_town_of_tribes_changes_only_that_town() => OneThread.Run(async () =>

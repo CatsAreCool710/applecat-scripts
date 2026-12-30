@@ -1949,7 +1949,8 @@ const isBuilt = key => key === "town" || key === "ship" || key.startsWith("work 
 const offersOf = (g, others = []) => {
   const all = choicesOf(g).filter(c => problemOf(g, c) === "");
   if (g.question) {
-    return all;
+    // Leave the safer answer last, if the player can afford it.
+    return ["flood", "wolves", "bandits", "storm"].includes(g.question.name) ? all.reverse() : all;
   }
 
   const isGood = c => {
@@ -2068,11 +2069,14 @@ const standings = group => {
   const sorted = group.players.slice().sort((a, b) => scoreOf(b.game) - scoreOf(a.game));
   return `${join(sorted.map(p => `${p.nick} has ${scoreOf(p.game)}`))} points.`;
 };
+const choicesFor = player => player.game.question
+  ? `${askOf(player.game)} ${saysOf(player.offers)} Without an answer it is ${player.offers.length}.`
+  : saysOf(player.offers);
 const giveChoices = (group, player, news = []) => {
   const g = player.game;
   player.vote = null;
   player.offers = offersOf(g, withOthers(group, player));
-  whisper(group, player, [...news, totalsOf(g), `${g.question ? `${askOf(g)} ` : ""}${saysOf(player.offers)}`]);
+  whisper(group, player, [...news, totalsOf(g), choicesFor(player)]);
 };
 // Give the notices time to reach the last player too.
 const roundTime = group => Math.max(group.seconds, 10 + 5 * group.players.length);
@@ -2158,11 +2162,11 @@ const stateOf = group => {
 
   const you = group.players.find(p => p.isYou);
   const waiting = group.players.filter(p => p.vote === null).map(p => p.nick);
-  return `${standings(group)} ${you ? `${statusOf(you.game)} ${saysOf(you.offers)} ` : ""}${join(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} chosen yet. Time left: ${left}.`;
+  return `${standings(group)} ${you ? `${statusOf(you.game)} ${choicesFor(you)} ` : ""}${join(waiting)} ${waiting.length === 1 ? "hasn't" : "haven't"} chosen yet. Time left: ${left}.`;
 };
 const howToPlay = isVote => isVote
   ? "Tribes: this channel leads a people from the Stone Age on. Each turn, say 1, 2 or 3 for one of the choices. The one with the most votes is done. People, towns, buildings and knowledge give points. Without enough food, people leave."
-  : `Tribes: everyone leads their own people. Say "in" to join before it starts, and "out" to leave. Your choices come in a notice each turn: say 1, 2 or 3 here. Without a choice your people gather food. Towns, people, buildings and knowledge give points, and most points win.`;
+  : `Tribes: everyone leads their own people. Say "in" to join before it starts, and "out" to leave. Your choices come in a notice each turn: say 1, 2 or 3 here. Without a choice your people gather food. For a question the notice says which answer counts if you miss it. Towns, people, buildings and knowledge give points, and most points win.`;
 
 const leaveGroup = (group, player, text) => {
   group.players = group.players.filter(p => p !== player);
