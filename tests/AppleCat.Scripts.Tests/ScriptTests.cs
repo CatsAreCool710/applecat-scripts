@@ -638,6 +638,20 @@ public sealed partial class ScriptTests : IDisposable
     });
 
     [Fact]
+    public void Only_ordinary_talk_changes_karma() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "karma", Rig);
+        var point = In("#cats", "alice", "bob++");
+        t.Network.Handle(point with { Kind = MessageKind.Notice });
+        t.Network.Handle(point with { Kind = MessageKind.Action });
+        t.Network.Handle(point with { IsFromBot = true });
+        t.Network.Handle(point);
+        Assert.Equal("1", await Js(t, cats, "karma[keyOf(applecat.current.network, 'bob')]"));
+    });
+
+    [Fact]
     public void Channels_are_played_in_and_watched() => OneThread.Run(async () =>
     {
         using var server = new ScriptedServer();
