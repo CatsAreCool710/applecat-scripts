@@ -8,6 +8,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- What people get is built with the packages that the lock files name, or not at all. -->
+    <RestoreLockedMode Condition="'$(CI)' != ''">true</RestoreLockedMode>
     <Copyright>Copyright (C) 2026 Jeremiah Ticket</Copyright>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
     <Product>Scripts for AppleCat</Product>

@@ -23,6 +23,8 @@ cd "$(dirname "$0")/.."
 export MSBUILDDISABLENODEREUSE=1
 jobs=${APPLECAT_JOBS:-$(git config --get applecat.jobs || true)}
 quiet="${jobs:+-maxcpucount:$jobs} -p:UseSharedCompilation=false -verbosity:quiet -nologo"
+# For a release, only the packages that the lock files name, also in the submodules.
+[ -z "${CI:-}" ] || quiet="$quiet -p:RestoreLockedMode=true"
 
 rm -rf artifacts/packages
 # shellcheck disable=SC2086 # Several options.
