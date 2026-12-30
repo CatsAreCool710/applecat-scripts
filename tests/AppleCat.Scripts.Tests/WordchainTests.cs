@@ -270,14 +270,33 @@ public sealed partial class ScriptTests
     {
         await using var t = App();
         Install(t, "wordchain", """
+            const said = [];
             applecat.command("look", async (_, where) => {
               await read();
-              const said = Array.from({ length: 150 }, firstWord);
+              said.push(...Array.from({ length: 10 }, firstWord));
+              if (said.length < 150) {
+                where.print("more words");
+                return;
+              }
+
               const odd = starts.filter(w => !/^[a-z]{3,8}[^jquvxz]$/.test(w) || !words.has(w));
               where.print(`known ${words.size > 60_000} ${starts.length > 3_000} ${new Set(said).size} ${odd.join()} ${store.get("recent").length}`);
             });
             """);
-        await Type(t, "/look");
+        // Each first word writes the recent ones to disk. Spread the work over several script calls.
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        limit.CancelAfter(TimeSpan.FromSeconds(30));
+        for (var i = 0; i < 15; i++)
+        {
+            t.Listener.Take();
+            Assert.True(await Type(t, "/look").WaitAsync(limit.Token));
+            Assert.Empty(t.Failures);
+            if (i < 14)
+            {
+                Assert.Equal("more words", Last(t));
+            }
+        }
+
         await Until(t, () => t.Failures.Count > 0 || Last(t).StartsWith("known", StringComparison.Ordinal), "the answer");
         Assert.Empty(t.Failures);
         Assert.Equal("known true true 150  150", Last(t));
