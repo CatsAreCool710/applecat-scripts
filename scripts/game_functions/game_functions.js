@@ -45,7 +45,7 @@ const renamed = (all, old, key, nick) => {
 
 // The games of one script, by the keys of their channels.
 const channelGames = ({
-  name, command = applecat.name, calls = [command], help = null, helps = () => true, heard = () => {}, people = [], left = null, renamed: changed = null, ended = null, again = null, bridged = true,
+  name, command = applecat.name, calls = [command], help = null, helps = () => true, heard = () => {}, people = [], left = null, renamed: changed = null, replaced = null, ended = null, again = null, bridged = true,
 }) => {
   const games = new Map();
   const asks = new RegExp(`^\\W*(?:${calls.map(c => c.replace(/[^\p{L}\p{N}]+/gu, "\\s*")).join("|")})\\s+help\\W*$`, "iu");
@@ -189,9 +189,14 @@ const channelGames = ({
     const [old, key] = [network.fold(oldNick), network.fold(newNick)];
     for (const game of games.values()) {
       if (game.network !== network.key) continue;
-      // Only in another way of writing it, it is the same key.
+      // Only a list of seats needs this. Several words or answers by one player still count.
+      const former = replaced && old !== key && game.players.some(p => p.key === old) && game.players.find(p => p.key === key);
       people.forEach(what => renamed(game[what], old, key, newNick));
       changed?.(game, { old, key, nick: newNick });
+      if (former) {
+        say(game, [`${oldNick} is now ${newNick}. The earlier player called ${former.nick} has left the game.`]);
+        replaced(game, former);
+      }
     }
   });
   const gone = (network, channels, nick, isSelf) => {

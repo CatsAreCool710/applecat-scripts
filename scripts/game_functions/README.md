@@ -76,6 +76,7 @@ These are the options:
 - `heard(game, { text, nick, key })`: someone said something. Only what people say to everyone gets here: no bots, no old messages, no notices and no private replies. `key` is for the points and lists of the game, and not the nick.
 - `people`: the names of what the game keeps by these keys, such as `points`. They go along when someone changes their nick.
 - `left(game, { where, nick, key })`: someone is gone. `renamed(game, { old, key, nick })` tells of a new nick.
+- `replaced(game, player)`: for games with a list of `players`. When one player takes the nick of another who left, remove the old player by that object, since both now have the same nick.
 - `ended(game)`: the game is gone, however that came about. Close a window of it here, or the like.
 - `again(game)`: what to say when the connection is back, such as the question that everyone waits for.
 - `bridged: false`: people of other networks, who write through a bridge, don't play. That is for games with secret cards, since they can't get a private notice.

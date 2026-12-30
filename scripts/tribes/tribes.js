@@ -1894,6 +1894,7 @@ const keepGroup = ({ place, network, channel, kind, seconds, turns, folk, level,
 const groups = channelGames({
   name: "Tribes",
   people: ["players", "votes"],
+  replaced: (group, player) => leaveGroup(group, player),
   // Who is behind a bridge can't get a notice, and isn't in the channel.
   bridged: false,
   heard: (group, said) => takeChoice(group, said),
@@ -2135,6 +2136,20 @@ const howToPlay = isVote => isVote
   ? "Tribes: this channel leads a people from the Stone Age on. Each turn, say 1, 2 or 3 for one of the choices. The one with the most votes is done. People, towns, buildings and knowledge give points. Without enough food, people leave."
   : `Tribes: everyone leads their own people. Say "in" to join before it starts, and "out" to leave. Your choices come in a notice each turn: say 1, 2 or 3 here. Without a choice your people gather food. Towns, people, buildings and knowledge give points, and most points win.`;
 
+const leaveGroup = (group, player, text) => {
+  group.players = group.players.filter(p => p !== player);
+  if (group.phase !== "play") return;
+  if (group.players.length >= 2) keepGroup(group);
+  const turn = group.players[0]?.game.turn;
+  // The answer comes after the message.
+  groups.soon(group, () => {
+    if (text) tell(group, [text]);
+    if (group.players[0]?.game.turn === turn && (group.players.length < 2 || group.players.every(p => p.vote !== null))) {
+      group.players.length === 0 ? drop(group) : endRound(group);
+    }
+  });
+};
+
 // Everything else that people say is left alone.
 const takeChoice = (group, { text, key, nick, isOwn }) => {
   const word = /^[\s"'(]*([1-3]|in|out)[\s"').!]*$/i.exec(text)?.[1].toLowerCase();
@@ -2157,16 +2172,7 @@ const takeChoice = (group, { text, key, nick, isOwn }) => {
       groups.soon(group, () => tell(group, [`There is room for ${count(mostPlayers, "player")}, and they are all here.`]));
     }
   } else if (word === "out" && player) {
-    group.players = group.players.filter(p => p !== player);
-    // The answer comes after the message.
-    groups.soon(group, () => {
-      if (group.phase === "play") {
-        tell(group, [`${nick} leaves the game.`]);
-        if (group.players.length < 2 || group.players.every(p => p.vote !== null)) {
-          group.players.length === 0 ? drop(group) : endRound(group);
-        }
-      }
-    });
+    leaveGroup(group, player, `${nick} leaves the game.`);
   } else if (player?.offers?.[word - 1]) {
     player.vote = word - 1;
     const { turn } = player.game;
@@ -2249,6 +2255,10 @@ const resume = async where => {
   const old = pausedAt(where.key);
   if (groups.has(where.key) || !old) {
     return old ? "It is on already. /tribes again tells how it is" : "There is no game here from before. /tribes vote starts one";
+  }
+
+  if (old.players.some(p => p.isYou) && old.players.some(p => !p.isYou && where.network.same(p.nick, where.network.nick))) {
+    return `Another player has the nick ${where.network.nick} in this game. Change your nick and try /tribes resume again`;
   }
 
   const group = {

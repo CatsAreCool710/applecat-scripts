@@ -154,6 +154,7 @@ const games = channelGames({
   command: "eights",
   calls: ["eights"],
   people: ["players"],
+  replaced: (game, player) => leave(game, player),
   // Who is behind a bridge isn't in the channel, and would lose the place when the cards come.
   bridged: false,
   // Everything else is left alone.
@@ -904,6 +905,19 @@ Put these after \`/eights\`, one or more, to start a game with them. While a gam
 - \`/eights help channel\`: tells the channel how to play${helps.value ? ". So does anyone there who says: eights help" : ""}
 `;
 
+const leave = (game, player, text) => {
+  const next = game.turn === player ? nextOf(game, player) : game.turn;
+  remove(game, player);
+  if (game.phase === "play" && (next !== game.turn || game.players.length === 1 || game.players.every(p => p.isBot))) {
+    // The channel gets the new nick after the event.
+    if (text) goOn(game, [text], next);
+    else games.soon(game, () => goOn(game, [], next));
+  } else if (text && game.phase === "play") {
+    tell(game, [text]);
+  }
+
+  refresh(game);
+};
 const act = (game, word, wanted, { key, nick, isYou, isTurn }) => {
   const player = game.players.find(p => p.key === key);
   if (word === "in") {
@@ -912,15 +926,7 @@ const act = (game, word, wanted, { key, nick, isYou, isTurn }) => {
       tell(game, [`There is room for ${count(mostPlayers, "player")}, and they are all here.`]);
     }
   } else if (word === "out" && player) {
-    const next = game.turn === player ? nextOf(game, player) : game.turn;
-    remove(game, player);
-    if (game.phase === "play" && (next !== game.turn || game.players.length === 1 || game.players.every(p => p.isBot))) {
-      goOn(game, [`${nick} leaves the game.`], next);
-    } else if (game.phase === "play") {
-      tell(game, [`${nick} leaves the game.`]);
-    }
-
-    refresh(game);
+    leave(game, player, `${nick} leaves the game.`);
   } else if (wanted?.isLast) {
     const problem = player && game.phase === "play" && game.rules.calling ? callLast(game, player, true) : null;
     if (problem) {

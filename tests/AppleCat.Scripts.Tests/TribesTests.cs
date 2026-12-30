@@ -18,6 +18,7 @@
 using AppleCat.Core;
 using AppleCat.Core.Extensions;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -1352,6 +1353,22 @@ public sealed partial class ScriptTests
         }
 
         Assert.Contains("/tribes stop", Last(t), StringComparison.Ordinal);
+        Assert.Equal("0", await Js(t, cats, "rig.said.length"));
+        Assert.Equal("true", await Js(t, cats, "rig.saved === JSON.stringify(paused())"));
+    });
+
+    [Fact]
+    public void A_paused_game_keeps_each_players_place() => WithGame("tribes together", async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        Assert.True(await Type(t, "/tribes next", cats));
+        Assert.True(await Type(t, "/tribes pause", cats));
+        await Js(t, cats, "rig.said = []; void (rig.saved = JSON.stringify(paused()))");
+        t.Network.Handle(new PartedEvent("#cats", new("alice"), "", false));
+        t.Network.Handle(new NickChangedEvent("me", "alice", ["#cats"], true));
+        Assert.False(await Type(t, "/tribes resume", cats));
+        Assert.Contains("alice", Last(t), StringComparison.Ordinal);
         Assert.Equal("0", await Js(t, cats, "rig.said.length"));
         Assert.Equal("true", await Js(t, cats, "rig.saved === JSON.stringify(paused())"));
     });

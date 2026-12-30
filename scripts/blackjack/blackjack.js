@@ -81,6 +81,10 @@ const pointsOf = (cards, dealer) => {
 const games = channelGames({
   name: "Blackjack",
   people: ["players", "scores"],
+  replaced(game, player) {
+    game.players = game.players.filter(p => p !== player);
+    if (game.turn === player) games.soon(game, where => goOn(where, game, []));
+  },
   // Who is behind a bridge isn't in the channel, and would lose the place when the cards come.
   bridged: false,
   // Everything else is left alone.

@@ -207,6 +207,66 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, game.Stop, cats));
     });
 
+    [Theory]
+    [InlineData("blackjack", false)]
+    [InlineData("eights", false)]
+    [InlineData("tribes together", false)]
+    [InlineData("blackjack", true)]
+    [InlineData("eights", true)]
+    [InlineData("tribes together", true)]
+    public void One_place_after_a_change_of_nick(string name, bool started) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        foreach (var nick in new[] { "alice", "bob" })
+        {
+            t.Network.Handle(In("#cats", nick, await answer()));
+        }
+
+        Assert.Equal(2, await taken());
+        if (started)
+        {
+            if (name == "blackjack")
+            {
+                await Js(t, cats, "newDeck = () => '8 5 9 2 10 6 10 7'.split(' ').map(rank => ({ rank, suit: 'clubs' }))");
+            }
+
+            Assert.True(await Type(t, $"/{game.Script} next", cats));
+            if (name != "tribes together")
+            {
+                await Js(t, cats, "rigGame().turn = rigGame().players[1]");
+            }
+        }
+
+        await Js(t, cats, "rigGame().players.find(p => p.key === 'bob').wasBob = true; rig.said = []");
+        t.Network.Handle(new PartedEvent("#cats", new("alice"), "", false));
+        t.Network.Handle(new NickChangedEvent("bob", "alice", ["#cats"], false));
+        Assert.Equal(1, await taken());
+        Assert.Equal("true", await Js(t, cats, "rigGame().players.find(p => p.key === 'alice').wasBob"));
+        Assert.Contains("alice", await Js(t, cats, "rig.said.join()"), StringComparison.Ordinal);
+        if (started)
+        {
+            Assert.Equal("true", await Js(t, cats, name == "tribes together"
+                ? "paused()[0].players.filter(p => p.key === 'alice').length === 1"
+                : "rigGame().players.includes(rigGame().turn)"));
+        }
+    });
+
+    [Theory]
+    [InlineData("eights")]
+    [InlineData("tribes together")]
+    public void A_game_ends_when_the_last_other_player_loses_their_place(string name) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        Assert.True(await Type(t, $"/{game.Script} next", cats));
+        t.Network.Handle(new PartedEvent("#cats", new("alice"), "", false));
+        t.Network.Handle(new NickChangedEvent("me", "alice", ["#cats"], true));
+        Assert.Equal("false", await Js(t, cats, "rig.settle(); Boolean(rigGame())"));
+        if (game.Script == "tribes")
+        {
+            Assert.Equal("0", await Js(t, cats, "paused().length"));
+        }
+    });
+
     /// <summary>A connection can be gone for a moment, and the game is still there. After some minutes it isn't, and the user hears so.</summary>
     [Theory]
     [MemberData(nameof(ChannelGames))]
