@@ -218,6 +218,21 @@ public sealed partial class ScriptTests
         Assert.Equal("alice", await Js(t, cats, "rig.to.join()"));
     }, "\nrig.to = []; networks.whisper = async nick => { rig.to.push(nick); return true; };");
 
+    [Fact]
+    public void Buttons_in_eights_wait_for_the_channel() => WithGame("eights", async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        Assert.True(await Type(t, "/eights next", cats));
+        await Js(t, cats, "viewed = rigGame(); rig.online = false; applecat.speak = text => rig.printed.push(text)");
+        Assert.Equal("true", await Js(t, cats, "viewed.turn.isYou"));
+        await Js(t, cats, "mine(() => rig.moved = true)");
+        Assert.Equal("You aren't in this channel now", await Js(t, cats, "rig.printed.at(-1)"));
+        Assert.Equal("false", await Js(t, cats, "Boolean(rig.moved)"));
+        await Js(t, cats, "rig.online = true; mine(() => rig.moved = true)");
+        Assert.Equal("true", await Js(t, cats, "rig.moved"));
+    });
+
     /// <summary>A server cuts off what is longer than a message, and AppleCat doesn't send what is far too long.</summary>
     [Fact]
     public void Many_cards_of_eights_go_into_several_notices() => OneThread.Run(async () =>

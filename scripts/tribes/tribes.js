@@ -2506,7 +2506,7 @@ applecat.command("tribes", {
         return where.say("The game was stopped.");
       }
 
-      return goOnNow(group);
+      return groups.whyWait(group) ?? goOnNow(group);
     }
 
     if (/^(status|peoples|last|tell|undo|advice|story|do( .*)?)$/.test(what) && !game) {

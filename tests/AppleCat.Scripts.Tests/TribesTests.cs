@@ -1308,6 +1308,18 @@ public sealed partial class ScriptTests
             return [isTold, isTwice, many, isWritten, first.includes("You started") ? 1 : 0, game.news.includes("You reach a goal"), Object.keys(goals).every(g => goalsPage().includes(goals[g].are)), /undefined|NaN/.test(first + goalsPage())];
             """, "tribes.events off")));
 
+    [Fact]
+    public void A_kept_game_of_tribes_waits_for_the_channel() => WithGame("tribes vote", async (t, cats, game, answer, taken) =>
+    {
+        Assert.Equal("1", await Js(t, cats, "paused().length"));
+        await Js(t, cats, "rig.online = false; void (rig.saved = JSON.stringify(paused()))");
+        Assert.False(await Type(t, "/tribes next", cats));
+        Assert.Equal("true", await Js(t, cats, "rig.saved === JSON.stringify(paused())"));
+        await Js(t, cats, "rig.online = true");
+        Assert.True(await Type(t, "/tribes next", cats));
+        Assert.Equal("1", await Js(t, cats, "paused().length"));
+    });
+
     /// <summary>Whoever leaves in the middle is told that the game is kept, nothing more is said there, and it goes on when they want.</summary>
     [Fact]
     public void A_game_of_tribes_is_kept_when_the_user_leaves() => OneThread.Run(() => WithTribes(async (t, server, cats, says) =>

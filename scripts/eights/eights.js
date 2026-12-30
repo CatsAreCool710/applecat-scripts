@@ -722,7 +722,7 @@ const hand = applecat.list("Crazy Eights, your cards", {
     "_Draw or pass": { needsRow: false, run: () => mine(draw) },
     "Say _last card": { needsRow: false, run() {
       const game = viewed && isPlaying(viewed) ? viewed : null;
-      const problem = game && youIn(game) ? callLast(game, youIn(game), false) : "There is no game now";
+      const problem = game && youIn(game) ? games.whyWait(game) ?? callLast(game, youIn(game), false) : "There is no game now";
       if (problem) {
         applecat.speak(problem);
       } else {
@@ -743,6 +743,12 @@ const hand = applecat.list("Crazy Eights, your cards", {
 // Does something with the game in the window, when it is the user's turn there.
 const mine = run => {
   const game = viewed && isPlaying(viewed) ? viewed : null;
+  const problem = game && games.whyWait(game);
+  if (problem) {
+    applecat.speak(problem);
+    return;
+  }
+
   if (!game?.turn?.isYou) {
     applecat.speak(game ? "It isn't your turn" : "There is no game now. New game starts one against AppleCat");
     return;
@@ -969,6 +975,12 @@ applecat.command("eights", {
 
     const place = where.key;
     const game = games.get(place);
+
+    if (game && (what === "next" || (youIn(game) && /^(play .*|draw|pass|last( card)?)$/.test(what)))) {
+      const problem = games.whyWait(game);
+      if (problem) return problem;
+    }
+
     if (/^last( card)?$/.test(what)) {
       const its = game && youIn(game) ? game : games.get(placeAlone);
       const problem = its ? callLast(its, youIn(its), false) : "There is no game here";

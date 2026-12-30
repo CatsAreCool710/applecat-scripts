@@ -67,6 +67,7 @@ applecat.command("guess", {
 - `leftOf(game)`: how many seconds are left. `soon(game, run, seconds)` is for an answer to someone, and doesn't change the time.
 - `drop(game)`: ends it. Nothing of the game comes after that, so say the last words before or after it. `over(game, why)` is for a game that can't go on, and tells only you: "The game of Guess in #cats is over, because you left."
 - `isOn(game)`: whether it is still going on, such as after a wait. `channelOf(game)` is its channel, or `null`.
+- `whyWait(game)`: what to tell the user when the channel is gone, or `null` when the game can go on. Ask before a move from a command or a button. A game played alone can always go on.
 
 These are the options:
 

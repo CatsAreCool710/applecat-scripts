@@ -360,6 +360,12 @@ applecat.command("blackjack", {
 
     const place = where.key;
     const game = games.get(place);
+
+    if (game && /^(hit|stay|stand|next)$/.test(what)) {
+      const problem = games.whyWait(game);
+      if (problem) return problem;
+    }
+
     if (/^(hit|stay|stand|stop|again|next)$/.test(what) && !game) {
       return "There is no game here";
     }

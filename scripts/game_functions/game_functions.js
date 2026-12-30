@@ -58,6 +58,7 @@ const channelGames = ({
     const where = network?.isConnected ? network.find(game.channel) : null;
     return where?.person(network.nick) ? where : null;
   };
+  const whyWait = game => game.isAlone || channelOf(game) ? null : "You aren't in this channel now";
   const drop = game => {
     applecat.stop(game.timer ?? 0);
     if (isOn(game)) {
@@ -209,7 +210,7 @@ const channelGames = ({
   if (left) applecat.on("quit", ({ network, channels, user, isHistory }) => !isHistory && gone(network, Array.from(channels), user.nick, false));
   applecat.on("unload", () => games.clear());
 
-  return Object.assign(games, { isOn, channelOf, drop, over, say, whisper, later, time, soon, leftOf, whyNot, begin });
+  return Object.assign(games, { isOn, channelOf, whyWait, drop, over, say, whisper, later, time, soon, leftOf, whyNot, begin });
 };
 
 // ---- Points. They are in an object by the keys of nicks, without what objects bring along, since a nick can be __proto__ too.

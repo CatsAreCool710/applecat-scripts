@@ -180,6 +180,33 @@ public sealed partial class ScriptTests
         Assert.Equal(before + 2, await taken());
     });
 
+    [Theory]
+    [InlineData("blackjack", "next", "hit", "stay", "stand")]
+    [InlineData("eights", "next", "play 7h", "draw", "pass", "last")]
+    [InlineData("blanks", "undo", "skip")]
+    [InlineData("rather", "next")]
+    [InlineData("wordchain", "undo")]
+    [InlineData("tribes vote", "next")]
+    [InlineData("tribes together", "next")]
+    public void A_move_waits_for_the_channel(string name, params string[] moves) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        var count = await taken();
+        const string state = "JSON.stringify(rigGame(), (_, v) => v instanceof Map || v instanceof Set ? [...v] : v)";
+        await Js(t, cats, "rig.online = false; rig.said = []; void (rig.before = " + state + ")");
+        foreach (var move in moves)
+        {
+            Assert.False(await Type(t, $"/{game.Script} {move}", cats));
+            Assert.Equal("You aren't in this channel now", Last(t));
+            Assert.Equal("true", await Js(t, cats, "rig.before === " + state));
+            Assert.Equal("0", await Js(t, cats, "rig.said.length"));
+        }
+
+        await Js(t, cats, "rig.online = true");
+        Assert.Equal(count, await taken());
+        Assert.True(await Type(t, game.Stop, cats));
+    });
+
     /// <summary>A connection can be gone for a moment, and the game is still there. After some minutes it isn't, and the user hears so.</summary>
     [Theory]
     [MemberData(nameof(ChannelGames))]

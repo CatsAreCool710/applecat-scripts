@@ -309,6 +309,12 @@ applecat.command("blanks", {
 
     const place = where.key;
     const game = games.get(place);
+
+    if (game && /^(undo|skip)$/.test(what)) {
+      const problem = games.whyWait(game);
+      if (problem) return problem;
+    }
+
     if (/^(stop|again|undo|skip)$/.test(what) && !game) {
       return "There is no game here";
     }
