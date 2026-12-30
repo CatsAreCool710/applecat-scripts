@@ -33,13 +33,16 @@ public sealed partial class ScriptTests
         var guide = await File.ReadAllTextAsync(Path.Combine(Scripts, "game_functions", "README.md"));
         var example = Examples().Match(guide).Groups["code"].Value;
         Assert.Contains("channelGames({", example, StringComparison.Ordinal);
+        // People in the trial say small numbers, and would find a random one now and then.
+        example = example.Replace("1 + Math.floor(Math.random() * 20)", "11", StringComparison.Ordinal);
+        Assert.Contains("number: 11,", example, StringComparison.Ordinal);
         await File.WriteAllTextAsync(t.App.Extensions.ScriptPath("guess"), $"// Guess a number with /guess\n// @version 1.0.0\n// @author Ann\n// @license MIT\n{example}\n"
             + "applecat.help(`\n## /guess\n- \\`/guess\\`: starts a game\n- \\`/guess stop\\`: ends it\n`);\n");
         var result = await ScriptTrial.RunAsync(t.App, "guess");
         Assert.True(result.Problems.Count + result.Notes.Count == 0, string.Join('\n', result.Problems.Concat(result.Notes)));
         Assert.Contains(result.Said, s => s.Contains("I think of a number", StringComparison.Ordinal));
         Assert.Contains(result.Said, s => s.Contains("The game is over", StringComparison.Ordinal));
-        Assert.Contains(result.Said, s => s.Contains("Nobody found it", StringComparison.Ordinal) || s.Contains("found it, it was 1!", StringComparison.Ordinal));
+        Assert.Contains(result.Said, s => s.Contains("Nobody found it", StringComparison.Ordinal));
     });
 
     [GeneratedRegex("```js\n(?<code>.*?)```", RegexOptions.Singleline)]
