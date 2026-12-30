@@ -361,8 +361,8 @@ public sealed partial class ScriptTests
               where.print(`known ${JSON.stringify(await (async () => { {{run}} })())}`);
             });
             """);
-        await Type(t, "/look");
-        await Until(t, () => t.Failures.Count > 0 || Last(t).StartsWith("known", StringComparison.Ordinal), "the answer");
+        _ = Type(t, "/look");
+        await Until(t, () => t.Failures.Count > 0 || (t.Listener.Said.Count > 0 && Last(t).StartsWith("known", StringComparison.Ordinal)), "the answer");
         Assert.Empty(t.Failures);
         return Last(t)["known ".Length..];
     }
@@ -417,6 +417,7 @@ public sealed partial class ScriptTests
     public void Every_game_of_eights_comes_to_an_end(string rules, string choice) => OneThread.Run(async () =>
         Assert.Equal("[50,true,true]", await InEights($$$"""
             applecat.speak = () => {};
+            const real = applecat.after;
             applecat.after = () => 0;
             hand.show = () => {};
             const games_ = "{{{rules}}}" === "all" ? 8 : 50;
@@ -425,6 +426,10 @@ public sealed partial class ScriptTests
               begin(rulesOf(["{{{rules}}}"]));
               const game = games.get(placeAlone);
               for (let moves = 0; isPlaying(game); moves++) {
+                if (moves % 20 === 0) {
+                  await new Promise(done => real(0, done));
+                }
+
                 const cards = [...game.players.flatMap(p => p.cards), ...game.deck, ...game.used, game.top];
                 all &&= cards.length === 52 && new Set(cards).size === 52;
                 const good = game.turn.cards.find(c => fits(game, c));
@@ -789,4 +794,27 @@ public sealed partial class ScriptTests
         Assert.True(await Type(t, "/set eights.points 200"));
         Assert.Empty(t.Failures);
     });
+
+    /// <summary>The words are the same with colors and without, as many people listen to a channel.</summary>
+    [Fact]
+    public void Eights_can_be_seen_in_color() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/set eights.inked on", cats));
+        Assert.True(await Type(t, "/deck 7c kh 3c 9c qs 8c 2s 3s 4s kc 5d 6d 9d 10d jd 7h 4c jh 2d", cats));
+        Assert.True(await Type(t, "/eights", cats));
+        await says("#cats", EightsStart);
+        await Said(t, server, cats, "alice in", "bob in");
+        await EightsHas(t, cats, "me, alice and bob play");
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("alice", "Your cards\\. .*\u000301,00Spades: 2, 3 and 4\u000f\\..*");
+        await says("bob", "Your cards\\. \u000304,00Diamonds: 5, 6, 9, 10 and jack\u000f\\.");
+        await says("#cats", ".*The first card is \u000304,007 of hearts\u000f\\. me, your turn on \u000304,007 of hearts\u000f\\.");
+        Assert.True(await Type(t, "/eights play kh", cats));
+        await says("#cats", "me plays \u000304,00king of hearts\u000f, with 4 cards left\\. alice, your turn on \u000304,00king of hearts\u000f\\.");
+        await says("alice", "You can play .*");
+        await Said(t, server, cats, "alice 8 spades");
+        await says("#cats", "alice plays an 8 and chooses \u000301,00spades\u000f, with 4 cards left\\. bob, your turn on \u000301,00spades\u000f\\.");
+        await Until(t, () => cats.Lines.Any(l => l.PlainText.EndsWith("alice plays an 8 and chooses spades, with 4 cards left. bob, your turn on spades.", StringComparison.Ordinal)), "the same words");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains('\u0003', StringComparison.Ordinal));
+    }));
 }

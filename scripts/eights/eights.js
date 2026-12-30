@@ -1,5 +1,6 @@
 // Play the card game Crazy Eights in a channel with /eights, or against AppleCat with /eights alone
-// @version 1.2.0
+// @version 1.3.0
+// @change 1.3.0 A setting shows the cards in red or black to those who see the channel, with the same words. It is off at first
 // @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
 // @change 1.2.0 Ends when you leave the channel, and tells you so
 // @change 1.1.0 /help script eights tells how to use it, with examples of its command and settings
@@ -22,6 +23,7 @@ While a game is on, messages in that channel that are only in, out, draw, pass o
 - \`/set eights.queens on\`: after a queen the next one misses a turn, in all your games. The other extra rules are settings too
 - \`/set eights.points 100\`: always plays rounds, until someone has 100 points
 - \`/set eights.helps off\`: says nothing when someone in the channel asks for eights help
+- \`/set eights.inked on\`: the channel sees the names of cards in red or black on white
 See: blackjack, wordchain, trivia
 
 ## /eights
@@ -58,6 +60,7 @@ const calling = applecat.setting("calling", { about: "Who has one card left has 
 const nasty = applecat.setting("nasty", { about: "After the queen of spades, the next one takes 5 cards", default: false });
 const points = applecat.setting("points", { about: "Play rounds until someone has this many points, or 0 for one round", default: 0, least: 0, most: 1000 });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says eights help during a game", default: true });
+const inked = applecat.setting("inked", { about: "Show cards in red or black to those who see the channel, with the same words", default: false });
 
 const { count, join } = applecat.phrases;
 const { channelGames, ranks, suits, shuffled, deck: cards52, cardName, nextOf: afterOf } = applecat.use("game_functions");
@@ -103,6 +106,8 @@ const bySuit = cards => {
   ].filter(s => s).join(" ");
 };
 
+// Like cards on a table, for who looks at the channel. The words stay the same, since many people listen or see no colors.
+const inkOf = text => inked.value ? text.replace(/\b(?:(?:ace|king|queen|jack|\d+) of (hearts|diamonds|clubs|spades)\b|(Hearts|Diamonds|Clubs|Spades): [^.]+|(hearts|diamonds|clubs|spades)\b)/g, (found, card, group, suit) => `\x03${/^[hd]/i.test(card ?? group ?? suit) ? "04" : "01"},00${found}\x0f`) : text;
 // What someone means with "7 of hearts", "7h", "queen", "8 spades", "7h 7c", "all 7" or "draw". Nothing when it is only talk.
 const suitPattern = "(clubs?|diamonds?|hearts?|spades?|[cdhs])";
 const rankPattern = "(ace|[2-9]|10|jack|queen|king)";
@@ -168,7 +173,7 @@ const games = channelGames({
   },
   help: game => howToPlay(game.times.time, game.rules),
   helps: () => helps.value,
-  again: game => game.phase === "play" ? turnOf(game, game.turn) : "",
+  again: game => game.phase === "play" ? inkOf(turnOf(game, game.turn)) : "",
   ended: game => {
     game.turn = undefined;
     refresh(game);
@@ -231,14 +236,14 @@ const tell = (game, sentences) => {
     return true;
   }
 
-  return games.say(game, sentences);
+  return games.say(game, sentences.map(s => inkOf(s ?? "")));
 };
 // Only this player hears it.
 const whisper = (game, player, sentences) => {
   if (game.isAlone) {
     game.heard.push(...sentences.filter(s => s));
   } else {
-    games.whisper(game, player.nick, sentences);
+    games.whisper(game, player.nick, sentences.map(s => inkOf(s ?? "")));
   }
 };
 // What someone did wrong. Not again and again, so that nobody can make you flood the network with answers.
