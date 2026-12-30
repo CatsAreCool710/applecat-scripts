@@ -246,6 +246,21 @@ public sealed partial class ScriptTests
     public void Words_fit_into_the_text_of_blanks(string line, string asked, string word, string expected) => OneThread.Run(async () =>
         Assert.Equal($"\"{expected}\"", await InBlanks($$"""return fill({ lines: ["{{line}}"], asked: ["{{asked}}"] }, [wordOf("{{word}}", "{{asked}}")])[0];""")));
 
+    [Theory]
+    [InlineData("1.5", false)]
+    [InlineData("0", false)]
+    [InlineData(" 1", false)]
+    [InlineData("1e0", false)]
+    [InlineData("01", false)]
+    [InlineData("3", false)]
+    [InlineData("1", true)]
+    [InlineData("2", true)]
+    public void A_story_can_reuse_only_a_word_it_asked_for(string number, bool good) => OneThread.Run(async () =>
+    {
+        var result = await InBlanks("""return parse("Mine\n{a cat} and {a dog} and {=NUMBER}.").good.length;""".Replace("NUMBER", number, StringComparison.Ordinal));
+        Assert.Equal(good ? "1" : "0", result);
+    });
+
     [Fact]
     public void Blanks_takes_stories_of_the_user() => OneThread.Run(async () =>
     {

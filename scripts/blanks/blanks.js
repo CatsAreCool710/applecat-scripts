@@ -85,7 +85,7 @@ const parse = text => {
         asked.push(what.trim());
         isGood &&= what.trim().length > 0;
       } else {
-        isGood &&= Number(what.slice(1)) >= 1 && Number(what.slice(1)) <= asked.length;
+        isGood &&= /^=[1-9]\d*$/.test(what) && Number(what.slice(1)) <= asked.length;
       }
     }
 
