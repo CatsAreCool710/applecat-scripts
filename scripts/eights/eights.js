@@ -977,7 +977,9 @@ applecat.command("eights", {
         begin(rules);
       } else if (game) {
         view(game);
-        applecat.after(1, () => applecat.speak(stateOf(game)));
+        applecat.after(1, () => {
+          if (isPlaying(game)) applecat.speak(stateOf(game));
+        });
       } else {
         begin();
       }

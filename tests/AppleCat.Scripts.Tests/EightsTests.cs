@@ -812,6 +812,37 @@ public sealed partial class ScriptTests
             return [...seen, ...said.slice(0, 4), rowsOf(game), said[4]];
             """))));
 
+    [Fact]
+    public void Winning_eights_before_the_hand_is_read_cancels_the_reminder() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        Install(t, "eights", """
+            const after = applecat.after;
+            const waiting = [];
+            applecat.after = (time, run) => time === 1 ? waiting.push(run) : after(time, run);
+            applecat.command("second", (_, where) => {
+              const calls = waiting.splice(0);
+              calls.forEach(run => run());
+              where.print("reminders " + calls.length);
+            });
+            applecat.command("lastone", () => {
+              const game = games.get(placeAlone);
+              game.turn.cards = [parse("7h")];
+              game.top = parse("3h");
+              game.suit = "hearts";
+            });
+            """);
+        Assert.True(await Type(t, "/eights alone"));
+        Assert.True(await Type(t, "/second"));
+        Assert.True(await Type(t, "/lastone"));
+        Assert.True(await Type(t, "/eights alone"));
+        Assert.True(await Type(t, "/eights play 7h"));
+        Assert.Contains(t.Listener.Said, s => s.Contains("You win!", StringComparison.Ordinal));
+        Assert.True(await Type(t, "/second"));
+        Assert.Equal("reminders 1", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
     /// <summary>Its window works in a terminal too.</summary>
     [Fact]
     public void Eights_alone_goes_with_commands_too() => OneThread.Run(async () =>
