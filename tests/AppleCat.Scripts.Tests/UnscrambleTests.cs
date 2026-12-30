@@ -350,6 +350,7 @@ public sealed partial class ScriptTests
     });
 
     /// <summary>A script that thinks for too long keeps the whole program waiting.</summary>
+    [Trait("Run", "Alone")]
     [Theory]
     [InlineData("'<nav '.repeat(200000) + '>kitten'", "")]
     [InlineData("'<'.repeat(900000)", "")]

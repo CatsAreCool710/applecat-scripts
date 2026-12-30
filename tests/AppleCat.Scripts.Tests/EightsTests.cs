@@ -408,6 +408,7 @@ public sealed partial class ScriptTests
     });
 
     /// <summary>The computer has nothing to say when it never ends, so many whole games are played. A script may only use so much memory at once.</summary>
+    [Trait("Run", "Alone")]
     [Theory]
     [InlineData("", "good ? { rank: good.rank, suit: good.suit } : { isDraw: true }")]
     [InlineData("chain", "good ? { rank: good.rank, suit: good.suit } : { isDraw: true }")]

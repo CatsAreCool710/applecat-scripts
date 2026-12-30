@@ -50,5 +50,5 @@ dotnet restore --locked-mode -verbosity:quiet
 dotnet format --verify-no-changes --no-restore --exclude applecat.core
 # shellcheck disable=SC2086 # Several options.
 dotnet build --no-restore --configuration Release $quiet
-"$(find tests/AppleCat.Scripts.Tests/bin/Release -type f \( -name AppleCat.Tests -o -name AppleCat.Tests.exe \) | head -n 1)" -parallelMode all -maxThreads "${jobs:-default}"
+APPLECAT_JOBS="$jobs" tools/test.sh
 echo "check: all good"
