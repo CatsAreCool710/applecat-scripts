@@ -19,6 +19,7 @@ See: calc
 
 ## /convert
 Without a second unit you get the usual other one, such as kilometers for miles. Cups, pints and gallons are those of the US. The British ones are ukpint and ukgallon.
+Use a point or a comma for decimals, as in 1.5 or 1,5. A comma before each group of three digits marks thousands, as in 1,000 or 1,000,000. Write 1,000.5 for a thousand and a half. A leading zero keeps 0,500 at one half.
 - \`/convert 5 miles\`: shows it in kilometers
 - \`/convert 72 f\`: shows it in degrees Celsius
 - \`/convert 3 cups ml\`: shows it in the unit that you want
@@ -50,7 +51,7 @@ applecat.command("convert", {
   usage: "[-s] NUMBER UNIT [UNIT]",
   about: "Converts distances, weights, temperatures, volumes and speeds, and shows you the answer. With -s it says it here",
   run(text, where) {
-    const [, says, number, rest] = /^(-s\s+)?([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+))\s*(\D.*)$/i.exec(text) ?? [];
+    const [, says, number, rest] = /^(-s\s+)?([+-]?(?:[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?|[.,]\d+))\s*(\D.*)$/i.exec(text) ?? [];
     const [from, to] = number ? understand(rest) : [];
     if (!from) {
       return usage;
@@ -60,7 +61,8 @@ applecat.command("convert", {
       return `${from.name} can't become ${to.name}`;
     }
 
-    const value = Number(number.replace(",", "."));
+    const grouped = /^[+-]?[1-9]\d{0,2},\d{3}(?:,|\.|$)/.test(number);
+    const value = Number(grouped ? number.replaceAll(",", "") : number.replace(",", "."));
     const answer = applecat.convert(value, from.name, to.name);
     if (answer === null || (value < 0 && from.kind !== "temperature")) {
       return from.kind === "temperature" ? "Nothing is that cold" : `A ${from.kind} can't be less than 0`;
@@ -70,7 +72,7 @@ applecat.command("convert", {
       return "That is too large or too small";
     }
 
-    const line = `${from.say(value)} is ${to.say(answer)}`;
+    const line = `${value} ${value === 1 ? from.one : from.name} is ${to.say(answer)}`;
     return says ? where.tell(line) : where.print(line);
   },
 });
