@@ -248,7 +248,7 @@ const paceOf = g => Math.max(g.turns, 80);
 // They begin slowly, and do more later on.
 const lateOf = g => 0.5 + g.turn / paceOf(g);
 // Learning costs more in a long game, so that it lasts.
-const skillCost = (g, name) => Math.round(skills[name].cost * (g.folk === "scholars" ? 0.9 : 1) * levelOf(g).learning * Math.max(0.5, Math.min(g.turns / 80, 2)));
+const skillCost = (g, name) => Math.round(skills[name].cost * (g.folk === "scholars" ? 0.9 : 1) * levelOf(g).learning * Math.max(0.5, Math.min(g.turns / 80, g.longLearning ? 3.75 : 2)));
 const knows = (g, skill) => g.skills.includes(skill);
 // Whose a great work is: a name, or this for the one who plays. Nobody can be called so.
 const mine = "*";
@@ -384,7 +384,7 @@ const freeName = (g, taken = [...g.towns, ...(g.taken?.() ?? [])]) => {
 };
 const newGame = (who = folk.value, how = level.value, taken = [game, ...kept].filter(g => g).map(nameOf), also = usually()) => ({
   ...extras(also),
-  kind: 1, turn: 1, turns: turns.value, level: how, folk: who, works: {}, question: null,
+  kind: 1, turn: 1, turns: turns.value, longLearning: true, level: how, folk: who, works: {}, question: null,
   people: 4, food: 12, wood: 10, gold: 5, knowledge: 0, soldiers: 2,
   towns: [pick(townNames.filter(n => !taken.includes(n)))], farm: 1, workshop: 0, market: 0, library: 0, wall: 0, ship: 0,
   skills: [], news: "", over: "",

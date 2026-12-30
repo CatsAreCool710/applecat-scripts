@@ -178,7 +178,7 @@ For numbers there is a list to choose from. Where there are many, the list has s
 
 ### New game
 
-- **Turns in a new game** (`tribes.turns`): 80 unless you change it, from 30 to 300. Learning costs more in a longer game, and less in a shorter one. The other peoples don't grow faster in a short one.
+- **Turns in a new game** (`tribes.turns`): 80 unless you change it, from 30 to 300. Learning costs more in a longer game, up to 300 turns, and less in a shorter one. Games already under way keep their costs. The other peoples don't grow faster in a short one.
 - **Other peoples in a new game** (`tribes.rivals`): 3 unless you change it, from 1 to 5
 - **How hard a new game is** (`tribes.level`): normal unless you change it. The others are easy and hard. The other peoples grow and attack more on hard, have more towns, and learning costs you more.
 - **Who you lead in a new game** (`tribes.folk`): a bit of everything unless you change it. The others are farmers, traders, builders, scholars and fighters.

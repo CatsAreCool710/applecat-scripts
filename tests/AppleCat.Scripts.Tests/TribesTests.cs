@@ -1577,6 +1577,16 @@ public sealed partial class ScriptTests
             return [...refused, callTown(game, from, "Old Mill"), undo(), game.towns[0], game.news];
             """)));
 
+    [Fact]
+    public void A_longer_game_takes_longer_to_learn_except_in_an_old_save() => OneThread.Run(async () =>
+        Assert.Equal("[7,14,27,51,27]", await InTribes("""
+            const cost = g => skillCost(fitting(JSON.parse(JSON.stringify(g))), "pottery");
+            const g = newGame();
+            const costs = [40, 80, 160, 300].map(turns => cost({ ...g, turns }));
+            const { longLearning, ...old } = g;
+            return [...costs, cost({ ...old, turns: 300 })];
+            """)));
+
     /// <summary>A town with another name is that everywhere, and nothing else is.</summary>
     [Fact]
     public void Another_name_for_a_town_of_tribes_changes_only_that_town() => OneThread.Run(async () =>
