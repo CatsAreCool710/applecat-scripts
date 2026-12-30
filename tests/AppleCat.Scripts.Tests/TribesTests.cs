@@ -1553,6 +1553,19 @@ public sealed partial class ScriptTests
             return [gift, trade, [game.turn - before, many]];
             """, "tribes.events off")));
 
+    [Fact]
+    public void A_trade_route_lasts_until_anger_or_an_attack() => OneThread.Run(async () =>
+        Assert.Equal("[true,false,false]", await InTribes("""
+            random = () => 0.5;
+            return [[-1, 0], [-2, 0], [0, 2]].map(([mood, coming]) => {
+              const g = game = newGame("mixed", "normal", [], { routes: true });
+              const [r] = g.rivals;
+              Object.assign(r, { mood, coming, truce: 99, hasRoute: true });
+              act(choicesOf(g).find(c => c.key === "food"));
+              return r.hasRoute;
+            });
+            """, "tribes.events off")));
+
     /// <summary>A town with another name is that everywhere, and nothing else is.</summary>
     [Fact]
     public void Another_name_for_a_town_of_tribes_changes_only_that_town() => OneThread.Run(async () =>

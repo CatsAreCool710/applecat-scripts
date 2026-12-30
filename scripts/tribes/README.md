@@ -75,7 +75,7 @@ All of these are off until you turn them on. Alt+X in the window lists them. Ent
 - **Archers and riders**: besides soldiers. Archers are best at guarding your towns, and riders at attacking.
 - **Seasons**: 3 turns each. Farms bring 1 more food in summer and autumn, and 2 less in winter. You hear when winter is near, so you can save food.
 - **Disasters**: a drought, a plague or a volcano. You hear of it 4 turns before, and can get ready with wood, gold or food. Then there is little harm.
-- **Trade routes**: a people who like you can get one, up to 3 at a time. Each brings 3 gold each turn, or 5 once you know sailing, until they are angry with you.
+- **Trade routes**: a people who like you can get one, up to 3 at a time. Each brings 3 gold each turn, or 5 once you know sailing, until they are angry or send soldiers.
 - **Great people**: now and then someone joins you for 20 turns, up to 2 at a time. A wise farmer, an inventor or a merchant brings 3 more food, knowledge or gold each turn. With a master builder you need less wood, with a general your soldiers fight better, and with a healer nobody dies of sickness.
 - **Ways to rule**: a council brings knowledge, everyone together brings gold, and with a king or queen your soldiers fight better. You can change it after 10 turns.
 - **Your own names**: you are asked for a name for your people, and for each new town. Without this, Alt+M gives them names at any time.

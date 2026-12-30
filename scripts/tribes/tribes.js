@@ -89,7 +89,7 @@ A drought, a plague or a volcano comes 4 turns after a warning. Who gets ready f
 - \`/set tribes.disasters on\`: for new games
 
 ## routes
-A people who like you can get a trade route, which brings gold each turn until they are angry.
+A people who like you can get a trade route, which brings gold each turn until they are angry or send soldiers.
 - \`/set tribes.routes on\`: for new games
 
 ## leaders
@@ -573,10 +573,10 @@ const choicesOf = g => {
   }
 
   for (const r of g.rivals.filter(r => g.hasRoutes && !r.hasRoute && r.mood >= 2 && routesOf(g).length < mostRoutes)) {
-    add(`route ${r.name}`, `Set up a trade route with ${r.name}: ${routeGold(g)} more gold each turn, until they are angry`, { wood: 10, gold: 4 }, () => {
+    add(`route ${r.name}`, `Set up a trade route with ${r.name}: ${routeGold(g)} more gold each turn, until they are angry or send soldiers`, { wood: 10, gold: 4 }, () => {
       r.hasRoute = true;
       note(g, `A trade route to ${r.name} was opened.`);
-      return `Your carts go to ${r.name} and back now. That brings ${routeGold(g)} gold each turn, until they are angry with you.`;
+      return `Your carts go to ${r.name} and back now. That brings ${routeGold(g)} gold each turn, until they are angry or send soldiers.`;
     });
   }
 
@@ -1088,7 +1088,7 @@ const endTurn = g => {
       news.push(`${capital(r.name)} aren't your allies any more.`);
     }
 
-    if (r.hasRoute && (r.mood < 0 || r.coming > 0)) {
+    if (r.hasRoute && (r.mood <= -2 || r.coming > 0)) {
       r.hasRoute = false;
       news.push(`Your trade route to ${r.name} is over.`);
     }
@@ -2339,7 +2339,7 @@ const helpPage = () => [
   "## Peace and allies",
   `- A people who are angry can be asked for peace. When they agree, they don't attack you for ${peaceTurns} turns.\n- Good friends can become your allies, up to ${mostAllies} at a time. They help when you are attacked, as long as they stay friends.`,
   "## If you want more",
-  `All of these are off until you turn them on, ${isWindow() ? "with Alt+X" : "with /tribes extras"} or in the settings. They count from your next game on.\n\n- Happy and unhappy people: hunger and lost fights make them unhappy, and then they work less. Festivals, great works and won fights cheer them up.\n- Archers and riders: archers are best at guarding your towns, and riders at attacking.\n- Seasons: 3 turns each. Farms bring 1 more food in summer and autumn, and 2 less in winter. You hear when winter is near.\n- Disasters: a drought, a plague or a volcano. You hear of it ${dangerTurns} turns before, and can get ready.\n- Trade routes: friends bring you gold each turn, until they are angry. You can have ${mostRoutes}.\n- Great people: now and then someone such as an inventor helps you for ${greatTurns} turns, and there can be ${mostGreats} at a time.\n- Ways to rule: a council, a king or queen, or everyone together. You can change it after ${ruleTurns} turns.\n- Your own names: you are asked for the names of your people and towns.`,
+  `All of these are off until you turn them on, ${isWindow() ? "with Alt+X" : "with /tribes extras"} or in the settings. They count from your next game on.\n\n- Happy and unhappy people: hunger and lost fights make them unhappy, and then they work less. Festivals, great works and won fights cheer them up.\n- Archers and riders: archers are best at guarding your towns, and riders at attacking.\n- Seasons: 3 turns each. Farms bring 1 more food in summer and autumn, and 2 less in winter. You hear when winter is near.\n- Disasters: a drought, a plague or a volcano. You hear of it ${dangerTurns} turns before, and can get ready.\n- Trade routes: friends bring you gold each turn, until they are angry or send soldiers. You can have ${mostRoutes}.\n- Great people: now and then someone such as an inventor helps you for ${greatTurns} turns, and there can be ${mostGreats} at a time.\n- Ways to rule: a council, a king or queen, or everyone together. You can change it after ${ruleTurns} turns.\n- Your own names: you are asked for the names of your people and towns.`,
   "## Good to know",
   `- Each town has room for ${buildings.farm.most} farms, ${buildings.workshop.most} workshops, and one market, library and wall. Then you need another town.\n- Libraries early on help all game long.\n- Peoples who are angry can attack. You hear of it 2 turns before, so you can train soldiers or give a gift. In the first tenth of a game nobody does.\n- Trading makes friends.\n- Each people has a character. Deal with them twice to find out.\n- Now and then something happens and you decide. The list then has only the answers.\n- A new game keeps the one you had. \`/tribes games\` has them all.`,
   "## With a channel",
