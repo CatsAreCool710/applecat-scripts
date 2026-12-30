@@ -40,7 +40,7 @@ public sealed partial class ScriptTests
     [InlineData("wiki", "/wiki -s Guide dog", @"^https://en\.wikipedia\.org/wiki/Guide_dog$")]
     [InlineData("wiki", "/wiki -s [[Dog#Working dogs|dogs]]", @"^https://en\.wikipedia\.org/wiki/Dog#Working_dogs$")]
     [InlineData("wiki", "/wiki", "^Nobody named a page here lately", false)]
-    [InlineData("wiki", "/wiki address wiki", "^Usage: /wiki address", false)]
+    [InlineData("wiki", "/wiki address wiki", @"^https://en\.wikipedia\.org/wiki/address_wiki$")]
     public void The_new_small_ones_answer(string name, string command, string expected, bool works = true) => OneThread.Run(async () =>
     {
         await using var t = App();
@@ -53,6 +53,46 @@ public sealed partial class ScriptTests
             """);
         Assert.Equal(works, await Type(t, command, cats));
         Assert.Matches(expected, Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void A_link_added_by_wiki_is_shown_without_being_spoken() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "wiki");
+        Assert.True(await Type(t, "/set wiki.links on", cats));
+        t.Listener.Take();
+        t.Network.Handle(In("#cats", "alice", "See [[Cat]]"));
+        await Until(t, () => cats.Lines.Any(l => l.PlainText == "Cat: https://en.wikipedia.org/wiki/Cat"), "the address");
+        Assert.DoesNotContain(t.Listener.Said, s => s.Contains("wikipedia", StringComparison.Ordinal));
+        Assert.Contains(t.Listener.Said, s => s.Contains("[[Cat]]", StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData("Address book", "Address_book")]
+    [InlineData("address", "")]
+    public void A_wiki_page_can_begin_with_address(string page, string ending) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var opened = new List<string>();
+        t.App.WindowAsked += (_, _, address) => opened.Add(address);
+        Install(t, "wiki");
+        Assert.True(await Type(t, "/wiki " + page, cats));
+        const string Wiki = "https://en.wikipedia.org/wiki/";
+        if (ending.Length == 0)
+        {
+            Assert.Contains(Wiki, Last(t), StringComparison.Ordinal);
+            Assert.Empty(opened);
+        }
+        else
+        {
+            Assert.Equal([Wiki + ending], opened);
+        }
+
         Assert.Empty(t.Failures);
     });
 

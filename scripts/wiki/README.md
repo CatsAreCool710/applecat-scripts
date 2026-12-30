@@ -9,6 +9,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 ## Commands
 
 - `/wiki [-s] [PAGE]`: Opens a page of the wiki that this buffer is about, or the last one that was named here. With `-s` it says the link here.
+- `/wiki address` shows the wiki for this buffer. A page name such as `Address book` still opens the page.
 - `/wiki address ADDRESS`: Chooses the wiki for this buffer. The name of a page goes to the end of the address, or where a `$1` is.
 
 ## Settings
