@@ -88,6 +88,58 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("hello everyone")]
+    [InlineData("me: hello")]
+    public void A_fast_clock_does_not_hide_a_message_between_starts(string first) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var script = Install(t, "waiting");
+        var time = DateTimeOffset.UtcNow.AddMinutes(-2);
+        t.Network.Handle(In("#cats", "ann", first, time: time));
+        t.Network.Handle(In("bob", "bob", "hello", time: time.AddSeconds(90)));
+        Assert.True(await Type(t, "/waiting clear", cats));
+        t.App.Extensions.Unload(script);
+        Install(t, "waiting");
+        t.Network.Handle(In("#cats", "ann", first, time: time, isHistory: true));
+        t.Network.Handle(In("#cats", "ann", "me: later", time: time.AddMinutes(1), isHistory: true));
+        t.Network.Handle(In("bob", "bob", "seen", time: time.AddMinutes(1), isHistory: true));
+        Assert.True(await Type(t, "/waiting", cats));
+        Assert.StartsWith("Waiting for an answer: ann in #cats,", Last(t), StringComparison.Ordinal);
+        Assert.EndsWith(": me: later.", Last(t), StringComparison.Ordinal);
+        Assert.DoesNotContain("2 messages", Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void A_waiting_chat_keeps_its_time_under_a_new_nick(bool replayed, bool cleared) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        var script = Install(t, "waiting");
+        var time = DateTimeOffset.UtcNow.AddMinutes(-2);
+        t.Network.Handle(In("ann", "ann", "first", time: time));
+        if (cleared)
+        {
+            Assert.True(await Type(t, "/waiting clear", cats));
+        }
+
+        t.Network.Handle(new NickChangedEvent("ann", "ally", [], false) { IsHistory = replayed, Time = time.AddSeconds(30) });
+        t.App.Extensions.Unload(script);
+        Install(t, "waiting");
+        t.Network.Handle(In("ally", "ally", "later", time: time.AddMinutes(1), isHistory: true));
+        Assert.True(await Type(t, "/waiting", cats));
+        Assert.StartsWith("Waiting for an answer: ally,", Last(t), StringComparison.Ordinal);
+        Assert.EndsWith(": later.", Last(t), StringComparison.Ordinal);
+        Assert.Equal(!cleared, Last(t).Contains("2 messages", StringComparison.Ordinal));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Who_waits_for_an_answer_is_known_until_it_comes() => OneThread.Run(async () =>
     {

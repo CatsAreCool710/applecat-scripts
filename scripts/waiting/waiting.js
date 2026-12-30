@@ -34,8 +34,9 @@ const most = 200;
 const { ago } = applecat.phrases;
 
 let waiting = store.get("waiting", []).map(w => ({ ...w, network: applecat.network(w.network)?.key ?? w.network }));
-// What a bouncer or server sends again from before AppleCat was closed was seen then.
+// Compare the server's times with its own. Use the local clock only for a buffer with no earlier line.
 const since = store.get("alive", Date.now());
+const previous = new Map(store.get("latest", []));
 // The time of the newest in each conversation since then, with those that came at that moment.
 const upTo = new Map();
 const isIn = (one, where) => one.network === where.network.key && where.network.same(one.where, where.name);
@@ -92,7 +93,16 @@ const save = () => {
     show();
   }
 };
-const alive = () => store.set("alive", Date.now());
+const alive = () => {
+  const now = Date.now();
+  const latest = new Map(previous);
+  for (const [key, last] of upTo) {
+    if (last.at > (latest.get(key) ?? 0)) latest.set(key, last.at);
+  }
+
+  store.set("latest", [...latest].filter(([, at]) => now - at < longest));
+  store.set("alive", now);
+};
 alive();
 save();
 applecat.every(60, () => {
@@ -106,7 +116,7 @@ applecat.on("unload", alive);
 const isNew = (where, time, isHistory, what) => {
   const at = time.getTime();
   const last = upTo.get(where.key) ?? { at: 0, seen: new Set() };
-  if (isHistory && (at <= since || at < last.at || (at === last.at && last.seen.has(what)))) {
+  if (isHistory && (at <= (previous.get(where.key) ?? since) || at < last.at || (at === last.at && last.seen.has(what)))) {
     return false;
   }
 
@@ -121,7 +131,8 @@ const isNew = (where, time, isHistory, what) => {
 
 applecat.on("showing", ({ where, line }) => {
   const isPrivate = where.kind === "chat";
-  if (!["message", "action"].includes(line.kind) || !(isPrivate || (where.kind === "channel" && line.isMention)) || !isNew(where, line.time, line.isHistory, line.id ?? `${line.sender} ${line.text}`)) {
+  if (!["message", "action"].includes(line.kind) || !(isPrivate || where.kind === "channel")
+    || !isNew(where, line.time, line.isHistory, line.id ?? `${line.sender} ${line.text}`) || !(isPrivate || line.isMention)) {
     return;
   }
 
@@ -153,6 +164,13 @@ applecat.on("message", ({ where, text, kind, isOwn, isHistory, time, messageId, 
 });
 
 applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory, time }) => {
+  const before = `${network.key}/${network.fold(oldNick)}`;
+  const after = `${network.key}/${network.fold(newNick)}`;
+  const at = Math.max(previous.get(before) ?? 0, upTo.get(before)?.at ?? 0);
+  if (at > (previous.get(after) ?? 0) && (!isHistory || time.getTime() > at)) {
+    previous.set(after, at);
+  }
+
   let isChanged = false;
   for (const one of waiting.filter(w => w.network === network.key && network.same(w.nick, oldNick))) {
     if (isHistory && time.getTime() <= one.at) continue;
