@@ -167,7 +167,13 @@ const translate = async text => {
     throw new Error(said || `the server answered ${answer.status}`);
   }
 
-  const { translatedText, detectedLanguage } = await answer.json();
+  const { translatedText, detectedLanguage } = await answer.json().catch(() => null) ?? {};
+  if (typeof translatedText !== "string" || !translatedText.trim()
+      || (detectedLanguage?.language != null && typeof detectedLanguage.language !== "string")
+      || (detectedLanguage?.confidence != null && !Number.isFinite(detectedLanguage.confidence))) {
+    throw new Error("the site sent something else instead of a translation");
+  }
+
   return { text: translatedText, from: detectedLanguage?.language ?? "?", sureness: detectedLanguage?.confidence ?? 100 };
 };
 

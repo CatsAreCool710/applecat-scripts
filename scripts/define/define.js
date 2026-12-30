@@ -43,7 +43,11 @@ applecat.command("define", {
         return `The meaning couldn't be fetched: the site answered ${answer.status}`;
       }
 
-      const { partOfSpeech, definitions } = (await answer.json())[0].meanings[0];
+      const { partOfSpeech, definitions } = (await answer.json().catch(() => null))?.[0]?.meanings?.[0] ?? {};
+      if (typeof definitions?.[0]?.definition !== "string" || !definitions[0].definition.trim() || (partOfSpeech && typeof partOfSpeech !== "string")) {
+        return "The site sent something else instead of a meaning";
+      }
+
       const line = `${word}${partOfSpeech ? `, ${partOfSpeech}` : ""}: ${definitions[0].definition}`.replace(/\s+/g, " ");
       return says ? await where.tell(line) : where.print(line);
     } catch (mistake) {

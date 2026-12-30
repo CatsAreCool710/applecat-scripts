@@ -149,6 +149,26 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("define", "/define cat", "null")]
+    [InlineData("define", "/define cat", "[{\"meanings\":[{\"definitions\":[{}]}]}]")]
+    [InlineData("translate", "/tr cat", "{}")]
+    [InlineData("translate", "/tr cat", "{\"translatedText\":12}")]
+    public void An_unexpected_answer_from_a_site_is_told_in_words(string name, string command, string answer) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, name, $$"""globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({{answer}}) });""");
+        if (name == "translate")
+        {
+            await Type(t, "/set translate.server https://t.test/translate/", cats);
+        }
+
+        Assert.False(await Type(t, command, cats));
+        Assert.Contains("something else", Last(t), StringComparison.Ordinal);
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Smileys_become_emoji_but_not_in_links_and_commands() => OneThread.Run(async () =>
     {
