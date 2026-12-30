@@ -24,8 +24,8 @@ In the command, `$nick` is who it was, `$text` what they said, `$channel` where,
 
 ## What it never does
 
-- It doesn't count your own messages, old ones, or private replies in a channel.
-- One rule runs 3 times in half a minute at most in each channel, so nobody can make you flood it.
+- It only counts public messages from other people, never old ones, notices or messages from bots.
+- One rule runs 3 times in half a minute at most in each channel. After 5 answers in a row to one person it waits a minute before answering them again.
 - Commands that run programs or other commands, such as `/exec`, `/eval` and `/set`, can't have `$nick` or `$text` in them, since others choose what these are.
 
 ## License

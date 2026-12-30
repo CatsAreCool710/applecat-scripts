@@ -357,6 +357,59 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Rules_leave_bots_and_notices_alone(bool bot) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "rules", """
+            applecat.after = (_, run) => { run(); return 1; };
+            const heard = [];
+            applecat.command("heard", text => { heard.push(text); });
+            applecat.command("result", (_, where) => where.print("heard " + heard.join(" ")));
+            """);
+        Assert.True(await Type(t, "/rules add hi = /heard $nick", cats));
+        t.Network.Handle(In("#cats", "ann", "hi") with { IsFromBot = bot, Kind = bot ? MessageKind.Message : MessageKind.Notice });
+        t.Network.Handle(In("#cats", "carol", "hi"));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("heard carol", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
+    public void After_five_answers_a_rule_waits_a_minute_for_that_person() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "rules", """
+            let now = 1_000_000;
+            Date.now = () => now;
+            applecat.after = (_, run) => { run(); return 1; };
+            const heard = [];
+            applecat.command("heard", text => { heard.push(text); });
+            applecat.command("later", text => { now += Number(text) * 1000; });
+            applecat.command("result", (_, where) => where.print(heard.join(" ")));
+            """);
+        Assert.True(await Type(t, "/rules add hi = /heard $nick", cats));
+        for (var i = 0; i < 5; i++)
+        {
+            t.Network.Handle(In("#cats", "ann", "hi"));
+            Assert.True(await Type(t, "/later 11", cats));
+        }
+
+        t.Network.Handle(In("#cats", "ANN", "hi"));
+        Assert.True(await Type(t, "/later 21", cats));
+        t.Network.Handle(In("#cats", "ann", "hi"));
+        t.Network.Handle(In("#cats", "bob", "hi"));
+        Assert.True(await Type(t, "/later 30", cats));
+        t.Network.Handle(In("#cats", "ann", "hi"));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("ann ann ann ann ann bob ann", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Rules_run_commands_for_what_others_say_and_never_what_they_say() => OneThread.Run(async () =>
     {
