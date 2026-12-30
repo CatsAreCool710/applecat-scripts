@@ -21,7 +21,7 @@ See: filter, hilight, ignore
 - \`/rules add *free coins* = /kick $nick No advertising\`: whoever says something with free coins is kicked. Without a * the words can be anywhere in a message
 - \`/rules add -in #cats -new 5m *http* = /echo A link from someone new: $nick\`: only in #cats, and only of people who joined less than 5 minutes ago
 - \`/rules add -from ann lunch? = /msg ann yes!\`: only when ann says it. Names can have a *, as in guest*
-- \`/rules add -join -in #cats guest* = /notice $nick Welcome! /nick gives you a name\`: when someone with such a nick joins. The words are for the nick here
+- \`/rules add -join -in #cats guest* = /notice $nick Welcome! /nick gives you a name\`: when someone with such a nick joins. Coming back after a split doesn't count as joining. The words are for the nick here
 - \`/rules add release = /msg me $nick in $channel: $text\`: sends it on. $text is the whole message, and $network the network
 - \`/rules remove 2\`: takes the second one out. \`/rules off 2\` and \`/rules on 2\` turn it off and on. If both forms are there, only the one you chose stays
 `);
@@ -93,8 +93,8 @@ applecat.on("message", ({ where, network, sender, text, isOwn, isHistory, isPriv
     follow(where, network, sender.name, applecat.plain(text), false);
   }
 });
-applecat.on("joined", ({ where, network, user, isSelf, isHistory }) => {
-  if (where && !isSelf && !isHistory) {
+applecat.on("joined", ({ where, network, user, isSelf, isHistory, isNetjoin }) => {
+  if (where && !isSelf && !isHistory && !isNetjoin) {
     joined.set(keyOf(where, network, user.nick), Date.now());
     if (joined.size > 5_000) {
       joined.delete(joined.keys().next().value);

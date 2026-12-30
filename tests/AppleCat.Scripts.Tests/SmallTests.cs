@@ -336,6 +336,28 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
+    public void A_split_ending_is_not_a_new_join_for_rules() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "rules", """
+            applecat.after = (_, run) => { run(); return 1; };
+            const heard = [];
+            applecat.command("heard", text => { heard.push(text); });
+            applecat.command("result", (_, where) => where.print("heard " + heard.join(" ")));
+            """);
+        Assert.True(await Type(t, "/rules add -join * = /heard join-$nick", cats));
+        Assert.True(await Type(t, "/rules add -new 5m hi = /heard new-$nick", cats));
+        t.Network.Handle(new JoinedEvent("#cats", new UserInfo("ann"), false) { IsNetjoin = true });
+        t.Network.Handle(In("#cats", "ann", "hi"));
+        t.Network.Handle(new JoinedEvent("#cats", new UserInfo("carol"), false));
+        t.Network.Handle(In("#cats", "carol", "hi"));
+        Assert.True(await Type(t, "/result", cats));
+        Assert.Equal("heard join-carol new-carol", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
     public void Rules_run_commands_for_what_others_say_and_never_what_they_say() => OneThread.Run(async () =>
     {
         await using var t = App();

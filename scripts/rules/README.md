@@ -12,7 +12,7 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 - `/rules add [-in CHANNEL] [-from NICK] [-new TIME] [-join] WORDS = COMMAND`: Makes a rule.
 - `/rules remove NUMBER`, `/rules on NUMBER` and `/rules off NUMBER`: Take one out, or turn it on or off. If the rule was there both on and off, only the one you chose stays. AppleCat gives you its number.
 
-A `*` in the words stands for anything. Without one, they can be anywhere in a message. `-in` is for one channel, `-from` for a nick, which can have a `*` too, and `-new` for people who joined not longer ago than that. With `-join` the rule is for people who join, and the words are for their nick.
+A `*` in the words stands for anything. Without one, they can be anywhere in a message. `-in` is for one channel, `-from` for a nick, which can have a `*` too, and `-new` for people who joined not longer ago than that. With `-join` the rule is for people who join, and the words are for their nick. People who come back after a split don't count as joining or as new.
 
 In the command, `$nick` is who it was, `$text` what they said, `$channel` where, and `$network` on which network.
 
