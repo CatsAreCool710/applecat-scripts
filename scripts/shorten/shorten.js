@@ -23,11 +23,41 @@ See: urls
 
 const { linkOf } = applecat.use("common_functions");
 const why = mistake => mistake?.message ?? String(mistake);
+const wholeLink = text => {
+  let round = 0;
+  let square = 0;
+  for (const letter of text) {
+    if (letter === "(") round++;
+    if (letter === ")") round--;
+    if (letter === "[") square++;
+    if (letter === "]") square--;
+  }
+
+  let end = text.length;
+  while (end > 0) {
+    const last = text[end - 1];
+    if (last === ")" && round < 0) {
+      round++;
+    } else if (last === "]" && square < 0) {
+      square++;
+    } else if (!".,;:!?".includes(last)) {
+      break;
+    }
+
+    end--;
+  }
+
+  return text.slice(0, end);
+};
+
 const lastLink = where => {
   for (const line of [...where.lines(100)].reverse()) {
-    const found = /https?:\/\/[^\s<>"]+/gi.exec(applecat.plain(line.text))?.[0].replace(/[.,;:!?)\]]+$/, "");
-    if (found && !linkOf(found, "is.gd")) {
-      return found;
+    const links = applecat.plain(line.text).matchAll(/https?:\/\/[^\s<>"]+/gi);
+    for (const [text] of [...links].reverse()) {
+      const found = wholeLink(text);
+      if (!linkOf(found, "is.gd")) {
+        return found;
+      }
     }
   }
 

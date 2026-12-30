@@ -245,6 +245,29 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("https://example.org/a https://example.org/b", "b")]
+    [InlineData("https://example.org/a https://is.gd/b", "a")]
+    [InlineData("https://is.gd/a https://example.org/b", "b")]
+    [InlineData("https://example.org/Cat_(animal)", "Cat_(animal)")]
+    [InlineData("(https://example.org/Cat_(animal)).", "Cat_(animal)")]
+    [InlineData("(https://example.org/cat)", "cat")]
+    public void Shorten_uses_the_last_whole_link(string text, string end) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "shorten", """
+            globalThis.fetch = async address => {
+              applecat.conversations.find(c => c.name === "#cats").print("Asked " + decodeURIComponent(address.split("&url=")[1]));
+              return { ok: true, status: 200, text: async () => "https://is.gd/short" };
+            };
+            """);
+        Heard(t, In("#cats", "alice", "https://example.org/older"), In("#cats", "bob", text));
+        Assert.True(await Type(t, "/shorten", cats));
+        Assert.Equal("Asked https://example.org/" + end, Assert.Single(cats.Lines, l => l.Text.StartsWith("Asked ", StringComparison.Ordinal)).Text);
+        Assert.Equal("https://is.gd/short", Last(t));
+    });
+
     [Fact]
     public void A_link_is_shortened_and_a_private_one_only_after_asking() => OneThread.Run(async () =>
     {
