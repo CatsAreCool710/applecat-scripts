@@ -18,6 +18,7 @@
 using AppleCat.Core;
 using AppleCat.Core.Tests;
 using AppleCat.Irc.Session;
+using Microsoft.Extensions.Time.Testing;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -420,7 +421,8 @@ public sealed partial class ScriptTests
     [Fact]
     public void After_five_answers_a_rule_waits_a_minute_for_that_person() => OneThread.Run(async () =>
     {
-        await using var t = App();
+        var time = new FakeTimeProvider();
+        await using var t = App(clock: time);
         var cats = Cats(t);
         Install(t, "rules", """
             let now = 1_000_000;
@@ -436,13 +438,16 @@ public sealed partial class ScriptTests
         {
             t.Network.Handle(In("#cats", "ann", "hi"));
             Assert.True(await Type(t, "/later 11", cats));
+            time.Advance(TimeSpan.FromSeconds(11));
         }
 
         t.Network.Handle(In("#cats", "ANN", "hi"));
         Assert.True(await Type(t, "/later 21", cats));
+        time.Advance(TimeSpan.FromSeconds(21));
         t.Network.Handle(In("#cats", "ann", "hi"));
         t.Network.Handle(In("#cats", "bob", "hi"));
         Assert.True(await Type(t, "/later 30", cats));
+        time.Advance(TimeSpan.FromSeconds(30));
         t.Network.Handle(In("#cats", "ann", "hi"));
         Assert.True(await Type(t, "/result", cats));
         Assert.Equal("ann ann ann ann ann bob ann", Last(t));
@@ -452,7 +457,8 @@ public sealed partial class ScriptTests
     [Fact]
     public void Rules_run_commands_for_what_others_say_and_never_what_they_say() => OneThread.Run(async () =>
     {
-        await using var t = App();
+        var time = new FakeTimeProvider();
+        await using var t = App(clock: time);
         var cats = Cats(t);
         Install(t, "rules", """
             let clock = 1_000_000;
@@ -488,6 +494,7 @@ public sealed partial class ScriptTests
         t.Network.Handle(new NickChangedEvent("guest12", "other", ["#cats"], false) { IsHistory = true });
         await Type(t, "/others guest12 http://x.org", cats);
         await Type(t, "/later 400", cats);
+        time.Advance(TimeSpan.FromSeconds(400));
         await Type(t, "/others guest12 http://x.org", cats);
         await Ran("/notice guest12 Welcome | /echo link from guest12");
 
@@ -512,6 +519,7 @@ public sealed partial class ScriptTests
         Assert.Equal("You have 5 rules. /rules shows them", Last(t));
         Assert.True(await Type(t, "/rules off 1", cats));
         await Type(t, "/later 60", cats);
+        time.Advance(TimeSpan.FromSeconds(60));
         await Type(t, "/others bob free coins", cats);
         await Ran("");
         Assert.True(await Type(t, "/rules on 1", cats));

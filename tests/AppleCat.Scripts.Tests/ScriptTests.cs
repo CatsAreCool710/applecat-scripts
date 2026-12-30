@@ -51,8 +51,8 @@ public sealed partial class ScriptTests : IDisposable
             Task.FromException<HttpResponseMessage>(new HttpRequestException("There are no websites in tests"));
     }
 
-    private TestApp App(NetworkConfig? config = null, ScriptedServer? server = null) =>
-        new(config, folder: Path.Combine(_folder, "data"), web: new NoWeb()) { Server = server };
+    private TestApp App(NetworkConfig? config = null, ScriptedServer? server = null, TimeProvider? clock = null) =>
+        new(config, clock: clock, folder: Path.Combine(_folder, "data"), web: new NoWeb()) { Server = server };
 
     /// <summary>Packs a script as it is given out, installs it with the libraries that it needs, and loads it. <paramref name="first"/> runs before it, to stand in for a site.</summary>
     private Extension Install(TestApp t, string name, string first = "")
