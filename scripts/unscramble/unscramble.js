@@ -38,7 +38,7 @@ No site is asked, except with /unscramble from, which gets the page that you nam
 - \`/set unscramble.seconds 45\`: gives more time for each word
 - \`/set unscramble.hints off\`: doesn't tell the first letter
 - \`/set unscramble.source about music\`: plays with words about music when you don't say
-- \`/set unscramble.inked on\`: the channel sees each letter as a yellow tile
+- \`/set unscramble.colors on\`: the channel sees each letter as a yellow tile. Some channels don't let colored messages through, so leave it off there
 See: wordchain, trivia
 
 ## /unscramble
@@ -75,7 +75,7 @@ const between = { commas: ", ", dashes: " - ", dots: ". ", spaces: " " };
 const separator = applecat.setting("separator", { about: "What is between the letters", default: "commas", choices: Object.keys(between) });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says unscramble help during a game", default: true });
 const source = applecat.setting("source", { about: "Where words come from when you don't say, such as about music, or from and the address of a page. Empty for the game's own words", default: "" });
-const inked = applecat.setting("inked", { about: "Show the letters as colored tiles to those who see the channel, with the same words", default: false });
+const colors = applecat.setting("colors", { about: "Show the letters as colored tiles to those who see the channel, with the same words", default: false });
 const usual = 5;
 const most = 50;
 // What they are, and the words. No other word has the same letters as one of these.
@@ -179,7 +179,7 @@ const end = (where, game, start) => {
   return where.say(`${start} ${ranked(game.scores) ? `Points: ${ranked(game.scores)}.` : "Nobody got a point."}`);
 };
 // For who looks at the channel. The words stay the same, since many people listen or see no colors.
-const ink = (color, text) => inked.value ? `\x03${color}${text}\x0f` : text;
+const ink = (color, text) => colors.value ? `\x03${color}${text}\x0f` : text;
 const spelled = letters => letters.map(l => ink("01,08", l)).join(between[separator.value] ?? between.commas);
 const lettersOf = ({ kind, word, letters }) => `${kind}, ${count([...word].length, "letter")}: ${spelled(letters)}`;
 // For everyone in the channel, in one message.

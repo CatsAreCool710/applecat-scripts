@@ -30,7 +30,7 @@ While a game is on, messages in that channel that are only in, out, draw, pass o
 - \`/set eights.queens on\`: after a queen the next one misses a turn, in all your games. The other extra rules are settings too
 - \`/set eights.points 100\`: always plays rounds, until someone has 100 points
 - \`/set eights.helps off\`: says nothing when someone in the channel asks for eights help
-- \`/set eights.inked on\`: the channel sees the names of cards in red or black on white
+- \`/set eights.colors on\`: the channel sees the names of cards in red or black on white. Some channels don't let colored messages through, so leave it off there
 See: blackjack, wordchain, trivia
 
 ## /eights
@@ -67,7 +67,7 @@ const calling = applecat.setting("calling", { about: "Who has one card left has 
 const nasty = applecat.setting("nasty", { about: "After the queen of spades, the next one takes 5 cards", default: false });
 const points = applecat.setting("points", { about: "Play rounds until someone has this many points, or 0 for one round", default: 0, least: 0, most: 1000 });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says eights help during a game", default: true });
-const inked = applecat.setting("inked", { about: "Show cards in red or black to those who see the channel, with the same words", default: false });
+const colors = applecat.setting("colors", { about: "Show cards in red or black to those who see the channel, with the same words", default: false });
 
 const { count, join } = applecat.phrases;
 const { channelGames, ranks, suits, shuffled, deck: cards52, cardName, nextOf: afterOf } = applecat.use("game_functions");
@@ -114,7 +114,7 @@ const bySuit = cards => {
 };
 
 // Like cards on a table, for who looks at the channel. The words stay the same, since many people listen or see no colors.
-const inkOf = text => inked.value ? text.replace(/\b(?:(?:ace|king|queen|jack|\d+) of (hearts|diamonds|clubs|spades)\b|(Hearts|Diamonds|Clubs|Spades): [^.]+|(hearts|diamonds|clubs|spades)\b)/g, (found, card, group, suit) => `\x03${/^[hd]/i.test(card ?? group ?? suit) ? "04" : "01"},00${found}\x0f`) : text;
+const inkOf = text => colors.value ? text.replace(/\b(?:(?:ace|king|queen|jack|\d+) of (hearts|diamonds|clubs|spades)\b|(Hearts|Diamonds|Clubs|Spades): [^.]+|(hearts|diamonds|clubs|spades)\b)/g, (found, card, group, suit) => `\x03${/^[hd]/i.test(card ?? group ?? suit) ? "04" : "01"},00${found}\x0f`) : text;
 // What someone means with "7 of hearts", "7h", "queen", "8 spades", "7h 7c", "all 7" or "draw". Nothing when it is only talk.
 const suitPattern = "(clubs?|diamonds?|hearts?|spades?|[cdhs])";
 const rankPattern = "(ace|[2-9]|10|jack|queen|king)";

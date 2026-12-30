@@ -2,7 +2,7 @@
 
 ## 1.3.0
 
-- A setting shows the cards in red or black to those who see the channel, with the same words. It is off at first: `/set eights.inked on`.
+- A setting shows the cards in red or black to those who see the channel, with the same words. It is off at first: `/set eights.colors on`.
 
 ## 1.2.1
 

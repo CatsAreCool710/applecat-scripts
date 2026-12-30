@@ -2,7 +2,7 @@
 
 ## 1.3.0
 
-- A setting shows the words that people gave in color in the story, to those who see the channel. It is off at first: `/set blanks.inked on`.
+- A setting shows the words that people gave in color in the story, to those who see the channel. It is off at first: `/set blanks.colors on`.
 
 ## 1.2.1
 

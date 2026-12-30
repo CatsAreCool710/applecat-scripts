@@ -55,7 +55,7 @@ They are on a page of their own in the settings, and `/set rather.seconds 60` ch
 - **Tell who chose what, and not only how many** (`rather.names`): on unless you change it
 - **Have gross questions in every game, and not only in those of /rather gross** (`rather.gross`): off unless you change it
 - **Tell the channel how to play when someone there says rather help during a game** (`rather.helps`): on unless you change it
-- **Show the two choices in two colors to those who see the channel, with the same words** (`rather.inked`): off unless you change it. The first choice is white on blue and the second black on orange, in the question and in the answers. The words stay the same, so nobody who listens misses anything.
+- **Show the two choices in two colors to those who see the channel, with the same words** (`rather.colors`): off unless you change it. The first choice is white on blue and the second black on orange, in the question and in the answers. The words stay the same, so nobody who listens misses anything. Some channels don't let colored messages through, so leave it off there.
 
 ## License
 

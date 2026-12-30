@@ -309,6 +309,6 @@ public sealed partial class ScriptTests
             """;
         const string Seen = "[\"An \\u000300,06elephant\\u000f ate an \\u000300,06old egg\\u000f.\",\"\\u000300,06Elephant\\u000f! Off to \\u000300,06Paris\\u000f.\"]";
         Assert.Equal(Seen.Replace("\\u000300,06", "", StringComparison.Ordinal).Replace("\\u000f", "", StringComparison.Ordinal), await InBlanks(Told));
-        Assert.Equal(Seen, await InBlanks(Told, "/set blanks.inked on"));
+        Assert.Equal(Seen, await InBlanks(Told, "/set blanks.colors on"));
     });
 }

@@ -464,7 +464,7 @@ public sealed partial class ScriptTests
             Assert.Matches($":{expected}$", await next);
         }
 
-        Assert.True(await Type(t, "/set unscramble.inked on", cats));
+        Assert.True(await Type(t, "/set unscramble.colors on", cats));
         Assert.True(await Type(t, "/unscramble 1", cats));
         await Says("Unscramble! .*");
         const string Tile = "\u000301,08[OXÉ]\u000f";

@@ -2,7 +2,7 @@
 
 ## 1.2.0
 
-- A setting shows what can be chosen in three colors to those who see the channel, with the same words. It is off at first: `/set tribes.inked on`.
+- A setting shows what can be chosen in three colors to those who see the channel, with the same words. It is off at first: `/set tribes.colors on`.
 
 ## 1.1.1
 

@@ -1907,7 +1907,7 @@ public sealed partial class ScriptTests
     [Fact]
     public void Choices_of_tribes_can_be_seen_in_color() => OneThread.Run(() => WithTribes(async (t, server, cats, says) =>
     {
-        Assert.True(await Type(t, "/set tribes.inked on", cats));
+        Assert.True(await Type(t, "/set tribes.colors on", cats));
         Assert.True(await Type(t, "/tribes vote 5", cats));
         await says("#cats", "Tribes! ");
         await says("#cats", "\u000300,021: [^\u000f]+\\.\u000f \u000301,072: [^\u000f]+\\.\u000f \u000300,033: [^\u000f]+\\.\u000f Say 1, 2 or 3\\.");

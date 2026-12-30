@@ -2,7 +2,7 @@
 
 ## 1.4.0
 
-- A setting shows the letters as colored tiles to those who see the channel, with the same words. It is off at first: `/set unscramble.inked on`.
+- A setting shows the letters as colored tiles to those who see the channel, with the same words. It is off at first: `/set unscramble.colors on`.
 - Reading a long web page for words never keeps AppleCat busy, also on a slow computer.
 
 ## 1.3.1

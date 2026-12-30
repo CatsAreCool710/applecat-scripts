@@ -2,7 +2,7 @@
 
 ## 1.3.0
 
-- A setting shows new words and the next letter in color to those who see the channel, with the same words. It is off at first: `/set wordchain.inked on`.
+- A setting shows new words and the next letter in color to those who see the channel, with the same words. It is off at first: `/set wordchain.colors on`.
 
 ## 1.2.1
 

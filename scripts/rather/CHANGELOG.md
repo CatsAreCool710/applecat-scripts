@@ -2,7 +2,7 @@
 
 ## 1.3.0
 
-- A setting shows the two choices in two colors to those who see the channel, with the same words. It is off at first: `/set rather.inked on`.
+- A setting shows the two choices in two colors to those who see the channel, with the same words. It is off at first: `/set rather.colors on`.
 
 ## 1.2.1
 

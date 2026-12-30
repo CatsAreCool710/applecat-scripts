@@ -55,7 +55,7 @@ They are on a page of their own in the settings, and `/set unscramble.seconds 60
 - **Tell the channel how to play when someone there says unscramble help during a game** (`unscramble.helps`): on unless you change it
 - **What is between the letters** (`unscramble.separator`): commas unless you change it. It can also be dashes, dots or spaces
 - **Where words come from when you don't say, such as about music, or from and the address of a page. Empty for the game's own words** (`unscramble.source`): empty unless you change it
-- **Show the letters as colored tiles to those who see the channel, with the same words** (`unscramble.inked`): off unless you change it. Each letter is black on yellow, and the word is white on green once it was found or the time is up. The words stay the same, so nobody who listens misses anything.
+- **Show the letters as colored tiles to those who see the channel, with the same words** (`unscramble.colors`): off unless you change it. Each letter is black on yellow, and the word is white on green once it was found or the time is up. The words stay the same, so nobody who listens misses anything. Some channels don't let colored messages through, so leave it off there.
 
 ## License
 

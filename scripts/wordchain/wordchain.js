@@ -32,7 +32,7 @@ Everyone in the channel can play, you too, by just saying a word. When others pl
 - \`/set wordchain.seconds 45\`: gives more time for each word
 - \`/set wordchain.letters 5\`: only counts words with 5 letters or more
 - \`/set wordchain.checks off\`: counts words that aren't in the dictionary too, such as for a game in another language
-- \`/set wordchain.inked on\`: the channel sees new words on blue, and the next letter on yellow
+- \`/set wordchain.colors on\`: the channel sees new words on blue, and the next letter on yellow. Some channels don't let colored messages through, so leave it off there
 See: unscramble, trivia
 
 ## /wordchain
@@ -52,7 +52,7 @@ const warning = applecat.setting("warning", { about: "Tell how much time is left
 const letters = applecat.setting("letters", { about: "How many letters a word needs at least", default: 3, least: 2, most: 8 });
 const checks = applecat.setting("checks", { about: "Only count words that are in the dictionary, with the right spelling", default: true });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says wordchain help during a game", default: true });
-const inked = applecat.setting("inked", { about: "Show new words and the next letter in color to those who see the channel, with the same words", default: false });
+const colors = applecat.setting("colors", { about: "Show new words and the next letter in color to those who see the channel, with the same words", default: false });
 // Not more often than this, so that a fast game doesn't flood the channel.
 const gap = 2_000;
 
@@ -112,7 +112,7 @@ const games = channelGames({
   },
 });
 // For who looks at the channel. The words stay the same, since many people listen or see no colors.
-const ink = (color, text) => inked.value ? `\x03${color}${text}\x0f` : text;
+const ink = (color, text) => colors.value ? `\x03${color}${text}\x0f` : text;
 const worded = word => ink("00,02", word);
 const letterOf = game => ink("01,08", lastOf(game.chain.at(-1).word).toUpperCase());
 // Says what is new. Without anyone's nick, as that would call them with every word.

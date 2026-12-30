@@ -25,7 +25,7 @@ It comes with 24 stories. Yours go in a file mystories.txt, in data/blanks withi
 - \`/set blanks.seconds 45\`: gives 45 seconds for each word
 - \`/set blanks.warning 0\`: doesn't tell the channel when the time is nearly up
 - \`/set blanks.helps off\`: says nothing when someone in the channel asks for blanks help
-- \`/set blanks.inked on\`: the channel sees the words that people gave on purple in the story
+- \`/set blanks.colors on\`: the channel sees the words that people gave on purple in the story. Some channels don't let colored messages through, so leave it off there
 See: rather, trivia, hangman, script
 
 ## /blanks
@@ -43,7 +43,7 @@ While a game is on, short messages from anyone in the channel are taken as words
 const seconds = applecat.setting("seconds", { about: "Seconds to find each word", default: 30, least: 10, most: 300 });
 const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 10, least: 0, most: 60 });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says blanks help during a game", default: true });
-const inked = applecat.setting("inked", { about: "Show the words that people gave in color in the story, to those who see the channel", default: false });
+const colors = applecat.setting("colors", { about: "Show the words that people gave in color in the story, to those who see the channel", default: false });
 // Nobody can have an answer sooner than this. What comes earlier was meant for the word before.
 const early = 2_000;
 // How long the last word can still be taken back, before the story is told.
@@ -141,7 +141,7 @@ const wordOf = (text, what) => {
   return /place|name/.test(what) || !/^\p{Lu}[^\p{Lu}]*$/u.test(word) ? word : word[0].toLowerCase() + word.slice(1);
 };
 // For who looks at the channel. The words stay the same, since many people listen or see no colors.
-const ink = (color, text) => inked.value ? `\x03${color}${text}\x0f` : text;
+const ink = (color, text) => colors.value ? `\x03${color}${text}\x0f` : text;
 // The story with these words. It has its own articles, as in "a {an animal}", so those of the words go where there is one.
 const fill = ({ lines, asked }, words) => {
   let at = 0;

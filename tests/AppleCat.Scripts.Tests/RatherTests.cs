@@ -436,7 +436,7 @@ public sealed partial class ScriptTests
     [Fact]
     public void Would_you_rather_can_be_seen_in_color() => OneThread.Run(() => WithRather(async (t, server, cats, says) =>
     {
-        Assert.True(await Type(t, "/set rather.inked on", cats));
+        Assert.True(await Type(t, "/set rather.colors on", cats));
         Assert.True(await Type(t, "/rather 1", cats));
         await says(".*Would you rather \u000300,021, fly\u000f, or \u000301,072, swim\u000f\\? Say 1 or 2\\. .*");
         await Until(t, () => cats.Lines.Any(l => l.PlainText.Contains("Would you rather 1, fly, or 2, swim? Say 1 or 2.", StringComparison.Ordinal)), "the same words");

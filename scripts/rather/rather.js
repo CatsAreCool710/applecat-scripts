@@ -28,7 +28,7 @@ Everyone in the channel can answer, you too, by just saying 1 or 2. Your last an
 - \`/set rather.questions 10\`: has 10 questions in a game
 - \`/set rather.names off\`: only tells how many chose what
 - \`/set rather.gross on\`: has gross questions in every game
-- \`/set rather.inked on\`: the channel sees the first choice on blue, and the second on orange
+- \`/set rather.colors on\`: the channel sees the first choice on blue, and the second on orange. Some channels don't let colored messages through, so leave it off there
 See: poll, trivia
 
 ## /rather
@@ -53,7 +53,7 @@ const pause = applecat.setting("pause", { about: "Seconds to talk about the answ
 const names = applecat.setting("names", { about: "Tell who chose what, and not only how many", default: true });
 const mixes = applecat.setting("gross", { about: "Have gross questions in every game, and not only in those of /rather gross", default: false });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says rather help during a game", default: true });
-const inked = applecat.setting("inked", { about: "Show the two choices in two colors to those who see the channel, with the same words", default: false });
+const colors = applecat.setting("colors", { about: "Show the two choices in two colors to those who see the channel, with the same words", default: false });
 
 const { count, join } = applecat.phrases;
 const { channelGames } = applecat.use("game_functions");
@@ -114,7 +114,7 @@ const games = channelGames({
 });
 const { drop, later, leftOf } = games;
 // The choices are in two colors, for who looks at the channel. The words stay the same, since many people listen or see no colors.
-const choiceOf = (words, number) => inked.value ? `\x03${number === 1 ? "00,02" : "01,07"}${number}, ${words[number - 1]}\x0f` : `${number}, ${words[number - 1]}`;
+const choiceOf = (words, number) => colors.value ? `\x03${number === 1 ? "00,02" : "01,07"}${number}, ${words[number - 1]}\x0f` : `${number}, ${words[number - 1]}`;
 const wordsOf = words => `Would you rather ${choiceOf(words, 1)}, or ${choiceOf(words, 2)}?`;
 const now = game => game.asked[game.at];
 

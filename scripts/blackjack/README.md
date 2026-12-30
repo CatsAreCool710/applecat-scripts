@@ -59,7 +59,7 @@ They are on a page of their own in the settings, and `/set blackjack.seconds 60`
 - **Seconds between two rounds** (`blackjack.pause`): 10 unless you change it, from 3 to 120
 - **Say the suit of each card, such as 8 of hearts and not only 8** (`blackjack.suits`): on unless you change it. The suit makes no difference in this game.
 - **Tell the channel how to play when someone there says blackjack help during a game** (`blackjack.helps`): on unless you change it
-- **Show cards in red or black to those who see the channel, with the same words** (`blackjack.inked`): off unless you change it. The name of each card is red or black on white, like the cards themselves. The words stay the same, so nobody who listens misses anything. Without the suits of cards there are no colors either.
+- **Show cards in red or black to those who see the channel, with the same words** (`blackjack.colors`): off unless you change it. The name of each card is red or black on white, like the cards themselves. The words stay the same, so nobody who listens misses anything. Without the suits of cards there are no colors either. Some channels don't let colored messages through, so leave it off there.
 
 ## License
 

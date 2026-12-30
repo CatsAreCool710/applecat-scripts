@@ -212,7 +212,7 @@ For numbers there is a list to choose from. Where there are many, the list has s
 - **With a channel: seconds to join a game where everyone leads their own people** (`tribes.joining`): 30 unless you change it, from 5 to 300
 - **With a channel: turns in a game** (`tribes.rounds`): 25 unless you change it, from 5 to 100
 - **Tell the channel how to play when someone there says tribes help during a game** (`tribes.helps`): on unless you change it
-- **Show what can be chosen in three colors to those who see the channel, with the same words** (`tribes.inked`): off unless you change it. The first choice of a turn is white on blue, the second black on orange and the third white on green, in the channel and in the private notices. The words stay the same, so nobody who listens misses anything.
+- **Show what can be chosen in three colors to those who see the channel, with the same words** (`tribes.colors`): off unless you change it. The first choice of a turn is white on blue, the second black on orange and the third white on green, in the channel and in the private notices. The words stay the same, so nobody who listens misses anything. Some channels don't let colored messages through, so leave it off there.
 
 ## License
 

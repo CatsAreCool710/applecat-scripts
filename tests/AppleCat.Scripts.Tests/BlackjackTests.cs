@@ -366,7 +366,7 @@ public sealed partial class ScriptTests
     [Fact]
     public void Blackjack_can_be_seen_in_color() => OneThread.Run(() => WithBlackjack(async (t, server, cats, says) =>
     {
-        Assert.True(await Type(t, "/set blackjack.inked on", cats));
+        Assert.True(await Type(t, "/set blackjack.colors on", cats));
         Assert.True(await Type(t, "/deck 8:hearts 5 10:spades 9:diamonds 3:diamonds", cats));
         Assert.True(await Type(t, "/blackjack 1", cats));
         await says(BlackjackStart);

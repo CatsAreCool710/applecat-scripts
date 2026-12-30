@@ -56,7 +56,7 @@ They are on a page of their own in the settings, and `/set blanks.seconds 60` ch
 - **Seconds to find each word** (`blanks.seconds`): 30 unless you change it, from 10 to 300
 - **Tell how much time is left this many seconds before the end, or 0 not to** (`blanks.warning`): 10 unless you change it, up to 60
 - **Tell the channel how to play when someone there says blanks help during a game** (`blanks.helps`): on unless you change it
-- **Show the words that people gave in color in the story, to those who see the channel** (`blanks.inked`): off unless you change it. The words that people gave are white on purple when the story is told. The words stay the same, so nobody who listens misses anything.
+- **Show the words that people gave in color in the story, to those who see the channel** (`blanks.colors`): off unless you change it. The words that people gave are white on purple when the story is told. The words stay the same, so nobody who listens misses anything. Some channels don't let colored messages through, so leave it off there.
 
 ## License
 

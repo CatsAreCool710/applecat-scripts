@@ -171,7 +171,7 @@ public sealed partial class ScriptTests
             Assert.Matches($":{expected}$", await next);
         }
 
-        Assert.True(await Type(t, "/set trivia.inked on", cats));
+        Assert.True(await Type(t, "/set trivia.colors on", cats));
         Assert.True(await Type(t, "/trivia 1", cats));
         await Says("Quiz time! .*");
         await Says("Question 1 of 1: \u000300,02Which pet purrs\\?\u000f");

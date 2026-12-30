@@ -358,7 +358,7 @@ public sealed partial class ScriptTests
     [Fact]
     public void A_chain_of_words_can_be_seen_in_color() => OneThread.Run(() => WithChain(async (t, server, cats, says) =>
     {
-        Assert.True(await Type(t, "/set wordchain.inked on", cats));
+        Assert.True(await Type(t, "/set wordchain.colors on", cats));
         Assert.True(await Type(t, "/wordchain", cats));
         await says("Word Chain! .* The first word is \u000300,02kitten\u000f\\. Next letter: \u000301,08N\u000f");
         await server.Send(":alice!a@h PRIVMSG #cats :night");

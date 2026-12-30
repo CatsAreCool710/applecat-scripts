@@ -906,7 +906,7 @@ public sealed partial class ScriptTests
     [Fact]
     public void Eights_can_be_seen_in_color() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
     {
-        Assert.True(await Type(t, "/set eights.inked on", cats));
+        Assert.True(await Type(t, "/set eights.colors on", cats));
         Assert.True(await Type(t, "/deck 7c kh 3c 9c qs 8c 2s 3s 4s kc 5d 6d 9d 10d jd 7h 4c jh 2d", cats));
         Assert.True(await Type(t, "/eights", cats));
         await says("#cats", EightsStart);

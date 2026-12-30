@@ -26,7 +26,7 @@ applecat.help(`
 Everyone in the channel can answer, you too, by just saying it. Capitals, accents and punctuation don't matter. Each channel has its own points, kept on this computer only.
 - \`/trivia\`: starts a quiz of 10 questions in this channel
 - \`/set trivia.seconds 45\`: gives more time for each question
-- \`/set trivia.inked on\`: the channel sees questions on blue, and right answers on green
+- \`/set trivia.colors on\`: the channel sees questions on blue, and right answers on green. Some channels don't let colored messages through, so leave it off there
 See: unscramble, wordchain, rather
 
 ## /trivia
@@ -42,7 +42,7 @@ Everyone in the channel can answer, you too, by just saying it.
 `);
 
 const seconds = applecat.setting("seconds", { about: "Seconds to answer a question", default: 30, least: 10, most: 300 });
-const inked = applecat.setting("inked", { about: "Show questions and answers in color to those who see the channel, with the same words", default: false });
+const colors = applecat.setting("colors", { about: "Show questions and answers in color to those who see the channel, with the same words", default: false });
 const most = 50;
 // A question, and its answers with a | between them. The first is the one that is told.
 const questions = `
@@ -139,7 +139,7 @@ const own = ownList("own", {
 });
 const points = keptScores();
 // For who looks at the channel. The words stay the same, since many people listen or see no colors.
-const ink = (color, text) => inked.value ? `\x03${color}${text}\x0f` : text;
+const ink = (color, text) => colors.value ? `\x03${color}${text}\x0f` : text;
 const games = channelGames({
   name: "Trivia",
   people: ["scores"],

@@ -5,8 +5,8 @@ autowhois autowhois.again_after
 autowhois autowhois.known
 banhammer /banhammer
 blackjack /blackjack
+blackjack blackjack.colors
 blackjack blackjack.helps
-blackjack blackjack.inked
 blackjack blackjack.joining
 blackjack blackjack.pause
 blackjack blackjack.rounds
@@ -14,8 +14,8 @@ blackjack blackjack.seconds
 blackjack blackjack.suits
 blackjack blackjack.warning
 blanks /blanks
+blanks blanks.colors
 blanks blanks.helps
-blanks blanks.inked
 blanks blanks.seconds
 blanks blanks.warning
 brag /brag
@@ -47,9 +47,9 @@ dice /roll
 eights /eights
 eights eights.aces
 eights eights.calling
+eights eights.colors
 eights eights.drawing
 eights eights.helps
-eights eights.inked
 eights eights.joining
 eights eights.nasty
 eights eights.passing
@@ -114,9 +114,9 @@ poll /poll
 quote /quotes
 rainbow /rainbow
 rather /rather
+rather rather.colors
 rather rather.gross
 rather rather.helps
-rather rather.inked
 rather rather.names
 rather rather.pause
 rather rather.questions
@@ -190,6 +190,7 @@ translate translate.server
 tribes /tribes
 tribes tribes.army
 tribes tribes.choices
+tribes tribes.colors
 tribes tribes.disasters
 tribes tribes.events
 tribes tribes.folk
@@ -201,7 +202,6 @@ tribes tribes.folk = scholars
 tribes tribes.folk = traders
 tribes tribes.happiness
 tribes tribes.helps
-tribes tribes.inked
 tribes tribes.joining
 tribes tribes.leaders
 tribes tribes.lesson
@@ -227,13 +227,13 @@ tribes tribes.sounds
 tribes tribes.totals
 tribes tribes.turns
 trivia /trivia
-trivia trivia.inked
+trivia trivia.colors
 trivia trivia.seconds
 trout /trout
 unscramble /unscramble
+unscramble unscramble.colors
 unscramble unscramble.helps
 unscramble unscramble.hints
-unscramble unscramble.inked
 unscramble unscramble.seconds
 unscramble unscramble.separator
 unscramble unscramble.separator = commas
@@ -258,8 +258,8 @@ wiki wiki.address
 wiki wiki.links
 wordchain /wordchain
 wordchain wordchain.checks
+wordchain wordchain.colors
 wordchain wordchain.helps
-wordchain wordchain.inked
 wordchain wordchain.letters
 wordchain wordchain.seconds
 wordchain wordchain.warning

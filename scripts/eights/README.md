@@ -105,7 +105,7 @@ They are on a page of their own in the settings, and `/set eights.seconds 60` ch
 - **Who has one card left has to say last card before playing it, or takes 2 cards** (`eights.calling`): off unless you change it
 - **Play rounds until someone has this many points, or 0 for one round** (`eights.points`): 0 unless you change it, up to 1000
 - **Tell the channel how to play when someone there says eights help during a game** (`eights.helps`): on unless you change it
-- **Show cards in red or black to those who see the channel, with the same words** (`eights.inked`): off unless you change it. The names of cards and suits are red or black on white, like the cards themselves, in the channel and in the private notices. The words stay the same, so nobody who listens misses anything.
+- **Show cards in red or black to those who see the channel, with the same words** (`eights.colors`): off unless you change it. The names of cards and suits are red or black on white, like the cards themselves, in the channel and in the private notices. The words stay the same, so nobody who listens misses anything. Some channels don't let colored messages through, so leave it off there.
 
 ## License
 
