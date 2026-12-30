@@ -114,6 +114,31 @@ public sealed partial class ScriptTests
 
     [Theory]
     [MemberData(nameof(ChannelGames))]
+    public void An_old_event_cannot_change_a_game(string name) => WithGame(name, async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        var count = await taken();
+        const string places = "JSON.stringify(rigGame(), (_, v) => v instanceof Map || v instanceof Set ? [...v] : v)";
+        await Js(t, cats, $"void (rig.before = {places})");
+        foreach (var change in new IrcEvent[]
+        {
+            new NickChangedEvent("alice", "other", ["#cats"], false),
+            new PartedEvent("#cats", new("alice"), "", false),
+            new KickedEvent("#cats", "alice", null, "", false),
+            new QuitEvent(new("alice"), "", ["#cats"], false),
+            new PartedEvent("#cats", new("me"), "", true),
+            new KickedEvent("#cats", "me", null, "", true),
+        })
+        {
+            t.Network.Handle(change with { IsHistory = true, Time = DateTimeOffset.UtcNow.AddDays(-1) });
+            await Js(t, cats, "rig.settle()");
+            Assert.Equal("true", await Js(t, cats, $"rig.before === {places}"));
+            Assert.Equal(count, await taken());
+        }
+    });
+
+    [Theory]
+    [MemberData(nameof(ChannelGames))]
     public void A_game_counts_only_what_people_say_to_everyone(string name) => WithGame(name, async (t, cats, game, answer, taken) =>
     {
         var before = await taken();

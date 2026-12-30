@@ -152,9 +152,10 @@ applecat.on("message", ({ where, text, isOwn, isHistory, time, messageId, replyT
   save();
 });
 
-applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
+applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory, time }) => {
   let isChanged = false;
   for (const one of waiting.filter(w => w.network === network.key && network.same(w.nick, oldNick))) {
+    if (isHistory && time.getTime() <= one.at) continue;
     one.nick = newNick;
     one.where = one.isPrivate ? newNick : one.where;
     isChanged = true;

@@ -17,6 +17,7 @@
 
 using AppleCat.Core.Extensions;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -26,6 +27,22 @@ public sealed partial class ScriptTests
     [InlineData("/waiting", "^Nobody waits for an answer$")]
     [InlineData("/waiting alice", "^Usage")]
     public void What_waiting_cannot_do_is_told(string typed, string expected) => Commands_answer("waiting", typed, expected, isDone: false);
+
+    [Theory]
+    [InlineData(-1, "alice")]
+    [InlineData(0, "alice")]
+    [InlineData(1, "ally")]
+    public void A_waiting_message_follows_only_a_later_nick_change(int seconds, string expected) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "waiting");
+        var time = DateTimeOffset.UtcNow.AddSeconds(2);
+        t.Network.Handle(In("#cats", "alice", "me: hello?", time: time, isHistory: true));
+        t.Network.Handle(new NickChangedEvent("alice", "ally", ["#cats"], false) { IsHistory = true, Time = time.AddSeconds(seconds) });
+        Assert.True(await Type(t, "/waiting", cats));
+        Assert.StartsWith("Waiting for an answer: " + expected + " in #cats,", Last(t), StringComparison.Ordinal);
+    });
 
     [Fact]
     public void Who_waits_for_an_answer_is_known_until_it_comes() => OneThread.Run(async () =>

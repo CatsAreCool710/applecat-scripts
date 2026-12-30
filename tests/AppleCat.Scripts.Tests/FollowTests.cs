@@ -39,6 +39,8 @@ public sealed partial class ScriptTests
         Assert.Contains(cats.Lines, l => l.PlainText.EndsWith("two", StringComparison.Ordinal));
         Assert.Single(Heard(t, In("bob", "bob", "in private")));
 
+        t.Network.Handle(new NickChangedEvent("alice", "other", ["#cats"], false) { IsHistory = true });
+        Assert.Equal(["alice: still here"], Heard(t, In("#cats", "alice", "still here"), In("#cats", "other", "hello")));
         t.Network.Handle(new NickChangedEvent("alice", "ally", ["#cats"], false));
         Assert.Equal(["ally: four"], Heard(t, In("#cats", "ally", "four"), In("#cats", "bob", "five")));
         Assert.True(await Type(t, "/follow bob", cats));

@@ -103,7 +103,8 @@ applecat.on("joined", ({ where, network, user, isSelf, isHistory }) => {
     follow(where, network, user.nick, "", true);
   }
 });
-applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
+applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory }) => {
+  if (isHistory) return;
   for (const where of network.conversations) {
     const at = joined.get(keyOf(where, network, oldNick));
     if (at !== undefined) {

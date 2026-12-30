@@ -35,7 +35,8 @@ applecat.on("showing", e => {
   }
 });
 
-applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
+applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory }) => {
+  if (isHistory) return;
   const start = `${network.key}/`;
   for (const [place, nicks] of followed) {
     if (place.startsWith(start)) {

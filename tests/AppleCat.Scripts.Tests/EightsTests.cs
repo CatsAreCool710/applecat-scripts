@@ -16,6 +16,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using AppleCat.Core;
 using AppleCat.Core.Tests;
+using AppleCat.Irc.Session;
 
 namespace AppleCat.Scripts.Tests;
 
@@ -206,6 +207,16 @@ public sealed partial class ScriptTests
         await Said(t, server, cats, "relay <alice> draw", "alice kc");
         await says("#cats", "alice plays king of clubs, with 6 cards left\\..*");
     }, people: "alice bob carol relay"));
+
+    [Fact]
+    public void A_past_change_of_nick_does_not_redirect_cards() => WithGame("eights", async (t, cats, game, answer, taken) =>
+    {
+        t.Network.Handle(In("#cats", "alice", await answer()));
+        Assert.Equal(1, await taken());
+        t.Network.Handle(new NickChangedEvent("alice", "other", ["#cats"], false) { IsHistory = true });
+        await Js(t, cats, "whisper(rigGame(), rigGame().players[1], ['Your cards'])");
+        Assert.Equal("alice", await Js(t, cats, "rig.to.join()"));
+    }, "\nrig.to = []; networks.whisper = async nick => { rig.to.push(nick); return true; };");
 
     /// <summary>A server cuts off what is longer than a message, and AppleCat doesn't send what is far too long.</summary>
     [Fact]

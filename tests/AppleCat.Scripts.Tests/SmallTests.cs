@@ -211,6 +211,7 @@ public sealed partial class ScriptTests
         await Type(t, "/others bob http://x.org", cats);
         await Ran("");
         await Type(t, "/comes guest12", cats);
+        t.Network.Handle(new NickChangedEvent("guest12", "other", ["#cats"], false) { IsHistory = true });
         await Type(t, "/others guest12 http://x.org", cats);
         await Type(t, "/later 400", cats);
         await Type(t, "/others guest12 http://x.org", cats);

@@ -183,7 +183,8 @@ const channelGames = ({
     heard(game, { ...given, text: said, nick, key: relayedBy ? `${network.fold(relayedBy)} ${network.fold(nick)}` : network.fold(nick), where, network });
   });
   // Whoever changes nick is still the same person.
-  applecat.on("nickChanged", ({ network, oldNick, newNick }) => {
+  applecat.on("nickChanged", ({ network, oldNick, newNick, isHistory }) => {
+    if (isHistory) return;
     const [old, key] = [network.fold(oldNick), network.fold(newNick)];
     for (const game of games.values()) {
       if (game.network !== network.key) continue;
@@ -203,9 +204,9 @@ const channelGames = ({
       }
     }
   };
-  applecat.on("parted", ({ network, channel, user, isSelf }) => gone(network, [channel], user.nick, isSelf));
-  applecat.on("kicked", ({ network, channel, nick, isSelf }) => gone(network, [channel], nick, isSelf));
-  if (left) applecat.on("quit", ({ network, channels, user }) => gone(network, Array.from(channels), user.nick, false));
+  applecat.on("parted", ({ network, channel, user, isSelf, isHistory }) => !isHistory && gone(network, [channel], user.nick, isSelf));
+  applecat.on("kicked", ({ network, channel, nick, isSelf, isHistory }) => !isHistory && gone(network, [channel], nick, isSelf));
+  if (left) applecat.on("quit", ({ network, channels, user, isHistory }) => !isHistory && gone(network, Array.from(channels), user.nick, false));
   applecat.on("unload", () => games.clear());
 
   return Object.assign(games, { isOn, channelOf, drop, over, say, whisper, later, time, soon, leftOf, whyNot, begin });
