@@ -220,7 +220,7 @@ public sealed partial class ScriptTests
         Assert.True(r.Shows("a room 1: 20°C"));
         Assert.True(r.Shows("a room 2: 23.4°C, air conditioning off"));
         Assert.Contains(r.Channel.Lines, l => l.Text.StartsWith("Attic: not connected, last reading ", StringComparison.Ordinal));
-        Assert.True(r.Shows("BedQUITroom: not connected, last reading 2 hours ago"));
+        Assert.True(r.Shows("Bed QUITroom: not connected, last reading 2 hours ago"));
         Assert.True(r.Shows(new string('x', 59) + ": 23.4°C, air conditioning cooling to 25°C"));
 
         // A name is no variable, and brackets in it leave nothing out.
