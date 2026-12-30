@@ -128,6 +128,36 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void User_clones_works_even_when_the_other_name_is_taken(bool taken) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        cats.SetPeople([new(new("alice", "a", "home"), ""), new(new("bob", "b", "home"), "")]);
+        if (taken)
+        {
+            Assert.Null(t.App.Extensions.Save("other", "applecat.command('clones', () => 'Other command');") ?? t.App.Extensions.Load("other", isPlugin: false));
+        }
+
+        Install(t, "finduser");
+        Assert.Equal(!taken, await Type(t, "/clones -all", cats));
+        if (taken)
+        {
+            Assert.Equal("Other command", Last(t));
+        }
+        else
+        {
+            Assert.Equal("alice, bob: host home", cats.Lines[^1].Text);
+        }
+
+        Assert.True(await Type(t, "/user_clones -all", cats));
+        Assert.Equal("alice, bob: host home", cats.Lines[^1].Text);
+        Assert.False(await Type(t, "/user_clones bob", cats));
+        Assert.Contains("/user_clones", Last(t), StringComparison.Ordinal);
+    });
+
     [Fact]
     public void Who_is_here_twice_is_found() => OneThread.Run(async () =>
     {
