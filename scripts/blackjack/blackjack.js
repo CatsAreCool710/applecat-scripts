@@ -1,5 +1,6 @@
 // Play the card game Blackjack in a channel with /blackjack, or by yourself with /blackjack alone
-// @version 1.2.1
+// @version 1.3.0
+// @change 1.3.0 A setting shows the cards in red or black to those who see the channel, with the same words. It is off at first
 // @change 1.2.1 Doesn't ask players for a move after they left
 // @change 1.2.1 Your moves wait for the connection to come back, and the game isn't lost
 // @change 1.2.1 A change of nick no longer leaves two players with one name
@@ -23,6 +24,7 @@ AppleCat is the dealer, and it plays for points, not for money. While a game is 
 - \`/set blackjack.rounds 5\`: plays 5 rounds when you don't say how many
 - \`/set blackjack.suits off\`: says only 8, and not 8 of hearts
 - \`/set blackjack.helps off\`: says nothing when someone in the channel asks for blackjack help
+- \`/set blackjack.inked on\`: the channel sees the names of cards in red or black on white
 See: eights, blanks, trivia
 
 ## /blackjack
@@ -44,6 +46,7 @@ const warning = applecat.setting("warning", { about: "Tell how much time is left
 const pause = applecat.setting("pause", { about: "Seconds between two rounds", default: 10, least: 3, most: 120 });
 const suits = applecat.setting("suits", { about: "Say the suit of each card, such as 8 of hearts and not only 8", default: true });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says blackjack help during a game", default: true });
+const inked = applecat.setting("inked", { about: "Show cards in red or black to those who see the channel, with the same words", default: false });
 
 const { count, join } = applecat.phrases;
 const { channelGames, deck: cards52, cardName } = applecat.use("game_functions");
@@ -53,6 +56,8 @@ const mostPlayers = 6;
 let newDeck = () => cards52();
 const nameOf = card => cardName(card, suits.value);
 const namesOf = cards => join(cards.map(nameOf));
+// Like cards on a table, for who looks at the channel. The words stay the same, since many people listen or see no colors.
+const inkOf = text => inked.value ? text.replace(/\b(?:ace|king|queen|jack|\d+) of (hearts|diamonds|clubs|spades)\b/g, (found, suit) => `\x03${/^[hd]/i.test(suit) ? "04" : "01"},00${found}\x0f`) : text;
 // An ace is 11 as long as that isn't too much, and 1 otherwise.
 const worth = cards => {
   const low = cards.reduce((sum, { rank }) => sum + (rank === "ace" ? 1 : Number(rank) || 10), 0);
@@ -109,7 +114,7 @@ const games = channelGames({
 const { drop, later, time: timeFor, leftOf } = games;
 
 // In as few messages as they fit into. Gives whether that went out.
-const tell = (where, sentences) => Promise.all(applecat.messages(sentences).map(m => where.say(m))).then(sent => sent.every(s => s !== false));
+const tell = (where, sentences) => Promise.all(applecat.messages(sentences.map(s => inkOf(s ?? ""))).map(m => where.say(m))).then(sent => sent.every(s => s !== false));
 const scoresOf = game => {
   const all = [...game.scores.values()].filter(s => s.points > 0).sort((a, b) => b.points - a.points);
   return all.length === 0 ? "" : `Points: ${join(all.map(s => `${s.nick} ${s.points}`))}.`;
@@ -188,7 +193,7 @@ const hit = (where, game) => {
   }
 
   wait(game);
-  return where.say(`${gets} and has ${worthOf(player.cards)}. Hit or stay?`);
+  return where.say(inkOf(`${gets} and has ${worthOf(player.cards)}. Hit or stay?`));
 };
 const choose = (where, game, what) => what === "hit" ? hit(where, game) : stay(where, game, `${game.turn.nick} stays with ${totalOf(game.turn.cards)}.`);
 

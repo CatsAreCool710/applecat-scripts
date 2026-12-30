@@ -1,5 +1,9 @@
 # What is new in blackjack
 
+## 1.3.0
+
+- A setting shows the cards in red or black to those who see the channel, with the same words. It is off at first: `/set blackjack.inked on`.
+
 ## 1.2.1
 
 - Doesn't ask players for a move after they left

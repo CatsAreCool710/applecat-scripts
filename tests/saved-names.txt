@@ -6,6 +6,7 @@ autowhois autowhois.known
 banhammer /banhammer
 blackjack /blackjack
 blackjack blackjack.helps
+blackjack blackjack.inked
 blackjack blackjack.joining
 blackjack blackjack.pause
 blackjack blackjack.rounds
