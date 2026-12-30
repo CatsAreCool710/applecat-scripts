@@ -1320,6 +1320,42 @@ public sealed partial class ScriptTests
         Assert.Equal("1", await Js(t, cats, "paused().length"));
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_sixth_channel_does_not_take_another_game_away(bool joining) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "tribes", Rig);
+        for (var i = 1; i <= 5; i++)
+        {
+            var channel = t.Network.Open("#game" + i, ConversationKind.Channel);
+            channel.SetPeople([new(new("me"), ""), new(new("alice"), "")]);
+            if (joining)
+            {
+                Assert.True(await Type(t, "/tribes together", channel));
+            }
+            else
+            {
+                Assert.True(await Type(t, "/tribes vote", channel));
+                Assert.True(await Type(t, "/tribes pause", channel));
+            }
+        }
+
+        Assert.Equal("5", await Js(t, cats, "paused().length + groups.size"));
+        await Js(t, cats, "rig.said = []; void (rig.saved = JSON.stringify(paused()))");
+        Assert.False(await Type(t, "/tribes vote", cats));
+        for (var i = 1; i <= 5; i++)
+        {
+            Assert.Contains("#game" + i, Last(t), StringComparison.Ordinal);
+        }
+
+        Assert.Contains("/tribes stop", Last(t), StringComparison.Ordinal);
+        Assert.Equal("0", await Js(t, cats, "rig.said.length"));
+        Assert.Equal("true", await Js(t, cats, "rig.saved === JSON.stringify(paused())"));
+    });
+
     /// <summary>Whoever leaves in the middle is told that the game is kept, nothing more is said there, and it goes on when they want.</summary>
     [Fact]
     public void A_game_of_tribes_is_kept_when_the_user_leaves() => OneThread.Run(() => WithTribes(async (t, server, cats, says) =>

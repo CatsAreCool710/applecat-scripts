@@ -56,7 +56,7 @@ See: rather, wordchain
 - \`/tribes together 20 time 60\`: everyone who joins leads their own people, for 20 turns with 60 seconds each
 - \`/tribes next\`: goes on in the channel without waiting
 - \`/tribes again\`: tells only you how the game with the channel is
-- \`/tribes pause\`: keeps the game with the channel for later, and \`/tribes resume\` goes on with it
+- \`/tribes pause\`: keeps the game with the channel for later, and \`/tribes resume\` goes on with it. You can have games with up to five channels at a time, including paused games
 - \`/tribes stop\`: ends the game with the channel
 - \`/tribes help channel\`: tells the channel how to play
 
@@ -1890,7 +1890,7 @@ const forgetPaused = place => {
 const keepGroup = ({ place, network, channel, kind, seconds, turns, folk, level, also, missed, game, players }) => store.set("channels", [
   { place, network, channel, kind, seconds, turns, folk, level, also, missed, game, players: players.map(({ key, nick, isYou, missed, game }) => ({ key, nick, isYou, missed, game: { ...game, taken: undefined } })) },
   ...paused().filter(g => g.place !== place),
-].slice(0, mostPaused));
+]);
 const groups = channelGames({
   name: "Tribes",
   people: ["players", "votes"],
@@ -2214,6 +2214,12 @@ const startGroup = async (where, kind, words) => {
     return "There is a game here from before. /tribes resume goes on with it, and /tribes stop deletes it";
   }
 
+  const kept = new Map(paused().map(g => [g.place, g.channel]));
+  for (const game of groups.values()) kept.set(game.place, game.channel);
+  if (kept.size >= mostPaused) {
+    return `You already have games in ${join([...kept.values()])}. Use /tribes stop in one of those channels to end its game`;
+  }
+
   const { network } = where;
   const group = {
     after: "forget",
@@ -2311,7 +2317,7 @@ const helpPage = () => [
   "## Good to know",
   `- Each town has room for ${buildings.farm.most} farms, ${buildings.workshop.most} workshops, and one market, library and wall. Then you need another town.\n- Libraries early on help all game long.\n- Peoples who are angry can attack. You hear of it 2 turns before, so you can train soldiers or give a gift. In the first tenth of a game nobody does.\n- Trading makes friends.\n- Each people has a character. Deal with them twice to find out.\n- Now and then something happens and you decide. The list then has only the answers.\n- A new game keeps the one you had. \`/tribes games\` has them all.`,
   "## With a channel",
-  `- \`/tribes vote\`: the whole channel leads one people. Each turn there are three choices, everyone says 1, 2 or 3, and the most votes win.\n- \`/tribes together\`: everyone who says "in" leads their own people. Their choices come in a private notice each turn, and all choose at the same time. They can trade, and attack each other after turn ${peaceful}.\n- After either, you can put how many turns, how many seconds, and who is led: \`/tribes vote 20 time 60 farmers\`.\n- \`/tribes next\` goes on without waiting, \`/tribes again\` tells only you how it is, and \`/tribes stop\` ends it.\n- \`/tribes pause\` keeps it for later, and so does closing AppleCat. \`/tribes resume\` goes on.`,
+  `- \`/tribes vote\`: the whole channel leads one people. Each turn there are three choices, everyone says 1, 2 or 3, and the most votes win.\n- \`/tribes together\`: everyone who says "in" leads their own people. Their choices come in a private notice each turn, and all choose at the same time. They can trade, and attack each other after turn ${peaceful}.\n- After either, you can put how many turns, how many seconds, and who is led: \`/tribes vote 20 time 60 farmers\`.\n- \`/tribes next\` goes on without waiting, \`/tribes again\` tells only you how it is, and \`/tribes stop\` ends it.\n- \`/tribes pause\` keeps it for later, and so does closing AppleCat. \`/tribes resume\` goes on. You can have games with up to five channels at a time, including paused games.`,
   "## Commands",
   "- `/tribes new farmers hard` starts a game without asking. The words are farmers, traders, builders, scholars or fighters, and easy, normal or hard. You can add what else it has, such as seasons.\n- `/tribes lesson` starts the first lesson.\n- `/tribes level hard` changes how hard your next game is. `/tribes extras` lists what else it can have, and `/tribes seasons on` turns one on. The others are happiness, army, disasters, routes, leaders, rule and names. `/tribes settings` opens all settings.\n- `/tribes name people Cat Folk` and `/tribes name windmere Catville` give names, and `/tribes name` asks for all of them.\n- `/tribes do build a farm` does what a row says, without the window. The first words are enough. `/tribes do gather food 5 times` does it for 5 turns, until something happens.\n- `/tribes advice` tells what would be good now. `/tribes story`, `/tribes goals` and `/tribes best` show those.\n- `/tribes status`, `/tribes peoples` and `/tribes last` tell what the buttons do.\n- `/tribes undo` takes back the last thing you did.\n- `/tribes games` shows your games, `/tribes play windmere` goes on with one, and `/tribes delete windmere` deletes it.\n- `/tribes tell` tells this channel or private chat how you are doing.",
 ].filter(part => part).join("\n\n");
