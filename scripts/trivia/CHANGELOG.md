@@ -1,5 +1,9 @@
 # What is new in trivia
 
+## 1.3.0
+
+- A setting shows questions and answers in color to those who see the channel, with the same words. It is off at first: `/set trivia.inked on`.
+
 ## 1.2.1
 
 - Understands numbers such as 1,440, and 360 degrees
