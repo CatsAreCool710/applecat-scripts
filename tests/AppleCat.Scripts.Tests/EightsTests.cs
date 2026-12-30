@@ -490,30 +490,36 @@ public sealed partial class ScriptTests
     [InlineData("all", "good ? { rank: good.rank, isAll: true, saysLast: moves % 3 > 0 } : { isDraw: true }")]
     [InlineData("all", "good ? { rank: good.rank, suit: good.suit, saysLast: true } : { isDraw: true }")]
     public void Every_game_of_eights_comes_to_an_end(string rules, string choice) => OneThread.Run(async () =>
-        Assert.Equal("[50,true,true]", await InEights($$$"""
-            applecat.speak = () => {};
-            applecat.after = () => 0;
-            hand.show = () => {};
-            const games_ = "{{{rules}}}" === "all" ? 8 : 50;
-            let [most, all] = [0, true];
-            for (let i = 0; i < games_; i++) {
-              begin(rulesOf(["{{{rules}}}"]));
-              const game = games.get(placeAlone);
-              for (let moves = 0; isPlaying(game); moves++) {
-                const cards = [...game.players.flatMap(p => p.cards), ...game.deck, ...game.used, game.top];
-                all &&= cards.length === 52 && new Set(cards).size === 52;
-                const good = game.turn.cards.find(c => fits(game, c));
-                const problem = move(game, {{{choice}}});
-                if (problem || moves > 2000) {
-                  return [problem, moves];
+    {
+        // With all rules a game can be long, so only two of them are in one run.
+        for (var run = 0; run < (rules == "all" ? 4 : 1); run++)
+        {
+            Assert.Equal("[50,true,true]", await InEights($$$"""
+                applecat.speak = () => {};
+                applecat.after = () => 0;
+                hand.show = () => {};
+                const games_ = "{{{rules}}}" === "all" ? 2 : 50;
+                let [most, all] = [0, true];
+                for (let i = 0; i < games_; i++) {
+                  begin(rulesOf(["{{{rules}}}"]));
+                  const game = games.get(placeAlone);
+                  for (let moves = 0; isPlaying(game); moves++) {
+                    const cards = [...game.players.flatMap(p => p.cards), ...game.deck, ...game.used, game.top];
+                    all &&= cards.length === 52 && new Set(cards).size === 52;
+                    const good = game.turn.cards.find(c => fits(game, c));
+                    const problem = move(game, {{{choice}}});
+                    if (problem || moves > 2000) {
+                      return [problem, moves];
+                    }
+
+                    most = Math.max(most, moves);
+                  }
                 }
 
-                most = Math.max(most, moves);
-              }
-            }
-
-            return [score.played === games_ ? 50 : score.played, games_ < 50 || (score.won > 0 && score.won < 50), all];
-            """)));
+                return [score.played === games_ ? 50 : score.played, games_ < 50 || (score.won > 0 && score.won < 50), all];
+                """));
+        }
+    });
 
     [Fact]
     public void Eights_can_have_chains() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
