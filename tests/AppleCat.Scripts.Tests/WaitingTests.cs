@@ -44,6 +44,50 @@ public sealed partial class ScriptTests
         Assert.StartsWith("Waiting for an answer: " + expected + " in #cats,", Last(t), StringComparison.Ordinal);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_away_answer_leaves_a_private_message_waiting(bool echo) => OneThread.Run(async () =>
+    {
+        using var server = new ScriptedServer();
+        await using var t = App(server.Config(), server);
+        Install(t, "waiting");
+        t.App.Preferences.AnswersWhenAway = true;
+        t.App.Current = t.Network.Server;
+        await t.Network.ConnectAsync();
+        await server.Accept(echo ? "echo-message" : "");
+        await Until(t, () => t.Network.IsConnected, "connected");
+        Assert.True(await Type(t, "/away lunch"));
+        await server.Expect("AWAY lunch");
+        await server.Send(":s 306 me :Away");
+        await Until(t, () => t.Network.IsAway, "away");
+
+        await server.Send(":ann!a@h PRIVMSG me :can we talk?");
+        var notice = await server.Expect("NOTICE ann");
+        Assert.Equal("NOTICE ann :I'm away: lunch", notice);
+        if (echo)
+        {
+            await server.Send(":me!m@h " + notice, ":ann!a@h NOTICE me :after the notice");
+            await Until(t, () => t.Conversation("ann").Lines.Any(l => l.Text == "after the notice"), "past the echo");
+        }
+
+        await Until(t, () => t.Conversation("ann").Lines.Any(l => l is { IsOwn: true, SendState: AppleCat.Core.SendState.Done, Text: "I'm away: lunch" }), "the away answer");
+        Assert.True(await Type(t, "/waiting"));
+        Assert.StartsWith("Waiting for an answer: ann,", Last(t), StringComparison.Ordinal);
+        Assert.True(await Type(t, "/msg ann yes"));
+        await server.Expect("PRIVMSG ann yes");
+        if (echo)
+        {
+            await server.Send(":me!m@h PRIVMSG ann :yes", ":ann!a@h NOTICE me :after yes");
+            await Until(t, () => t.Conversation("ann").Lines.Any(l => l.Text == "after yes"), "past the echoed reply");
+        }
+
+        await Until(t, () => t.Conversation("ann").Lines.Any(l => l is { IsOwn: true, SendState: AppleCat.Core.SendState.Done, Text: "yes" }), "the real answer");
+        Assert.False(await Type(t, "/waiting"));
+        Assert.Equal("Nobody waits for an answer", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Who_waits_for_an_answer_is_known_until_it_comes() => OneThread.Run(async () =>
     {

@@ -12,13 +12,13 @@
 // @group People
 // @apps gui cli
 //
-// It has private messages and mentions of you. In a private chat anything you say is an answer. In a
-// channel it is for whom you reply to or name, or else for whoever wrote to you last. What waits is
+// It has private messages and mentions of you. An automatic notice isn't an answer.
+// In a channel an answer is for whom you reply to or name, or else for whoever wrote to you last. What waits is
 // kept on this computer only, for 30 days, and without its text when AppleCat keeps no history or
 // the conversation is encrypted.
 
 applecat.help(`
-It has private messages, and messages in channels that mention you. In a private chat, anything you say is an answer. In a channel, your message answers whom you reply to or name, or else whoever wrote to you last.
+It has private messages, and messages in channels that mention you. In a private chat, your message or action is an answer. Notices such as an automatic away reply don't count. In a channel, your message answers whom you reply to or name, or else whoever wrote to you last.
 It is kept on this computer only, for 30 days. The text isn't kept from encrypted conversations, or where AppleCat keeps no history.
 - \`/waiting\`: lists who waits
 See: mentions, missed, unread
@@ -135,8 +135,8 @@ applecat.on("showing", ({ where, line }) => {
   save();
 });
 
-applecat.on("message", ({ where, text, isOwn, isHistory, time, messageId, replyTo }) => {
-  if (!isOwn || !where || !isNew(where, time, isHistory, messageId ?? `me ${text}`)) {
+applecat.on("message", ({ where, text, kind, isOwn, isHistory, time, messageId, replyTo }) => {
+  if (!isOwn || kind === "notice" || !where || !isNew(where, time, isHistory, messageId ?? `me ${text}`)) {
     return;
   }
 
