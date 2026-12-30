@@ -23,6 +23,12 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# A script can have the name of a folder that the build uses elsewhere.
+if git check-ignore scripts/local/local.js scripts/bin/bin.js scripts/obj/obj.js scripts/artifacts/artifacts.js; then
+    echo "check: git would leave out a script." >&2
+    exit 1
+fi
+
 has() {
     command -v "$1" >/dev/null 2>&1 && return 0
     echo "check: $1 isn't installed, so its check was skipped." >&2

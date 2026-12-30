@@ -44,3 +44,6 @@ local/
 *.db-wal
 *.sqlite
 *.sqlite3
+
+# The script itself can have the name of a build folder.
+!/scripts/*/
