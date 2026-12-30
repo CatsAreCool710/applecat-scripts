@@ -201,7 +201,7 @@ public sealed partial class ScriptTests
     }, clock: new HelpClock()));
 
     /// <summary>What a piece of the script gives, as JSON.</summary>
-    private async Task<string> InBlanks(string run)
+    private async Task<string> InBlanks(string run, string? first = null)
     {
         await using var t = App();
         Install(t, "blanks", $$"""
@@ -210,8 +210,13 @@ public sealed partial class ScriptTests
               where.print(`known ${JSON.stringify(await (async () => { {{run}} })())}`);
             });
             """);
-        await Type(t, "/look");
-        await Until(t, () => t.Failures.Count > 0 || Last(t).StartsWith("known", StringComparison.Ordinal), "the answer");
+        if (first is not null)
+        {
+            Assert.True(await Type(t, first));
+        }
+
+        _ = Type(t, "/look");
+        await Until(t, () => t.Failures.Count > 0 || (t.Listener.Said.Count > 0 && Last(t).StartsWith("known", StringComparison.Ordinal)), "the answer");
         Assert.Empty(t.Failures);
         return Last(t)["known ".Length..];
     }
@@ -225,6 +230,7 @@ public sealed partial class ScriptTests
             const odd = all.bad.map(b => b.title).concat(all.good.flatMap(s => s.asked).filter(a => !spare[a]));
             const told = [];
             for (const s of all.good) {
+              await new Promise(done => applecat.after(0, done));
               for (let i = 0; i < 30; i++) {
                 told.push(...fill(s, s.asked.map(spareOf)));
               }
@@ -292,5 +298,17 @@ public sealed partial class ScriptTests
             await alone();
             return [Object.keys(asked).length, asked.word3.about, page];
             """));
+    });
+
+    /// <summary>The words are the same with colors and without, as many people listen to a channel.</summary>
+    [Fact]
+    public void A_story_of_blanks_can_be_seen_in_color() => OneThread.Run(async () =>
+    {
+        const string Told = """
+            return fill({ asked: ["an animal", "a food", "a place"], lines: ["A {an animal} ate a {a food}.", "{=1}! Off to {a place}."] }, ["elephant", "an old egg", "Paris"]);
+            """;
+        const string Seen = "[\"An \\u000300,06elephant\\u000f ate an \\u000300,06old egg\\u000f.\",\"\\u000300,06Elephant\\u000f! Off to \\u000300,06Paris\\u000f.\"]";
+        Assert.Equal(Seen.Replace("\\u000300,06", "", StringComparison.Ordinal).Replace("\\u000f", "", StringComparison.Ordinal), await InBlanks(Told));
+        Assert.Equal(Seen, await InBlanks(Told, "/set blanks.inked on"));
     });
 }
