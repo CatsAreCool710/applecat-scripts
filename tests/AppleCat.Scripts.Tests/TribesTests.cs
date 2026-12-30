@@ -42,11 +42,13 @@ public sealed partial class ScriptTests
     }
 
     /// <summary>Play a few moves per call so even a whole game on a busy computer stays within the script's time limit.</summary>
-    private async Task<string> GameOfTribes(string level, string run)
+    private Task<string> GameOfTribes(string level, string run) => GameOfTribes(Players(level) + run, 300);
+
+    private async Task<string> GameOfTribes(string run, int calls)
     {
         await using var t = App();
-        Install(t, "tribes", Players(level) + run);
-        for (var i = 0; i < 300; i++)
+        Install(t, "tribes", run);
+        for (var i = 0; i < calls; i++)
         {
             t.Listener.Take();
             Assert.True(await Type(t, "/look"));
@@ -1488,11 +1490,12 @@ public sealed partial class ScriptTests
     /// <summary>In a short game nobody can do much, and that goes for the other peoples too.</summary>
     [Fact]
     public void Other_peoples_in_tribes_are_no_further_in_a_short_game() => OneThread.Run(async () =>
-        Assert.Equal("[true,true]", await InTribes("""
+        Assert.Equal("[true,true]", await GameOfTribes("""
             store.set = () => {};
+            const perCall = 4;
             const points = turns => {
               let all = 0;
-              for (let i = 0; i < 40; i++) {
+              for (let i = 0; i < perCall; i++) {
                 const g = Object.assign(newGame("mixed", "hard"), { turns, food: 9999, soldiers: 9999 });
                 while (g.turn <= 25) {
                   endTurn(g);
@@ -1501,11 +1504,22 @@ public sealed partial class ScriptTests
                 all += Math.max(...g.rivals.map(theirScore));
               }
 
-              return all / 40;
+              return all;
             };
-            const [short, usual] = [points(25), points(80)];
-            return [short > 20, Math.abs(short - usual) < usual * 0.35];
-            """)));
+            let shortTotal = 0, usualTotal = 0, games = 0;
+            applecat.command("look", (_, where) => {
+              shortTotal += points(25);
+              usualTotal += points(80);
+              games += perCall;
+              if (games < 40) {
+                where.print("more turns");
+                return;
+              }
+
+              const [short, usual] = [shortTotal / 40, usualTotal / 40];
+              where.print(`known ${JSON.stringify([short > 20, Math.abs(short - usual) < usual * 0.35])}`);
+            });
+            """, 10)));
 
     /// <summary>All choose at the same time, so nobody may be better off for who joined first.</summary>
     [Fact]
