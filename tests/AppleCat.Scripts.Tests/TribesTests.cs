@@ -1485,6 +1485,18 @@ public sealed partial class ScriptTests
             """));
     });
 
+    [Fact]
+    public void Tribes_checks_the_rest_of_a_kept_game() => OneThread.Run(async () =>
+        Assert.Equal("[true,[]]", await InTribes("""
+            const old = newGame();
+            for (const key of ["story", "greats", "seen"]) delete old[key];
+            const broken = [{ story: null }, { story: [null] }, { story: [{ text: 3 }] },
+              { greats: {} }, { greats: [null] }, { greats: [{ kind: "gone", name: "Joe", until: 3 }] },
+              { seen: [] }, { seen: { hills: "far", forest: 1, sea: 0 } }, { rivals: [null] },
+              { rivals: [{ name: "foxes" }] }, { rivals: [{ ...newGame().rivals[0], name: 7 }] }];
+            return [fitting(old) !== null, broken.filter(part => fitting({ ...newGame(), ...part }) !== null).map(part => Object.keys(part)[0])];
+            """)));
+
     /// <summary>What is missing is told before the user tries, and what is kept has to be whole.</summary>
     [Fact]
     public void Tribes_tells_what_something_needs_and_leaves_out_broken_games() => OneThread.Run(async () =>

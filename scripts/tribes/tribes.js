@@ -331,6 +331,13 @@ const switches = { happiness, army, seasons, disasters, routes, leaders, rule, n
 const usually = () => Object.fromEntries(Object.entries(switches).map(([name, { value }]) => [name, value]));
 // A game that was kept by another version, or by hand, may not fit.
 const isWhole = g => g?.kind === 1 && Array.isArray(g.rivals) && Array.isArray(g.towns) && g.towns.length > 0 && Array.isArray(g.skills)
+  && g.rivals.every(r => typeof r?.name === "string" && r.name.trim()
+    && ["towns", "power", "skills", "mood", "coming"].every(key => Number.isFinite(r[key]))
+    && ["deals", "works", "truce"].every(key => r[key] === undefined || Number.isFinite(r[key]))
+    && (r.character === undefined || known(characters, r.character)))
+  && (g.story === undefined || (Array.isArray(g.story) && g.story.every(s => typeof s?.text === "string" && typeof s.year === "string" && Number.isFinite(s.turn))))
+  && (g.greats === undefined || (Array.isArray(g.greats) && g.greats.every(p => known(greats, p?.kind) && typeof p.name === "string" && Number.isFinite(p.until))))
+  && (g.seen === undefined || ["hills", "forest", "sea"].every(place => Number.isFinite(g.seen?.[place])))
   && ["turn", "turns", "people", "soldiers", ...goods, ...Object.keys(buildings), "ship"].every(kind => Number.isFinite(g[kind]));
 // What belongs to a name that isn't there would stop the game from opening, so it is left out.
 const known = (all, name) => typeof name === "string" && Object.hasOwn(all, name);
