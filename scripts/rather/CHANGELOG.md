@@ -1,5 +1,12 @@
 # What is new in rather
 
+## 1.2.1
+
+- Large games tell the result too
+- Your moves wait for the connection to come back, and the game isn't lost
+- Tab offers the next word of its commands
+- Says when you were kicked from the channel, and not that you left
+
 ## 1.2.0
 
 - Waits a few minutes when the connection is lost, and then goes on with the whole time once more.

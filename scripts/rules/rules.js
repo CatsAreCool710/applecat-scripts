@@ -1,5 +1,9 @@
 // Have a command run when someone says certain words or joins, with /rules
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Doesn't answer bots and notices, and pauses after five answers in a row
+// @change 1.0.1 Rules for people who join leave out those who come back after a netsplit
+// @change 1.0.1 Turning a rule on or off changes only the one you chose
+// @change 1.0.1 What the history sends again isn't answered
 // @change 1.0.0 The first version
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later

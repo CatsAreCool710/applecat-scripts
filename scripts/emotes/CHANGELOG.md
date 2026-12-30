@@ -1,5 +1,9 @@
 # What is new in emotes
 
+## 1.3.1
+
+- A mistyped option is explained and not sent
+
 ## 1.3.0
 
 - New: /face with 30 more faces, such as /face wave.

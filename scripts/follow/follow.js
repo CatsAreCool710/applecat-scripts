@@ -1,5 +1,7 @@
 // Hear only the people you choose in a busy channel, with /follow
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 What the history sends again doesn't change whom you follow
+// @change 1.1.1 Explains options in the wrong place and missing words
 // @change 1.1.0 /help script follow tells how to use it, with examples
 // @change 1.0.1 Keeps networks apart by themselves and not by their names
 // @author Apple

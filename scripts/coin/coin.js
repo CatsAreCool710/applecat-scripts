@@ -1,5 +1,6 @@
 // Flip a coin with /coin
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Asking how it works doesn't play a game
 // @change 1.1.0 /help script coin tells how to use it, with examples
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later

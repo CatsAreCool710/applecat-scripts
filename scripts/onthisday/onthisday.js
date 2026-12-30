@@ -1,10 +1,12 @@
 // Hear what happened on this day in history, with /on_this_day
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Knows February 29 in every year
+// @change 1.0.1 Asks for a day when you type only a time
 // @change 1.0.0 The first version
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 11
-// @uses common_functions 1.0.0
+// @uses common_functions 1.1.0
 // @group Look things up
 // @apps gui cli
 //

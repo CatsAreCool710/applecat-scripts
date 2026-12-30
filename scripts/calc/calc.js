@@ -1,5 +1,7 @@
 // Work out sums with /calc 2 + 3 * 4
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Sums with decimals have the right digits
+// @change 1.1.1 An unfinished remainder shows how to type it
 // @change 1.1.0 /help script calc tells how to use it, with examples
 // @change 1.0.5 The remainder with % is exact for numbers with a point too, so 0.3 % 0.1 is 0
 // @change 1.0.4 Says so when something is divided by zero, also inside brackets, instead of giving a wrong answer

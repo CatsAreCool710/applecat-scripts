@@ -1,5 +1,7 @@
 // Type smileys such as :) and send emoji
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Leaves b) alone, and tells how to type a face without changing it
+// @change 1.0.1 Turned off, they go out as typed in older versions of AppleCat too
 // @change 1.0.0 The first version
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later

@@ -1,5 +1,6 @@
 // Say names and words your way, with /sayas xX_d4rk_Xx dark
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Tab offers the next word of its commands
 // @change 1.1.0 /help script sayas tells how to use it, with examples
 // @author Apple
 // @license GPL-3.0-or-later

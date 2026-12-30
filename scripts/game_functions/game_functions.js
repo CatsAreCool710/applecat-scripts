@@ -1,6 +1,11 @@
 // Functions for games in a channel: turns, votes, points, cards, and waiting for a lost connection
 // @kind library
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 whyWait tells why a move has to wait for the connection
+// @change 1.1.0 replaced is called when a change of nick takes the place of another player
+// @change 1.1.0 shuffled takes a function for its chance, such as one from a seed
+// @change 1.1.0 What the history sends again doesn't change a game
+// @change 1.1.0 Tells when you were kicked
 // @change 1.0.0 The first version, from what our games had in common
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later

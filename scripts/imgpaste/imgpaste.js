@@ -1,5 +1,6 @@
 // Upload a picture and share its link, with /img and /imgme
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Shows you the link when the message with it couldn't be sent
 // @change 1.1.0 /help script imgpaste tells how to use it, with examples of its commands and settings
 // @change 1.0.4 Asks whether the site that is saved now gets your key, and tells you its address, so a key that you type while you change the address doesn't go to the old one
 // @change 1.0.4 Only says what the site answers when it is a link

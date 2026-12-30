@@ -1,5 +1,6 @@
 // Make a long link short with /shorten, at is.gd
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Takes the last link, with the brackets that belong to it
 // @change 1.0.0 The first version
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later

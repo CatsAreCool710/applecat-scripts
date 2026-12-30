@@ -1,5 +1,6 @@
 // Translate what you can't read, through a LibreTranslate server that you choose
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Explains when the site sends something else than an answer
 // @change 1.1.0 /help script translate tells how to use it, with examples of its commands and settings
 // @change 1.0.4 Asks whether the server that is saved now gets your key, and tells you its address, so a key that you type while you change the server doesn't go to the old one
 // @change 1.0.4 Forgets what still waited as soon as you turn translating off or choose another server, also when you turn it on again right away

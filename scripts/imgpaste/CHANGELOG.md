@@ -1,5 +1,9 @@
 # What is new in imgpaste
 
+## 1.1.1
+
+- Shows you the link when the message with it couldn't be sent
+
 ## 1.1.0
 
 - /help script imgpaste tells how to use it, with examples of its commands and settings.

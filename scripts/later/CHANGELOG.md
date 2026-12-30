@@ -1,5 +1,10 @@
 # What is new in later
 
+## 1.2.1
+
+- A message of several lines is kept as one
+- A comma or colon after the nick isn't part of it
+
 ## 1.2.0
 
 - /help script later tells how to use it, with examples.

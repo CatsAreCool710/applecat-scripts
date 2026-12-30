@@ -1,5 +1,10 @@
 # What is new in hangman
 
+## 1.2.1
+
+- Counts a wrong word of the right length once
+- Says when you were kicked from the channel, and not that you left
+
 ## 1.2.0
 
 - Counts only what people say, and no bots, actions or notices, and ends when you leave the channel.

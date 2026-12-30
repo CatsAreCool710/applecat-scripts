@@ -1,5 +1,9 @@
 # What is new in translate
 
+## 1.1.1
+
+- Explains when the site sends something else than an answer
+
 ## 1.1.0
 
 - /help script translate tells how to use it, with examples of its commands and settings.

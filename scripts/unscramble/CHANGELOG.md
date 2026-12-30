@@ -1,5 +1,11 @@
 # What is new in unscramble
 
+## 1.3.1
+
+- Unwanted words don't come again
+- Tab offers the next word of its commands
+- Says when you were kicked from the channel, and not that you left
+
 ## 1.3.0
 
 - Waits a few minutes when the connection is lost, and then goes on with the whole time once more.

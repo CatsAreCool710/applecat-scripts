@@ -1,5 +1,10 @@
 # What is new in greet
 
+## 1.2.0
+
+- /greet drop deletes what was kept for a network that you don't have any more
+- Says when nobody was being greeted
+
 ## 1.1.0
 
 - /help script greet tells how to use it, with examples.

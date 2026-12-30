@@ -1,5 +1,6 @@
 // Look up what an English word means with /define
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Explains when the site sends something else than an answer
 // @change 1.1.0 /help script define tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Takes what was pasted from several lines

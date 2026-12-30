@@ -1,5 +1,10 @@
 # What is new in calc
 
+## 1.1.1
+
+- Sums with decimals have the right digits
+- An unfinished remainder shows how to type it
+
 ## 1.1.0
 
 - /help script calc tells how to use it, with examples.

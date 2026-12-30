@@ -1,5 +1,6 @@
 // Convert between units with /convert 5 miles km
-// @version 1.2.0
+// @version 1.2.1
+// @change 1.2.1 1,000 miles are a thousand miles
 // @change 1.2.0 /help script convert tells how to use it, with examples
 // @change 1.1.1 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.1.0 Converts volumes and speeds too, such as /convert 3 cups ml and /convert 60 mph

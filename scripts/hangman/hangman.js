@@ -1,5 +1,7 @@
 // Hangman for a whole channel, with /hangman
-// @version 1.2.0
+// @version 1.2.1
+// @change 1.2.1 Counts a wrong word of the right length once
+// @change 1.2.1 Says when you were kicked from the channel, and not that you left
 // @change 1.2.0 Counts only what people say, and no bots, actions or notices, and ends when you leave the channel
 // @change 1.1.0 /help script hangman tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
@@ -7,7 +9,7 @@
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 11
-// @uses game_functions 1.0.0
+// @uses game_functions 1.1.0
 // @group Channel games
 // @apps gui cli
 

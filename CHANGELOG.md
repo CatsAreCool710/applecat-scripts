@@ -36,6 +36,7 @@ What is new in the collection. Each script has a changelog of its own, in its fo
 
 ### Fixed
 
+- Scripts named local, bin, obj or artifacts can be added to Git
 - translate and imgpaste ask you whether the address that is saved gets your key, and slashguard's second Enter only counts in the same conversation and soon.
 - replace never makes a command of a message, and imgpaste only says links.
 - A message, greeting or quote that the first versions kept by the name of a network is never sent by itself, since another network can have that name. later, greet and quote show it to you, and one command takes it over when it is the same network.

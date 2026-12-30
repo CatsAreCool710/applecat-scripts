@@ -1,5 +1,9 @@
 # What is new in poll
 
+## 1.1.2
+
+- Someone who comes back under another nick has one vote, and people behind one bridge have one each
+
 ## 1.1.1
 
 - Counts only what people say, and no bots, actions or notices.

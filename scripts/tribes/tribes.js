@@ -1,5 +1,18 @@
 // Lead a people from the Stone Age to the stars with /tribes, alone in a window or with a channel
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 The other peoples have equal chances
+// @change 1.1.1 A trade route lasts until they are angry or attack
+// @change 1.1.1 In a new long game, there are things to learn until much later
+// @change 1.1.1 Tells which answer counts when you miss a question
+// @change 1.1.1 Tells which soldiers you lose in a fight, and how many buildings
+// @change 1.1.1 Changing the name of a town keeps the news right after undo
+// @change 1.1.1 A sixth channel can't replace a saved game
+// @change 1.1.1 Takes commands also when a saved game is damaged
+// @change 1.1.1 Short turns leave time for notices
+// @change 1.1.1 Your moves wait for the connection to come back, and the game isn't lost
+// @change 1.1.1 A change of nick no longer leaves two players with one name
+// @change 1.1.1 Tab offers the next word of its commands
+// @change 1.1.1 Says when you were kicked from the channel, and not that you left
 // @change 1.1.0 Alt+R repeats a thing for several turns, and Alt+A gives advice
 // @change 1.1.0 Turns can be taken back after a restart too
 // @change 1.1.0 Scouts explore and meet others, angry peoples can be asked for peace, and good friends can become allies
@@ -11,7 +24,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 11
-// @uses game_functions 1.0.0
+// @uses game_functions 1.1.0
 // @group Channel games
 // @apps gui cli
 // @file built.wav Sound of a building that is ready; made for this script; GPL-3.0-or-later

@@ -1,5 +1,9 @@
 # What is new in define
 
+## 1.1.1
+
+- Explains when the site sends something else than an answer
+
 ## 1.1.0
 
 - /help script define tells how to use it, with examples.

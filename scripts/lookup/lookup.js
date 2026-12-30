@@ -1,5 +1,6 @@
 // Show someone how to look something up, with /let_me and a link that does it for them
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Explains options in the wrong place and missing words
 // @change 1.0.0 The first version
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later

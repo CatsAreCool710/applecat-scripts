@@ -1,5 +1,11 @@
 # What is new in waiting
 
+## 1.1.1
+
+- Someone who writes to you while your clock is ahead isn't missed
+- Your automatic away message isn't taken for an answer
+- What the history sends again doesn't take anyone off the list
+
 ## 1.1.0
 
 - /help script waiting tells how to use it, with examples.

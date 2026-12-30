@@ -1,5 +1,7 @@
 // Welcome everyone who joins a channel of yours, with /greet
-// @version 1.1.0
+// @version 1.2.0
+// @change 1.2.0 /greet drop deletes what was kept for a network that you don't have any more
+// @change 1.2.0 Says when nobody was being greeted
 // @change 1.1.0 /help script greet tells how to use it, with examples
 // @change 1.0.4 A greeting from the first versions, kept by the name of its network, is never used by itself any more, since another network can have that name. /greet lists it as not used, and /greet take uses it on this network
 // @change 1.0.4 /greet #CHANNEL off deletes only the greeting of this network, and what is listed as not used only when there is no other for that channel

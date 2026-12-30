@@ -1,5 +1,10 @@
 # What is new in trivia
 
+## 1.2.1
+
+- Understands numbers such as 1,440, and 360 degrees
+- Says when you were kicked from the channel, and not that you left
+
 ## 1.2.0
 
 - Waits a few minutes when the connection is lost, and then goes on.

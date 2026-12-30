@@ -1,12 +1,16 @@
 // Make a silly story with your channel with /blanks. Everyone fills in words without knowing the story
-// @version 1.2.0
+// @version 1.2.1
+// @change 1.2.1 Finds wrong word numbers before the story begins
+// @change 1.2.1 Your moves wait for the connection to come back, and the game isn't lost
+// @change 1.2.1 Tab offers the next word of its commands
+// @change 1.2.1 Says when you were kicked from the channel, and not that you left
 // @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
 // @change 1.2.0 Who changes nick is still the same person
 // @change 1.1.0 /help script blanks tells how to use it, with examples of its command and settings
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 11
-// @uses game_functions 1.0.0
+// @uses game_functions 1.1.0
 // @uses common_functions 1.0.0
 // @group Channel games
 // @apps gui cli

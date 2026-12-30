@@ -1,5 +1,12 @@
 // Play the card game Crazy Eights in a channel with /eights, or against AppleCat with /eights alone
-// @version 1.2.0
+// @version 1.2.1
+// @change 1.2.1 Whoever starts the game doesn't always play first
+// @change 1.2.1 Winning right after opening your hand gives no error
+// @change 1.2.1 Short turns leave time for notices
+// @change 1.2.1 Your moves wait for the connection to come back, and the game isn't lost
+// @change 1.2.1 A change of nick no longer leaves two players with one name
+// @change 1.2.1 Tab offers the next word of its commands
+// @change 1.2.1 Says when you were kicked from the channel, and not that you left
 // @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
 // @change 1.2.0 Ends when you leave the channel, and tells you so
 // @change 1.1.0 /help script eights tells how to use it, with examples of its command and settings
@@ -8,7 +15,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 11
-// @uses game_functions 1.0.0
+// @uses game_functions 1.1.0
 // @group Channel games
 // @apps gui cli
 //

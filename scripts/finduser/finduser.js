@@ -1,5 +1,6 @@
 // Find people by any part of their nick, host, account or real name, with /find_user, and those who are here twice, with /clones
-// @version 1.2.0
+// @version 1.3.0
+// @change 1.3.0 /user_clones does the same as /clones, for when another command has that name
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
 // @group People

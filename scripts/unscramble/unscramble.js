@@ -1,9 +1,12 @@
 // Play Unscramble in a channel with /unscramble. The first to find the word gets the point
-// @version 1.3.0
+// @version 1.3.1
+// @change 1.3.1 Unwanted words don't come again
+// @change 1.3.1 Tab offers the next word of its commands
+// @change 1.3.1 Says when you were kicked from the channel, and not that you left
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 11
-// @uses game_functions 1.0.0
+// @uses game_functions 1.1.0
 // @uses common_functions 1.0.0
 // @group Channel games
 // @apps gui cli

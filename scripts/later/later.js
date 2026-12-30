@@ -1,5 +1,7 @@
 // Leave someone a message for when they are back, with /later
-// @version 1.2.0
+// @version 1.2.1
+// @change 1.2.1 A message of several lines is kept as one
+// @change 1.2.1 A comma or colon after the nick isn't part of it
 // @change 1.2.0 /help script later tells how to use it, with examples
 // @change 1.1.2 A message from the first version, kept by the name of its network, is never sent by itself any more, since another network can have that name. /later lists it as not sent, and /later -take sends it on this network
 // @change 1.1.2 /later NICK -delete deletes only what is for this network, and what is listed as not sent only when there is nothing else for that nick

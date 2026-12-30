@@ -1,5 +1,6 @@
 // Hold a vote in a channel with /poll. People vote with !vote
-// @version 1.1.1
+// @version 1.1.2
+// @change 1.1.2 Someone who comes back under another nick has one vote, and people behind one bridge have one each
 // @change 1.1.1 Counts only what people say, and no bots, actions or notices
 // @change 1.1.0 /help script poll tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent

@@ -1,6 +1,9 @@
 // Functions that many scripts need: comparing what people type, days and times, lists of your own, and links
 // @kind library
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 when has onlyDay, for a text that has to be a day
+// @change 1.1.0 shuffled takes a function for its chance, such as one from a seed
+// @change 1.1.0 February 29 is found from any year
 // @change 1.0.0 The first version, from what our scripts had in common
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later

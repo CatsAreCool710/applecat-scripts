@@ -1,5 +1,10 @@
 # What is new in quote
 
+## 1.2.0
+
+- /quotes drop deletes what was kept for a network that you don't have any more
+- Explains options in the wrong place and missing words
+
 ## 1.1.0
 
 - /help script quote tells how to use it, with examples.

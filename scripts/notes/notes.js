@@ -1,5 +1,8 @@
 // Keep notes on people, and see them in /whois
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 A change of nick while you edit leaves the notes about others alone
+// @change 1.1.1 Leaving a note in the list empty deletes it
+// @change 1.1.1 Explains options in the wrong place and missing words
 // @change 1.1.0 /help script notes tells how to use it, with examples of its commands and settings
 // @change 1.0.4 The note on someone's account goes before one on a stranger who had the same nick, when you read, change or delete it, and it says when a note has no account
 // @change 1.0.3 A note on someone with an account isn't shown as if it were on a stranger who has the nick now, and isn't overwritten by a note on them

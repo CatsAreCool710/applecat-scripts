@@ -1,12 +1,16 @@
 // Play Would You Rather in a channel with /rather. Everyone says 1 or 2, and hears what the others chose
-// @version 1.2.0
+// @version 1.2.1
+// @change 1.2.1 Large games tell the result too
+// @change 1.2.1 Your moves wait for the connection to come back, and the game isn't lost
+// @change 1.2.1 Tab offers the next word of its commands
+// @change 1.2.1 Says when you were kicked from the channel, and not that you left
 // @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
 // @change 1.1.0 /help script rather tells how to use it, with examples of its commands and settings
 // @change 1.0.1 With the names turned off, the end of a game doesn't tell who chose the same most often either
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 11
-// @uses game_functions 1.0.0
+// @uses game_functions 1.1.0
 // @group Channel games
 // @apps gui cli
 // @file questions.txt Questions with two choices, written for this script; Apple; GPL-3.0-or-later

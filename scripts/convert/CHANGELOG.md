@@ -1,5 +1,9 @@
 # What is new in convert
 
+## 1.2.1
+
+- 1,000 miles are a thousand miles
+
 ## 1.2.0
 
 - /help script convert tells how to use it, with examples.

@@ -1,5 +1,7 @@
 // Hold a quiz in a channel with /trivia. The first right answer gets the point
-// @version 1.2.0
+// @version 1.2.1
+// @change 1.2.1 Understands numbers such as 1,440, and 360 degrees
+// @change 1.2.1 Says when you were kicked from the channel, and not that you left
 // @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on
 // @change 1.2.0 Counts only what people say, and no bots, actions or notices, and who changes nick keeps their points
 // @change 1.2.0 /trivia list shows the questions you added, where you can change and remove them, and /trivia remove takes one out
@@ -11,7 +13,7 @@
 // @author Apple
 // @license GPL-3.0-or-later
 // @needs 0.1.0, API 11
-// @uses game_functions 1.0.0
+// @uses game_functions 1.1.0
 // @uses common_functions 1.0.0
 // @group Channel games
 // @apps gui cli

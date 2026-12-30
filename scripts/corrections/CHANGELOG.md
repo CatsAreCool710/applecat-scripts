@@ -1,5 +1,9 @@
 # What is new in corrections
 
+## 1.1.1
+
+- What was meant comes after the message, and never corrects another correction
+
 ## 1.1.0
 
 - /help script corrections tells how to use it, with an example of its setting.

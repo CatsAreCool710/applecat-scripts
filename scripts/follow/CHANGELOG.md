@@ -1,5 +1,10 @@
 # What is new in follow
 
+## 1.1.1
+
+- What the history sends again doesn't change whom you follow
+- Explains options in the wrong place and missing words
+
 ## 1.1.0
 
 - /help script follow tells how to use it, with examples.

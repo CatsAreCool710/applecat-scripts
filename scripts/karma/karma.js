@@ -1,5 +1,6 @@
 // Count nick++ and nick-- in your channels, and tell with /karma
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Doesn't count notices, actions or bots
 // @change 1.1.0 /help script karma tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Counts only what everyone in the channel could read

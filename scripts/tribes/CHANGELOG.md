@@ -1,5 +1,21 @@
 # What is new in tribes
 
+## 1.1.1
+
+- The other peoples have equal chances
+- A trade route lasts until they are angry or attack
+- In a new long game, there are things to learn until much later
+- Tells which answer counts when you miss a question
+- Tells which soldiers you lose in a fight, and how many buildings
+- Changing the name of a town keeps the news right after undo
+- A sixth channel can't replace a saved game
+- Takes commands also when a saved game is damaged
+- Short turns leave time for notices
+- Your moves wait for the connection to come back, and the game isn't lost
+- A change of nick no longer leaves two players with one name
+- Tab offers the next word of its commands
+- Says when you were kicked from the channel, and not that you left
+
 ## 1.1.0
 
 - Alt+R repeats a thing for several turns, and Alt+A gives advice

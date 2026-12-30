@@ -1,5 +1,7 @@
 // Keep the best lines of a channel, and bring them back with /quotes
-// @version 1.1.0
+// @version 1.2.0
+// @change 1.2.0 /quotes drop deletes what was kept for a network that you don't have any more
+// @change 1.2.0 Explains options in the wrong place and missing words
 // @change 1.1.0 /help script quote tells how to use it, with examples
 // @change 1.0.3 Quotes from the first versions, kept by the name of their network, are never said by themselves any more, since another network can have that name. /quotes tells of them, /quotes find shows them to you, and /quotes take makes them quotes of this network
 // @change 1.0.2 Keeps networks apart by themselves and not by their names

@@ -1,5 +1,8 @@
 // See who still waits for an answer from you, with /waiting
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Someone who writes to you while your clock is ahead isn't missed
+// @change 1.1.1 Your automatic away message isn't taken for an answer
+// @change 1.1.1 What the history sends again doesn't take anyone off the list
 // @change 1.1.0 /help script waiting tells how to use it, with examples
 // @change 1.0.3 Messages that a bouncer or server sends again are all there, also when two came at the same moment
 // @change 1.0.2 Deletes the text of who waits in a closed chat too, when you turn the history off

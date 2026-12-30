@@ -1,5 +1,7 @@
 // Open pages of a wiki by their names, such as [[Main Page]], with /wiki
-// @version 1.0.0
+// @version 1.0.1
+// @change 1.0.1 Opens pages such as Address book
+// @change 1.0.1 Links that nobody has to hear aren't read out
 // @change 1.0.0 The first version
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later

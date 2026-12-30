@@ -1,5 +1,6 @@
 // Hear what someone meant when they correct a message, such as with s/teh/the/ or *the
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 What was meant comes after the message, and never corrects another correction
 // @change 1.1.0 /help script corrections tells how to use it, with an example of its setting
 // @change 1.0.1 Only looks at the last message that has the word, and not at older ones when that needs no correction
 // @author Jeremiah Ticket

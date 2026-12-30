@@ -1,5 +1,6 @@
 // Work out the hash of a text with /hash, or make a random id with /uuid
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Tab offers the next word of its commands
 // @change 1.1.0 /help script hash tells how to use it, with examples of its commands
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later

@@ -1,5 +1,9 @@
 # What is new in finduser
 
+## 1.3.0
+
+- /user_clones does the same as /clones, for when another command has that name
+
 ## 1.2.0
 
 - /help script finduser tells how to use it, with examples of its commands.

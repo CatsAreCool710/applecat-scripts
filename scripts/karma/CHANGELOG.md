@@ -1,5 +1,9 @@
 # What is new in karma
 
+## 1.1.1
+
+- Doesn't count notices, actions or bots
+
 ## 1.1.0
 
 - /help script karma tells how to use it, with examples.

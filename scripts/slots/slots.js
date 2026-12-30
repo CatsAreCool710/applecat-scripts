@@ -1,5 +1,6 @@
 // A fruit machine with pretend coins, with /slots
-// @version 1.1.0
+// @version 1.1.1
+// @change 1.1.1 Asking how it works doesn't play a game
 // @change 1.1.0 /help script slots tells how to use it, with examples
 // @change 1.0.2 An alias or other command that uses it stops when the message couldn't be sent
 // @change 1.0.1 Says numbers as the rest of AppleCat does
