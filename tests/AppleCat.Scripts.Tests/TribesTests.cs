@@ -1351,15 +1351,20 @@ public sealed partial class ScriptTests
         Assert.False(await Type(t, "/tribes vote", cats));
         Assert.True(await Type(t, "/tribes resume", cats));
         await says("#cats", @"Tribes goes on! .*Turn 2 of 9\.");
+        if (!server.Received[^1].Contains("Turn 2 of 9. 1: ", StringComparison.Ordinal))
+        {
+            await says("#cats", "1: ");
+        }
+
         Assert.False(await Type(t, "/tribes resume", cats));
         Assert.True(await Type(t, "/tribes pause", cats));
-        await says("#cats", @"(1: |The game stops for now)");
+        await says("#cats", @"The game stops for now, and can go on later\.$");
         Assert.True(await Type(t, "/tribes stop", cats));
         Assert.False(await Type(t, "/tribes resume", cats));
 
         // When everyone leads their own, it needs everyone.
         Assert.True(await Type(t, "/tribes together 9", cats));
-        await says("#cats", ".*Tribes! Everyone leads their own people|The game stops for now");
+        await says("#cats", "Tribes! Everyone leads their own people");
         await Said(t, server, cats, "alice in");
         Assert.True(await Type(t, "/tribes next", cats));
         await says("alice", "Tribes in #cats: You lead the people of ");

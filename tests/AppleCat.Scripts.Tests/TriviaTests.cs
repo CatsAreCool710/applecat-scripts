@@ -98,9 +98,11 @@ public sealed partial class ScriptTests
         Assert.Equal("Added: What is 2 + 2 = ? = 4 | four. There is 1 question of your own", Last(t));
         Assert.True(await Type(t, "/trivia", cats));
         await Says("Quiz time! 2 questions, 30 seconds for each. Just say the answer: the first right one gets the point.");
+        var question = server.Expect("PRIVMSG");
+        await Until(t, () => question.IsCompleted, "the first of two questions");
+        Assert.StartsWith("PRIVMSG #cats :Question 1 of 2: ", await question, StringComparison.Ordinal);
         Assert.True(await Type(t, "/trivia stop", cats));
-        var stopped = server.Expect("PRIVMSG");
-        await Until(t, () => stopped.IsCompleted, "the end");
+        await Says("The quiz was stopped. Nobody got a point.");
         Assert.False(await Type(t, "/trivia stop", cats));
     });
 
