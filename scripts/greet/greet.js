@@ -95,6 +95,11 @@ applecat.command("greet", {
     const place = placeOf(network, channel);
     if (message.toLowerCase() === "off") {
       const gone = greetings[place] ? [] : unused().filter(u => network.same(u.channel, channel));
+      if (!greetings[place] && gone.length === 0) {
+        where.print(`Nobody was greeted in ${channel}`);
+        return;
+      }
+
       delete greetings[place];
       gone.forEach(u => delete greetings[u.place]);
       where.print(gone.length === 0 ? `Nobody is greeted in ${channel} any more`

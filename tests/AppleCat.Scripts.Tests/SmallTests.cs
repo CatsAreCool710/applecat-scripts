@@ -170,6 +170,17 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
+    public void Turning_a_greeting_off_says_whether_there_was_one() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "greet");
+        Assert.True(await Type(t, "/greet #cats off", cats));
+        Assert.Equal("Nobody was greeted in #cats", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
+    [Fact]
     public void Smileys_become_emoji_but_not_in_links_and_commands() => OneThread.Run(async () =>
     {
         await using var t = App();
