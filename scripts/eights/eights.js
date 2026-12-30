@@ -686,6 +686,11 @@ const deal = game => {
     return told;
   }
 
+  // Later rounds already rotate the first turn.
+  if (!game.deck && game.players.length > 1) {
+    game.players = shuffle(game.players);
+  }
+
   if (game.players.length === 1) {
     seat(game, "", bot, { isBot: true });
     news.push(game.isAlone ? "" : `Nobody else joined, so ${bot} plays too.`);
@@ -840,6 +845,7 @@ const helpPage = () => `# How to play Crazy Eights
 
 Be the first to get rid of all your cards.
 
+- Chance decides who goes first. Against AppleCat alone, you start.
 - With two players everyone gets 7 cards, and with more 5. Only you know your own.
 - One card lies on the table. On your turn, put one of yours on it that has the same suit or the same number. On the 7 of hearts goes any heart, and any 7.
 - An 8 fits on everything. Whoever plays it chooses the suit that comes next.

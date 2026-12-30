@@ -62,6 +62,7 @@ public sealed partial class ScriptTests
             applecat.command("deck", text => { deck = text; });
             newDeck = () => cardsOf(deck);
             shuffle = cards => cards;
+            applecat.command("reverse", () => { shuffle = list => [...list].reverse(); });
             applecat.command("believe", (_, where) => { applecat.network = () => ({ isConnected: true, nick: "me", find: () => ({ person: () => ({}), say: text => where.say(text) }) }); });
             globalThis.fetch = async () => { throw new Error("No site is asked"); };
             """);
@@ -167,6 +168,20 @@ public sealed partial class ScriptTests
     }, "time > 0 ? 100 : " + answer));
 
     [Fact]
+    public void Whoever_starts_eights_need_not_play_first() => OneThread.Run(() => WithEights(async (t, server, cats, says) =>
+    {
+        Assert.True(await Type(t, "/reverse", cats));
+        Assert.True(await Type(t, "/deck 7c kh 3c 9c qs jh 2c 2s 3s 4s kc 5d 6d 9d 7h 4c 5c", cats));
+        Assert.True(await Type(t, "/eights", cats));
+        await says("#cats", EightsStart);
+        await Said(t, server, cats, "alice in");
+        await EightsHas(t, cats, "me and alice play. The cards come in 20 seconds");
+        Assert.True(await Type(t, "/eights next", cats));
+        await says("#cats", @"alice and me each have 7 cards\. The first card is 7 of hearts\. alice, your turn on 7 of hearts\.");
+        await says("alice", "You can play .*");
+    }));
+
+    [Fact]
     public void AppleCat_plays_eights_when_nobody_else_does() => OneThread.Run(() => WithEights(async (t, _, cats, says) =>
     {
         Assert.True(await Type(t, "/deck 2h 3h 4h 5h 6h 9h 10h 2c 3c 4c 5c 6c 9c 8c 8s jh 7s ah qh kh jd ad", cats));
@@ -223,6 +238,7 @@ public sealed partial class ScriptTests
     {
         t.Network.Handle(In("#cats", "alice", await answer()));
         Assert.Equal(1, await taken());
+        await Js(t, cats, "shuffle = players => players");
         Assert.True(await Type(t, "/eights next", cats));
         await Js(t, cats, "viewed = rigGame(); rig.online = false; applecat.speak = text => rig.printed.push(text)");
         Assert.Equal("true", await Js(t, cats, "viewed.turn.isYou"));

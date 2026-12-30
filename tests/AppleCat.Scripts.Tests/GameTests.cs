@@ -287,7 +287,7 @@ public sealed partial class ScriptTests
             Assert.True(await Type(t, $"/{game.Script} next", cats));
             if (name != "tribes together")
             {
-                await Js(t, cats, "rigGame().turn = rigGame().players[1]");
+                await Js(t, cats, "rigGame().turn = rigGame().players.find(p => p.key === 'alice')");
             }
         }
 
