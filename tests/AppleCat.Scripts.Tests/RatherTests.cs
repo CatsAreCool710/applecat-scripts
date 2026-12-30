@@ -344,6 +344,57 @@ public sealed partial class ScriptTests
     });
 
     [Fact]
+    public void Rather_compares_the_fifty_who_answered_most_often() => OneThread.Run(async () =>
+    {
+        var result = await InRather("""
+            const game = { people: new Map() };
+            let compared = 0;
+            for (let i = 0; i <= 50; i++) {
+              const chosen = new Map([[0, 1], [1, 2], [2, 2]]);
+              if (i > 0) chosen.set(3, 1);
+              chosen.keys = () => { compared++; return Map.prototype.keys.call(chosen); };
+              if (i === 0) chosen.keys = () => { throw Error("only three answers"); };
+              game.people.set(i, { nick: "p" + i, chosen });
+            }
+            alike(game);
+            return compared;
+            """);
+        Assert.Equal("1225", result);
+    });
+
+    [Fact]
+    public void Rather_can_finish_even_if_the_comparison_fails() => OneThread.Run(async () =>
+    {
+        var result = await InRather("""
+            let said = "";
+            const where = { say: text => { said = text; return true; } };
+            const game = { at: 2, asked: Array(3).fill(["fly", "swim"]), missed: 0, votes: new Map(),
+              get people() { throw Error("cannot compare"); } };
+            tell(where, game, "Time's up.");
+            return said;
+            """);
+        Assert.Equal("\"Time's up. Nobody answered, so the game is over.\"", result);
+    });
+
+    [Fact]
+    public void A_large_game_of_rather_reaches_the_end() => OneThread.Run(async () =>
+    {
+        var result = await InRather("""
+            let said = "";
+            const where = { say: text => { said = text; return true; } };
+            const game = { at: 19, asked: Array(20).fill(["fly", "swim"]), people: new Map(), missed: 0, votes: new Map() };
+            for (let i = 0; i < 300; i++) {
+              const nick = "p" + i;
+              game.people.set(nick, { nick, chosen: new Map(Array.from({ length: 19 }, (_, j) => [j, 1 + ((i >> (j % 8)) & 1)])) });
+              game.votes.set(nick, { key: nick, nick, choice: 1 });
+            }
+            tell(where, game, "Time's up.");
+            return said.includes("That was the last question.");
+            """);
+        Assert.Equal("true", result);
+    });
+
+    [Fact]
     public void What_rather_tells_fits_into_one_message() => OneThread.Run(async () =>
     {
         Assert.Equal("[true,\"Time's up. 1, fly: a1, a2, a3, a4, a5, a6, a7 and 3 others. 2, swim: nobody. Everyone agrees!\"]", await InRather("""

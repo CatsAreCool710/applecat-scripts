@@ -5,7 +5,7 @@ Play Would You Rather in a channel with `/rather`. AppleCat asks which of two th
 - Everyone in the channel can answer, you too, by just saying 1 or 2. Until the time is up you can change your mind, and your last answer counts.
 - There are 30 seconds for each question. 10 seconds before the end that is told. Then there are 10 seconds to talk about the answers before the next question. You can change all three.
 - A game has 5 questions unless you change that. When nobody answers twice in a row, it ends.
-- After a game with three people or more, it tells which two chose the same most often, unless you turned the names off.
+- After a game with three people or more, it tells which two chose the same most often, unless you turned the names off. It compares up to 50 people, starting with those who answered most often.
 - Only messages with nothing but a 1 or a 2 are counted, so people can talk during a game. What bots say is left alone.
 
 In the channel where you start it, it says the questions, how much time is left, and who chose what. It says nothing in any other. While a game is on, anyone in the channel can say "rather help", and the channel is told how to play, at most twice in a minute. Settings turn the help and the names off.
