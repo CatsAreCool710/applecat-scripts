@@ -1,5 +1,6 @@
 // Make a silly story with your channel with /blanks. Everyone fills in words without knowing the story
-// @version 1.2.0
+// @version 1.3.0
+// @change 1.3.0 A setting shows the words that people gave in color in the story, to those who see the channel. It is off at first
 // @change 1.2.0 Waits a few minutes when the connection is lost, and then goes on with the whole time once more
 // @change 1.2.0 Who changes nick is still the same person
 // @change 1.1.0 /help script blanks tells how to use it, with examples of its command and settings
@@ -20,6 +21,7 @@ It comes with 24 stories. Yours go in a file mystories.txt, in data/blanks withi
 - \`/set blanks.seconds 45\`: gives 45 seconds for each word
 - \`/set blanks.warning 0\`: doesn't tell the channel when the time is nearly up
 - \`/set blanks.helps off\`: says nothing when someone in the channel asks for blanks help
+- \`/set blanks.inked on\`: the channel sees the words that people gave on purple in the story
 See: rather, trivia, hangman, script
 
 ## /blanks
@@ -37,6 +39,7 @@ While a game is on, short messages from anyone in the channel are taken as words
 const seconds = applecat.setting("seconds", { about: "Seconds to find each word", default: 30, least: 10, most: 300 });
 const warning = applecat.setting("warning", { about: "Tell how much time is left this many seconds before the end, or 0 not to", default: 10, least: 0, most: 60 });
 const helps = applecat.setting("helps", { about: "Tell the channel how to play when someone there says blanks help during a game", default: true });
+const inked = applecat.setting("inked", { about: "Show the words that people gave in color in the story, to those who see the channel", default: false });
 // Nobody can have an answer sooner than this. What comes earlier was meant for the word before.
 const early = 2_000;
 // How long the last word can still be taken back, before the story is told.
@@ -133,6 +136,8 @@ const wordOf = (text, what) => {
   // Phones begin every message with a capital. Names keep theirs.
   return /place|name/.test(what) || !/^\p{Lu}[^\p{Lu}]*$/u.test(word) ? word : word[0].toLowerCase() + word.slice(1);
 };
+// For who looks at the channel. The words stay the same, since many people listen or see no colors.
+const ink = (color, text) => inked.value ? `\x03${color}${text}\x0f` : text;
 // The story with these words. It has its own articles, as in "a {an animal}", so those of the words go where there is one.
 const fill = ({ lines, asked }, words) => {
   let at = 0;
@@ -150,7 +155,7 @@ const fill = ({ lines, asked }, words) => {
       }
 
       told = told.replace(/\b([Aa])n?\s$/, (_, a) => `${a}${article(word).slice(1)} `);
-      told += /(^"?|[.!?]"? "?)$/.test(told) ? word[0].toUpperCase() + word.slice(1) : word;
+      told += ink("00,06", /(^"?|[.!?]"? "?)$/.test(told) ? word[0].toUpperCase() + word.slice(1) : word);
     }
 
     return told + line.slice(last);

@@ -14,6 +14,7 @@ blackjack blackjack.suits
 blackjack blackjack.warning
 blanks /blanks
 blanks blanks.helps
+blanks blanks.inked
 blanks blanks.seconds
 blanks blanks.warning
 brag /brag
