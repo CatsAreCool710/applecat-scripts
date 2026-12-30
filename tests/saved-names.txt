@@ -211,6 +211,7 @@ wiki wiki.links
 wordchain /wordchain
 wordchain wordchain.checks
 wordchain wordchain.helps
+wordchain wordchain.inked
 wordchain wordchain.letters
 wordchain wordchain.seconds
 wordchain wordchain.warning

@@ -1,5 +1,9 @@
 # What is new in wordchain
 
+## 1.3.0
+
+- A setting shows new words and the next letter in color to those who see the channel, with the same words. It is off at first: `/set wordchain.inked on`.
+
 ## 1.2.0
 
 - Waits a few minutes when the connection is lost, and then goes on with the whole time once more.
