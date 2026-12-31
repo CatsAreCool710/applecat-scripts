@@ -10,9 +10,12 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/reverse MESSAGE`: Says your message backwards.
 
+What you put in `{ }` stays as it is, such as the name of someone, and goes out without the braces.
+
 ## Examples
 
 - `/reverse hello`
+- `/reverse {backwards is} backwards` says backwards is sdrawkcab
 
 ## License
 

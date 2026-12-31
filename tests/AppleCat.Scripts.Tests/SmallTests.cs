@@ -245,6 +245,33 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Theory]
+    [InlineData("reverse", "/reverse {alice:} hello you", "alice: uoy olleh")]
+    [InlineData("reverse", "/reverse alice: hello", "olleh :ecila")]
+    [InlineData("reverse", "/reverse abc {def ghi} jkl", "cba def ghi lkj")]
+    [InlineData("reverse", "/reverse {all of it}", "all of it")]
+    [InlineData("reverse", "/reverse a {b", "b{ a")]
+    [InlineData("reverse", "/reverse a {} b", "b }{ a")]
+    [InlineData("upsidedown", "/upsidedown {bob:} on", "bob: uo")]
+    [InlineData("mock", "/mock {alice:} hello {hello}", "alice: hElLo hello")]
+    [InlineData("smallcaps", "/smallcaps Cat {Cat}", "ᴄᴀᴛ Cat")]
+    [InlineData("wide", "/wide {bob:} Hi 5", "bob: Ｈｉ\u3000５")]
+    [InlineData("rainbow", "/rainbow {alice:} hi", "alice: \u000304h\u000307i\u000f")]
+    [InlineData("rot13", "/rot13 {The end:} the butler", "The end: gur ohgyre")]
+    [InlineData("braille", "/braille {alice:} cat", "alice: ⠉⠁⠞")]
+    [InlineData("braille", "/braille_dots {hi is} hi", "hi is 125 24")]
+    [InlineData("braille", "/braille_ascii {alice:} Hi", "alice: ,HI")]
+    [InlineData("braille", "/braille_show {hi} a", "hi ⠁, dots hi 1")]
+    public void Marked_words_stay_as_they_are(string name, string typed, string expected) => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        t.App.Current = t.Network.Server;
+        Install(t, name);
+        Assert.True(await Type(t, typed));
+        Assert.Equal(expected, t.Network.Server.Lines[^1].Text);
+        Assert.Empty(t.Failures);
+    });
+
     [Fact]
     public void Unbraille_reads_the_newest_braille_of_the_channel() => OneThread.Run(async () =>
     {

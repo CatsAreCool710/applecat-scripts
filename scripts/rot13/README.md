@@ -10,9 +10,12 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/rot13 MESSAGE`: Says your message with each letter 13 places further. The same again gives it back.
 
+What you put in `{ }` stays as it is, such as the name of someone, and goes out without the braces.
+
 ## Examples
 
 - `/rot13 the butler did it`
+- `/rot13 {The end:} the butler did it` says The end: gur ohgyre qvq vg
 
 ## License
 

@@ -10,9 +10,12 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/wide MESSAGE`: Says your message in wide letters. Screen readers may read it letter by letter, or not at all.
 
+What you put in `{ }` stays as it is, such as the name of someone, and goes out without the braces.
+
 ## Examples
 
 - `/wide hello`
+- `/wide this is {not} wide` leaves not as it is
 
 ## License
 

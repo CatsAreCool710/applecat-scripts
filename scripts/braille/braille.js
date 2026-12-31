@@ -1,13 +1,18 @@
 // Say something in braille with /braille, and read braille with /unbraille
-// @version 1.0.0
+// @version 1.1.0
+// @change 1.1.0 What you put in { } stays as it is, such as the name of someone
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
-// @needs 0.1.0, API 10
+// @needs 0.1.0, API 11
+// @uses common_functions 1.2.0
 // @group Text and faces
 // @apps gui cli
 
+const { changeMessage } = applecat.use("common_functions");
+
 applecat.help(`
 It writes Unified English Braille without contractions, also called grade 1, with signs for capitals, numbers, punctuation and accents. What braille has no sign for here, such as emoji, stays as it is.
+What you put in { } stays as it is, such as the name of someone, and goes out without the braces.
 A screen reader may read each cell by its dots, and a braille display shows the cells themselves.
 - \`/braille hello\`: says ⠓⠑⠇⠇⠕
 - \`/unbraille\`: tells what the newest braille here says
@@ -16,6 +21,7 @@ See: upsidedown, smallcaps, rot13
 ## /braille
 - \`/braille hello\`: says ⠓⠑⠇⠇⠕
 - \`/braille Meet me at 5\`: says it with the signs for a capital and a number
+- \`/braille {ann:} hello\`: says ann: ⠓⠑⠇⠇⠕
 
 ## /unbraille
 Only you see the answer. Contracted braille, also called grade 2, comes out only in part.
@@ -241,13 +247,26 @@ const toDots = braille => braille.split(/\s+/).filter(Boolean)
 
 const has = text => [...text].some(isCell);
 
+const nothing = "There is nothing in it that can be written in braille here";
+
+/** A message in braille in some form, or null when nothing in it became braille. */
+const writtenAs = (change, text) => {
+  let isAny = false;
+  const message = changeMessage(applecat.plain(text), part => {
+    const braille = toBraille(part);
+    isAny ||= has(braille);
+    return change(braille);
+  });
+  return isAny ? message : null;
+};
+
 /** A command that says a message in some way, or tells why it can't. */
 const says = (name, about, change) => applecat.command(name, {
   usage: "MESSAGE",
   about,
   run: (text, where) => {
-    const braille = toBraille(applecat.plain(text));
-    return !text ? `Usage: /${name} MESSAGE` : has(braille) ? where.tell(change(braille)) : "There is nothing in it that can be written in braille here";
+    const braille = writtenAs(change, text);
+    return !text ? `Usage: /${name} MESSAGE` : braille ? where.tell(braille) : nothing;
   },
 });
 
@@ -259,16 +278,12 @@ applecat.command("braille_show", {
   usage: "MESSAGE",
   about: "Shows a message in braille and its dots, only to you",
   run: (text, where) => {
-    const braille = toBraille(applecat.plain(text));
     if (!text) {
       return "Usage: /braille_show MESSAGE";
     }
 
-    if (!has(braille)) {
-      return "There is nothing in it that can be written in braille here";
-    }
-
-    where.print(`${braille}, dots ${toDots(braille)}`);
+    const braille = writtenAs(same => same, text);
+    return braille ? where.print(`${braille}, dots ${writtenAs(toDots, text)}`) : nothing;
   },
 });
 

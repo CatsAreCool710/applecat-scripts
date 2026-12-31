@@ -33,6 +33,7 @@ choose /choose
 coin /coin
 common /common
 common_functions provides article
+common_functions provides changeMessage
 common_functions provides closest
 common_functions provides fresh
 common_functions provides isSame

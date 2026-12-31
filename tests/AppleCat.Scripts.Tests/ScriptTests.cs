@@ -226,6 +226,7 @@ public sealed partial class ScriptTests : IDisposable
     [InlineData("braille", "/braille I SAID NO! ok 👍", "^⠠⠠⠠⠊ ⠎⠁⠊⠙ ⠝⠕⠖⠠⠄ ⠕⠅ 👍$")]
     [InlineData("braille", "/braille 👍", "^There is nothing", false)]
     [InlineData("braille", "/braille", "^Usage", false)]
+    [InlineData("braille", "/braille {hello}", "^There is nothing", false)]
     [InlineData("braille", "/braille_dots hi you", "^125 24, 13456 135 136$")]
     [InlineData("braille", "/braille_ascii Hello", "^,HELLO$")]
     [InlineData("braille", "/braille_show h", "^⠓, dots 125$")]

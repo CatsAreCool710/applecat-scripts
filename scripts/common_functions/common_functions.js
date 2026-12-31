@@ -1,6 +1,7 @@
 // Functions that many scripts need: comparing what people type, days and times, lists of your own, and links
 // @kind library
-// @version 1.1.0
+// @version 1.2.0
+// @change 1.2.0 changeMessage changes a message, but not what is in { }
 // @change 1.1.0 when has onlyDay, for a text that has to be a day
 // @change 1.1.0 shuffled takes a function for its chance, such as one from a seed
 // @change 1.1.0 February 29 is found from any year
@@ -53,6 +54,12 @@ const article = word => {
   return /^([aeio]|u(?!ni(?![dmn])|s[eu]|k|r[ai]|t[eio])|hour|honest|heir|herb(s|al)?\b|x-?ray|8|11\b|18\b)/i.test(plain) && !/^(eu|one\b|once\b)/i.test(plain) ? "an" : "a";
 };
 const withArticle = word => `${article(word)} ${word}`;
+
+// ---- Messages.
+// A message with its text changed by a function, such as one that writes it backwards. What is in { } stays as it is, and goes out
+// without the braces. The spaces around each part stay where they are, whatever is done with its letters.
+const changeMessage = (text, change) => String(text).split(/(\{[^{}]+\})/)
+  .map(part => /^\{[^{}]+\}$/.test(part) ? part.slice(1, -1) : part.replace(/\S(?:[^]*\S)?/, inner => change(inner))).join("");
 
 // ---- Chance.
 const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -269,4 +276,4 @@ const ownList = (key, { title, what = "entry", plural, usage = "", hint = "", re
   };
 };
 
-applecat.provide({ simple, isSame, mistakes, closest, article, withArticle, pick, shuffled, fresh, when, linkOf, keptByPlace, ownList });
+applecat.provide({ simple, isSame, mistakes, closest, article, withArticle, changeMessage, pick, shuffled, fresh, when, linkOf, keptByPlace, ownList });

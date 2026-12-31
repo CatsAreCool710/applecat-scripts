@@ -10,9 +10,12 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/rainbow MESSAGE`: Says your message with each letter in the next color.
 
+What you put in `{ }` stays as it is, such as the name of someone, and goes out without the braces.
+
 ## Examples
 
 - `/rainbow happy birthday`
+- `/rainbow {ann:} happy birthday` leaves ann: without colors
 
 ## License
 

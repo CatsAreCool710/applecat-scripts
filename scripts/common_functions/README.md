@@ -23,6 +23,10 @@ const { when, closest } = applecat.use("common_functions");
 - `closest(word, list, most)`: those of a list that were probably meant, for "Did you mean weather?" It is an empty list when nothing is near.
 - `article(word)`: "a" or "an", by how the word is said. `withArticle(word)` puts it before the word.
 
+## Messages
+
+- `changeMessage(text, change)`: the message with its text changed by your function, such as one that writes it backwards. What is in `{ }` stays as it is, and goes out without the braces. Your function gets each part between these, without the spaces around it. Needs version 1.2.0.
+
 ## Chance
 
 - `pick(list)`: one of them.

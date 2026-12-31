@@ -10,9 +10,12 @@ In AppleCat, choose **Get more** in **Scripts and plugins**, or type `/script in
 
 - `/mock MESSAGE`: Says your message with every other letter in capitals.
 
+What you put in `{ }` stays as it is, such as the name of someone, and goes out without the braces.
+
 ## Examples
 
 - `/mock that is a good idea`
+- `/mock that is {really} a good idea` leaves really as it is
 
 ## License
 
