@@ -19,6 +19,11 @@ blanks blanks.helps
 blanks blanks.seconds
 blanks blanks.warning
 brag /brag
+braille /braille
+braille /braille_ascii
+braille /braille_dots
+braille /braille_show
+braille /unbraille
 calc /calc
 chanserv /cdeop
 chanserv /cdevoice

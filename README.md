@@ -48,6 +48,7 @@ What a script can be told is on a page of its own in AppleCat's settings. `/help
 - **[reverse](scripts/reverse/README.md)**: Say something backwards with /reverse.
 - **[rot13](scripts/rot13/README.md)**: Hide a spoiler with /rot13, and read one the same way.
 - **[smallcaps](scripts/smallcaps/README.md)**: Say something in ꜱᴍᴀʟʟ ᴄᴀᴘꜱ with /smallcaps.
+- **[braille](scripts/braille/README.md)**: Say something in braille with /braille, and read braille with /unbraille.
 - **[upsidedown](scripts/upsidedown/README.md)**: Say something upside down with /upsidedown.
 - **[wide](scripts/wide/README.md)**: Say something in ｗｉｄｅ letters with /wide.
 

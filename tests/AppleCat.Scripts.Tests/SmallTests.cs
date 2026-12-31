@@ -245,6 +245,18 @@ public sealed partial class ScriptTests
         Assert.Empty(t.Failures);
     });
 
+    [Fact]
+    public void Unbraille_reads_the_newest_braille_of_the_channel() => OneThread.Run(async () =>
+    {
+        await using var t = App();
+        var cats = Cats(t);
+        Install(t, "braille");
+        Heard(t, In("#cats", "alice", "⠕⠇⠙"), In("#cats", "bob", "⠠⠠⠠⠍⠑⠑⠞ ⠍⠑ ⠁⠞⠠⠄ ⠼⠑⠒⠼⠉⠚, ok"), In("#cats", "alice", "no braille here"));
+        Assert.True(await Type(t, "/unbraille", cats));
+        Assert.Equal("bob: MEET ME AT 5:30, ok", Last(t));
+        Assert.Empty(t.Failures);
+    });
+
     [Theory]
     [InlineData("https://example.org/a https://example.org/b", "b")]
     [InlineData("https://example.org/a https://is.gd/b", "a")]
