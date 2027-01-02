@@ -24,6 +24,7 @@ braille /braille_ascii
 braille /braille_dots
 braille /braille_show
 braille /unbraille
+braille braille.translate
 calc /calc
 chanserv /cdeop
 chanserv /cdevoice

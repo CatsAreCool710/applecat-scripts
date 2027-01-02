@@ -1,5 +1,8 @@
 // Say something in braille with /braille, and read braille with /unbraille
-// @version 1.1.0
+// @version 1.2.0
+// @change 1.2.0 A setting tells what braille from others says, under their message. It is off at first
+// @change 1.2.0 /unbraille reads the numbers of braille dots too, as /braille_dots says them
+// @change 1.2.0 The help explains braille ASCII
 // @change 1.1.0 What you put in { } stays as it is, such as the name of someone
 // @author Jeremiah Ticket
 // @license GPL-3.0-or-later
@@ -7,6 +10,8 @@
 // @uses common_functions 1.2.0
 // @group Text and faces
 // @apps gui cli
+
+const translate = applecat.setting("translate", { about: "Tell what braille or braille dots from others say, below their message, which stays as it is", default: false });
 
 const { changeMessage } = applecat.use("common_functions");
 
@@ -16,6 +21,7 @@ What you put in { } stays as it is, such as the name of someone, and goes out wi
 A screen reader may read each cell by its dots, and a braille display shows the cells themselves.
 - \`/braille hello\`: says ⠓⠑⠇⠇⠕
 - \`/unbraille\`: tells what the newest braille here says
+- \`/set braille.translate on\`: tells it by itself whenever someone writes braille. Only you see it, and their message stays as it is
 See: upsidedown, smallcaps, rot13
 
 ## /braille
@@ -25,8 +31,9 @@ See: upsidedown, smallcaps, rot13
 
 ## /unbraille
 Only you see the answer. Contracted braille, also called grade 2, comes out only in part.
-- \`/unbraille\`: reads the newest message in braille here
+- \`/unbraille\`: reads the newest message here in braille or braille dots
 - \`/unbraille ⠓⠑⠇⠇⠕\`: shows hello
+- \`/unbraille 125 24, 13456 135 136\`: reads the numbers of braille dots, and shows hi you
 - \`/unbraille -ascii ,HELLO\`: reads braille ASCII, and shows Hello
 
 ## /braille_show
@@ -39,8 +46,14 @@ Only you see it, so you can look something up or try it before you say it.
 - \`/braille_dots hi you\`: says 125 24, 13456 135 136
 
 ## /braille_ascii
-Braille files and embossers use this. Each letter or sign stands for one cell.
+Braille ASCII is braille typed with the keys of an ordinary keyboard. Each key stands for one cell, so nobody needs a font or a screen reader that knows braille cells. Braille files, whose names often end in .brf, are written in it, and braille displays, notetakers and embossers read those.
+Each letter stands for the cell of that letter, and is always written large. The other keys stand for the other cells, so they don't mean what they look like:
+- , before a letter makes it a capital
+- # makes the letters after it numbers: #A is 1, #B is 2, and #J is 0
+- 1 is a comma, 4 is a period, 6 is an exclamation mark and 8 is a question mark
+To read it, type \`/unbraille -ascii\` and then the text.
 - \`/braille_ascii Hello\`: says ,HELLO
+- \`/braille_ascii Meet me at 5?\`: says ,MEET ME AT #E8
 `);
 
 // A cell from its dots, several with - between them.
@@ -245,6 +258,38 @@ const dotsOf = c => {
 const toDots = braille => braille.split(/\s+/).filter(Boolean)
   .map(word => word.replace(/[^\u2801-\u28FF]+/g, " $& ").replace(/[\u2801-\u28FF]/g, c => dotsOf(c) + " ").trim().replace(/ +/g, " ")).join(", ");
 
+// A cell as the numbers of its dots, which always go up, such as 1345.
+const isDots = word => /^(?=\d)1?2?3?4?5?6?7?8?$/.test(word);
+const dotWords = text => text.split(/[\s,]+/).filter(Boolean);
+const hasDots = text => dotWords(text).some(isDots);
+
+/** Braille cells for the numbers of their dots. A comma stands between words, and what isn't dots stays. */
+const fromDots = text => text.split(",").map(word => word.trim().split(/\s+/).filter(Boolean)
+  .reduce((all, part) => isDots(part) ? { text: all.text + (all.isText ? " " : "") + cells(part), isText: false }
+    : { text: all.text + (all.text ? " " : "") + part, isText: true }, { text: "", isText: false }).text).join(" ");
+
+// People write numbers for other reasons too, so only a message that is nothing but dots is taken for braille by itself.
+const isAllDots = text => {
+  const words = dotWords(text.replace(/^[^\s\d]\S*[:,]\s+/, ""));
+  return words.length > 2 && words.every(isDots) && words.some(word => word.length > 2);
+};
+
+/** The braille cells of a message in braille or braille dots, or null when it is neither. */
+const cellsOf = text => has(text) ? text : isAllDots(text) ? fromDots(text) : null;
+
+/** What such a message says, or null when it is neither, or when most of it can't be read. */
+const readBack = text => {
+  const braille = cellsOf(text);
+  if (braille === null) {
+    return null;
+  }
+
+  // Pictures are made of braille cells too. They leave most cells unread.
+  const said = fromBraille(braille);
+  const count = all => [...all].filter(isCell).length;
+  return /[\p{L}\p{N}]/u.test(said) && count(said) * 4 <= count(braille) ? said : null;
+};
+
 const has = text => [...text].some(isCell);
 
 const nothing = "There is nothing in it that can be written in braille here";
@@ -289,7 +334,7 @@ applecat.command("braille_show", {
 
 applecat.command("unbraille", {
   usage: "[-ascii] [BRAILLE]",
-  about: "Shows what braille says, only to you. Without any, it reads the newest message in braille here",
+  about: "Shows what braille or the numbers of its dots say, only to you. Without any, it reads the newest message in braille here",
   run: (text, where) => {
     const [, isAscii, rest] = applecat.plain(text).match(/^(-ascii(?:\s+|$))?([^]*)$/i);
     if (isAscii) {
@@ -297,10 +342,23 @@ applecat.command("unbraille", {
     }
 
     if (rest) {
-      return has(rest) ? where.print(fromBraille(rest)) : "That has no braille in it. For braille ASCII, type /unbraille -ascii and then the text";
+      return has(rest) ? where.print(fromBraille(rest)) : hasDots(rest) ? where.print(fromBraille(fromDots(rest))) : "That has no braille in it. For braille ASCII, type /unbraille -ascii and then the text";
     }
 
-    const line = where.lines(200).filter(l => l.sender && has(applecat.plain(l.text))).pop();
-    return line ? where.print(`${line.sender}: ${fromBraille(applecat.plain(line.text))}`) : "There is no message in braille here";
+    // The user asked for it, so it comes out as far as it can be read.
+    const line = where.lines(200).filter(l => l.sender && cellsOf(applecat.plain(l.text)) !== null).pop();
+    return line ? where.print(`${line.sender}: ${fromBraille(cellsOf(applecat.plain(line.text)))}`) : "There is no message in braille here";
   },
+});
+
+applecat.on("message", ({ where, sender, text, isOwn, isHistory, kind }) => {
+  if (!translate.value || !where || !sender || isOwn || isHistory || !["message", "action"].includes(kind)) {
+    return;
+  }
+
+  const said = readBack(applecat.plain(text));
+  if (said !== null) {
+    // After the message itself, which stays as it is.
+    applecat.after(0, () => where.print(`${sender.name}'s braille says: ${said}`));
+  }
 });
